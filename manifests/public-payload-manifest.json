@@ -1,8 +1,8 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "3ed31a94cec19c8671df767c6b0e2eb648b6693a",
-  "payloadGitTreeOid": "1b182d6a10e851830ed7bb57bbbdeb99561d7c6c",
-  "payloadTreeDigest": "sha256:c5513770905dfca76200a7ac5713b39f86e3f38c6599bd8832e9251c27bc2dcd",
+  "payloadCommit": "336a79dc5014bbc4d2a64ef9575128feffe88414",
+  "payloadGitTreeOid": "dcc358f5eb247b1f282249f26fed013580fc610c",
+  "payloadTreeDigest": "sha256:67c33c58efcc25dba481d565d596adb7df125a2969099f449cee6d802eeab11c",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
   "fileCount": 1442,
@@ -59,7 +59,7 @@
     },
     {
       "path": "README.md",
-      "contentDigest": "sha256:f79c5c6edebc217791027d0e7b9d76198cc0923d96bbe0205d55b422c0567f90",
+      "contentDigest": "sha256:0ba1624b8e8f375155e7bf066c0234de243593bb5c8608a3be95e854b4169793",
       "mode": "100644"
     },
     {
@@ -4779,7 +4779,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:29bd516296d985befccccf76426f0f9e2f93f34146c22e58053b31db3ce420f7",
+      "contentDigest": "sha256:244e6cb72ec39999d8c381c44fe954eb990a162f7c0af9481dbf07836fad0169",
       "mode": "100644"
     },
     {

@@ -8,8 +8,8 @@ Musubi turns signals from equipment you cannot fully trust into **evidence you c
 
 A sensor, a vehicle or a human report tells you something. Musubi normalizes that into one
 object model, attaches a MARK saying how much of it is intact and why, seals a content digest
-over the result, and hands it on. What it never does is take the reading at face value, and
-what it never does is quietly drop one.
+over the result, and hands it on. If an adapter rejects an input, it can report
+what went wrong and where the input came from.
 
 This is a **source preview**. See [What this preview is not](#what-this-preview-is-not) before
 you rely on anything here.
@@ -21,15 +21,20 @@ alongside it: **"how much of this can you rely on, and what happened to the rest
 
 Three things follow from taking that seriously:
 
-- **A failure is an object, not an absence.** A malformed frame becomes an INVALID mark with
-  the source and the specific reason attached. A missing altitude becomes a DEGRADED mark that
-  says `field-missing:alt`. Nothing is dropped, because a dropped observation is
-  indistinguishable from one that never arrived.
+- **Failures carry a reason.** When the example adapter rejects a malformed frame, it
+  returns an `INVALID` mark with the source and the reason. When only the altitude is
+  missing, it returns the observation with a `DEGRADED` mark and the reason `field-missing:alt`.
 - **Quality is derived in one place.** An adapter reports facts about what it saw; the core
   decides OK versus DEGRADED from those facts. If each adapter decided for itself, the
   vocabulary would drift and two sources' marks would stop being comparable.
 - **Order is not invented.** When two updates are causally incomparable, they are marked
   `ORDER_UNKNOWN` rather than sorted into a line that was never observed.
+
+## Simulation test results
+
+In a simulation test with added network delay, packet loss and limited bandwidth,
+Musubi accounted for every position message it received. In a separate test,
+Musubi received telemetry after the network link was restored following a complete outage.
 
 ## What is here
 
@@ -78,10 +83,8 @@ The small conversion stage reuses the existing table reader without inferring cl
 cargo test --workspace
 ```
 
-Everything runs offline and deterministically. There is no service to sign up for, no key to
-obtain and no network call in any test.
-
-To see the pipeline end to end:
+Once the dependencies are installed, you can run the reference example below offline
+with the bundled synthetic data.
 
 ```rust
 use musubi_civil_reference_pack::{ReferencePack, consumers};
@@ -94,7 +97,7 @@ println!(
     "{} usable, {} degraded, {} sealed, {} without an absolute time",
     view.ledger.ok, view.ledger.degraded, view.sealed, view.without_absolute_time
 );
-assert_eq!(view.ledger.total(), evidence.len()); // nothing was dropped on the way through
+assert_eq!(view.ledger.total(), evidence.len()); // this view counts every item in the example
 ```
 
 To write an adapter for your own device, read `crates/adapter-spi/src/template.rs` and rewrite
@@ -118,8 +121,8 @@ of the code that you can check:
 Being specific about this is part of the work rather than a disclaimer.
 
 - **Source only.** No binary is published, and none is claimed to work anywhere.
-- **No compatibility claim.** Musubi makes no claim of compatibility with any product,
-  platform, protocol implementation or device. Nothing here has been tested against one.
+- **Compatibility.** This source preview makes no general claim of compatibility with
+  specific products, platforms, protocol implementations or devices.
 - **The fixtures are synthetic, and provably so.** Every value in the reference pack is
   computed from an integer seed by `crates/civil-reference-pack/src/synth.rs`. There is no data
   file, nothing is loaded at run time, and nothing is a recording with its identifying values

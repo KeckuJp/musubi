@@ -2,7 +2,7 @@
   "schemaVersion": "musubi.sbom.source/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "inventoryDigest": "sha256:8a1019519e44918cb36e06d1f90c4c215bc34bf1691adf49e562e5cc62554c6f",
+    "inventoryDigest": "sha256:ca807a5841fb62c099d9296aeb3f7ce438b1d57170ce6fc83fdf8131b24cac08",
     "inventoryFileCount": 1440,
     "inventoryCoveragePolicy": "NON_GENERATED_ALLOWLISTED_SOURCE_FILES_EXCLUDING_BOTH_SBOMS_AND_BOTH_METADATA_MANIFESTS",
     "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
@@ -80,8 +80,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "sha256:f79c5c6edebc217791027d0e7b9d76198cc0923d96bbe0205d55b422c0567f90",
-      "bytes": 9590,
+      "sha256": "sha256:0ba1624b8e8f375155e7bf066c0234de243593bb5c8608a3be95e854b4169793",
+      "bytes": 9750,
       "spdxLicenseId": "Apache-2.0"
     },
     {
