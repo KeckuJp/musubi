@@ -2,8 +2,8 @@
   "schemaVersion": "musubi.sbom.source/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "inventoryDigest": "sha256:ca807a5841fb62c099d9296aeb3f7ce438b1d57170ce6fc83fdf8131b24cac08",
-    "inventoryFileCount": 1440,
+    "inventoryDigest": "sha256:d73ff9c31abfceee29a16660f3abcf1fe35e7298b2e602f90481fde76c41ab8c",
+    "inventoryFileCount": 1469,
     "inventoryCoveragePolicy": "NON_GENERATED_ALLOWLISTED_SOURCE_FILES_EXCLUDING_BOTH_SBOMS_AND_BOTH_METADATA_MANIFESTS",
     "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
     "excludedPaths": [
@@ -32,14 +32,14 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "sha256:08fc281874dcc5f51b25e6c15c5a65ff048595d10336571a0eb0834d633fb462",
-      "bytes": 3530,
+      "sha256": "sha256:0d3c7e5fc9a9b83e5cf64ac58a2040a2edd5abea02ea219d0d7b2c134eebffb0",
+      "bytes": 3979,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "sha256:0bbc883a6b4c86d74b419072439fdc75a89b05dcfd21002a6478ca31f61391ea",
-      "bytes": 5117,
+      "sha256": "sha256:82f71f11a5751ea7799858c5b3a8f17cab7ac8896918d74aa5df12b8db6c4a06",
+      "bytes": 5566,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -56,14 +56,14 @@
     },
     {
       "path": "Cargo.lock",
-      "sha256": "sha256:1806288e7715b19f59ccf86dc2154b5ba837bb27ed3f9403a51454c04a269bdf",
-      "bytes": 87667,
+      "sha256": "sha256:19fc65f6401dbe95b74885a1f469ef6b932ab72b179d3d3f1a599f3a3b5f042a",
+      "bytes": 87814,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "sha256:57928e266eebf8d6450b71af8b8680bf6cb46e559d140b88dec293379baef81c",
-      "bytes": 2403,
+      "sha256": "sha256:1f991c1915571e268a7298a1fa902bc5b48f08c051dba0954e68d927d1b45265",
+      "bytes": 2380,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -80,8 +80,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "sha256:0ba1624b8e8f375155e7bf066c0234de243593bb5c8608a3be95e854b4169793",
-      "bytes": 9750,
+      "sha256": "sha256:a799768d219995ba60819d3c7da7494defb112dd94227342d265b28c8f7e9eef",
+      "bytes": 9590,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -392,14 +392,20 @@
     },
     {
       "path": "crates/conformance/src/harness.rs",
-      "sha256": "sha256:47e07e7f5ecb204b8beff9e759d5b6fb447ce4a39d10538252130475cbe79773",
-      "bytes": 36595,
+      "sha256": "sha256:db405b416f81ae498889c93f616d84c0503b187bc3265c9ffffaabe028849c9f",
+      "bytes": 37701,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/conformance/src/lib.rs",
       "sha256": "sha256:3820bd29ee90bdcafe5a46f6aa95524de3a2af222e97c642823013f05d5051c8",
       "bytes": 805,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/conformance/tests/ocean.rs",
+      "sha256": "sha256:b3431ef404523aed4311e604db7b19c44f44374472fef2286905536a960090ad",
+      "bytes": 4444,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -416,8 +422,26 @@
     },
     {
       "path": "crates/core/src/lib.rs",
-      "sha256": "sha256:07adfdddb845cb4da7182df98267fd61e3b5fb20f23e9fee06b29869af032572",
-      "bytes": 64880,
+      "sha256": "sha256:bbc03e4dfc3d59649f2aabc8e359c448c641f6058aa7921bb9645ce3b094e2f0",
+      "bytes": 65307,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/core/src/ocean.rs",
+      "sha256": "sha256:c9d0e3742d450c3609c1b940d06448c52367b03f1499e1c7c0a183ab45eafb91",
+      "bytes": 6020,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/core/src/ocean_summary.rs",
+      "sha256": "sha256:ec446b979daa500c51b21d242c608cf0fcad0b1be9fc80fcb6dbe9de8da96732",
+      "bytes": 19901,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/core/src/ocean_tests.rs",
+      "sha256": "sha256:78b994cc5ca00bdcfe4aa188b8ceb3912c2980ba5659ceb1ffe760d0975f128d",
+      "bytes": 6846,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -428,8 +452,8 @@
     },
     {
       "path": "crates/core/src/store_and_forward.rs",
-      "sha256": "sha256:f5fafceacfb87e087eba1f115bb4bad56fec2a2f235f76f6052acd50f814a47d",
-      "bytes": 48994,
+      "sha256": "sha256:3b1a46e0f7a9fece6e80ed4aea47957bfa2d85ca1fd390d91fe9179e05007631",
+      "bytes": 49132,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -673,6 +697,42 @@
       "spdxLicenseId": "Apache-2.0"
     },
     {
+      "path": "crates/musubi-node/Cargo.toml",
+      "sha256": "sha256:0f2b6d8c4d041f56628cb79af2380f7d8b1e4a5f781a891745dc6b8a9273f888",
+      "bytes": 499,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/musubi-node/src/durable_store.rs",
+      "sha256": "sha256:4a336b4840cf2354fc0956a2195aa0436d37f98d8bf89739d009e59ec02a778b",
+      "bytes": 12401,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/musubi-node/src/lib.rs",
+      "sha256": "sha256:f6c276e3af76a0ba38e954ab43d59c7dec7dd499b05d8db993b5e5edbf040d4a",
+      "bytes": 65,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/musubi-node/src/main.rs",
+      "sha256": "sha256:5bdcd4d63cbe163296b7b0e3085fd10e964bf1e2e9a9c0cb18d3636d96b7bb91",
+      "bytes": 3723,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/musubi-node/src/protocol.rs",
+      "sha256": "sha256:e05014b1ae99251b63a3bc952e2538ff7ada654e2de151bbe8429c74d8cd83d9",
+      "bytes": 11613,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/musubi-node/tests/recovery.rs",
+      "sha256": "sha256:eeda69aad004a69e0735bbd5903af4e3b05f4ae6a66ee244bc7356def2e8af7f",
+      "bytes": 8486,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
       "path": "crates/northbound/Cargo.toml",
       "sha256": "sha256:a54c086ddd4c9e0bdafcc046c91bcc52790b6535a6ef2f7ac075aee04e27f59b",
       "bytes": 816,
@@ -692,14 +752,14 @@
     },
     {
       "path": "crates/northbound/src/host_state_json.rs",
-      "sha256": "sha256:5258d05d6bbbfb95405c3a4aa452e8ec9acba030bbb5877d26692b4044a42ddd",
-      "bytes": 10617,
+      "sha256": "sha256:250993de6e007c40df5c757acdef1c7365122924a5dbd654cab4130f5fd601fc",
+      "bytes": 10649,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/northbound/src/lib.rs",
-      "sha256": "sha256:045d202d43ed6fab39f3b0ca57aabfd098810574693db663331cfa4ca0fc8941",
-      "bytes": 73817,
+      "sha256": "sha256:40ccfc7b4076279b7744c7dc1ebaea98befc38883cfe8799c0455e16e82eacc6",
+      "bytes": 73960,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -830,20 +890,20 @@
     },
     {
       "path": "crates/reference-fanout/src/bin/fanout.rs",
-      "sha256": "sha256:47938c6c178e93426db59b05d734140750b4fabfe161cccd1beb304fc6cd742d",
-      "bytes": 13915,
+      "sha256": "sha256:ff72cc5e7465f7fe46ec34a1e7e78b5c62ca17c0497e7e4e22cb2957df4dfa6f",
+      "bytes": 14010,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/reference-fanout/src/csvsink.rs",
-      "sha256": "sha256:b1cf2768da0c91d11f57315473a409f66b76137c9ae5910992a00b239d3ca1de",
-      "bytes": 8939,
+      "sha256": "sha256:8398d9a8c1c572760735c7f3ac7059ee0cdf6476ef6cfc936302db9b456894c6",
+      "bytes": 9479,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/reference-fanout/src/lib.rs",
-      "sha256": "sha256:38564f3d71e9dc73069373996a24a300fa8ca78f2c1f916513a48765a5558c0b",
-      "bytes": 39437,
+      "sha256": "sha256:fcbea49985d15dfc77a6aa54c03f9bc54686df32897705b24051857a13068e63",
+      "bytes": 39455,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -1850,20 +1910,26 @@
     },
     {
       "path": "crates/types/src/evidence.rs",
-      "sha256": "sha256:dc928c7e02976d4b290cb6e482a2b708905d67a242f579196c3acc3a80f571c6",
-      "bytes": 5803,
+      "sha256": "sha256:7306a12b449e53a2f226393cf79fe3fc34ba36496736545596cb3c741ce78238",
+      "bytes": 5947,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/types/src/lib.rs",
-      "sha256": "sha256:a801be8267de591e9c9783d9350fb6ee89818c19d7ef50c147a896d80e4d98d3",
-      "bytes": 1158,
+      "sha256": "sha256:e64514417c6b8265565e0b9a1f20784c0cc765c0882c8c07c9967064a9caa2f2",
+      "bytes": 1346,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/types/src/mark.rs",
       "sha256": "sha256:20ada1b2b8dd89de50f23d5a5698855c8bdaec9c73828d2969dfb8376e9aec83",
       "bytes": 2908,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "crates/types/src/ocean.rs",
+      "sha256": "sha256:8072f0490edc6ace6b4faede2ca21efa4b210bb1669d50fcabb64e28a9a3b21b",
+      "bytes": 2175,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -1897,6 +1963,12 @@
       "spdxLicenseId": "Apache-2.0"
     },
     {
+      "path": "docs/build-an-adapter-with-ai.md",
+      "sha256": "sha256:05024e23e9180bbacbf78308f98de1f8afa6136a6faa1a67e84b9d3aa36c010b",
+      "bytes": 3525,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
       "path": "docs/dependency-license-notices.md",
       "sha256": "sha256:97db99d8e4609494fa9a90f1fe56474695573773d38d93a16233e050e2677c66",
       "bytes": 80303,
@@ -1906,6 +1978,12 @@
       "path": "docs/migrate-recorded-counter.md",
       "sha256": "sha256:f12ff823d1ec74cf632c1eccebe391147baddd9a6e46ba07951a52dd517c2920",
       "bytes": 10425,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "docs/ocean-format-mapping.md",
+      "sha256": "sha256:b62c117e03abd0f2e87552b78b5c9757d2de96328de8b559c0618ae6707429d4",
+      "bytes": 10797,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -1978,6 +2056,24 @@
       "path": "docs/saved-inputs.md",
       "sha256": "sha256:6b5c75bf81eb74e52348455a803a5d28ecd9b326802ee0a35f6bc1986d0b392c",
       "bytes": 6868,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "examples/ocean_saved_inputs/check_examples.py",
+      "sha256": "sha256:208f7ba1ffdc56d60f194c93f697d306882277208ebedb24bc90b1cdf77eaf30",
+      "bytes": 1907,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "examples/ocean_saved_inputs/civil_ctd_cast_sample.csv",
+      "sha256": "sha256:5dc7112765d50ca9349aa9ce28fccb2baf245973b78698a6ebbc06abb04bce6e",
+      "bytes": 127,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "examples/ocean_saved_inputs/imc_ctd_sample.csv",
+      "sha256": "sha256:b8b3af51aad59dad984fd9e977ec0d0bd1c9c995bb10907a3035535acac52b05",
+      "bytes": 2301,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -5719,6 +5815,60 @@
       "spdxLicenseId": "Apache-2.0"
     },
     {
+      "path": "python/musubi_ocean/__init__.py",
+      "sha256": "sha256:eb56ff202be6ea0f2e6e9427f25b92c01186828121274e7e374e67b0eec780b6",
+      "bytes": 12193,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_ocean/argo.py",
+      "sha256": "sha256:89657f59c35be0ec0395c49596590fd4b0bf960834fdaa74b1c1b4a2d812a4cd",
+      "bytes": 5747,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_ocean/netcdf3.py",
+      "sha256": "sha256:539778f089bc4a1cc2f1ea84f7eeeb27156b84558924fefc8e9ae6862aea9dc2",
+      "bytes": 9227,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_ocean/oceangliders.py",
+      "sha256": "sha256:badae1a45ebc3da7b9d97d667679c09a62be3baf7fda98aa92cebf67ecc88d13",
+      "bytes": 7324,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_ocean/qc.py",
+      "sha256": "sha256:d98c64c7f0ce2e2a8133183d56226cc2fc2f5acc52ff2f605307dca9ed6c04c5",
+      "bytes": 1304,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_ocean/tests/test_ocean_formats.py",
+      "sha256": "sha256:1dc5f46ecd20a464c241667b8f0396bf0afbd6e3e91ae8b4340dffac3cba8c32",
+      "bytes": 11940,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_py/__init__.py",
+      "sha256": "sha256:d720c0a07c84406d5e61ce8242de06195bec47b5bf9fdbc03a2ef07ea806e60e",
+      "bytes": 156,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_py/client.py",
+      "sha256": "sha256:fefff9ab803fb6f8476253f2e9ac282a986061250ff1704f623954809a5711aa",
+      "bytes": 4226,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_py/tests/test_musubi_node_e2e.py",
+      "sha256": "sha256:e875827665a7abec9fb5ee1fc8bf68071f7095d6d77a78d87e13dd80e0764da7",
+      "bytes": 3272,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
       "path": "rust-toolchain.toml",
       "sha256": "sha256:089dfdee3211aaef5b3a8ae8c989790d63ab71f8da627d9974d5aa3ce706a0d6",
       "bytes": 352,
@@ -6721,6 +6871,12 @@
       "spdxLicenseId": "Apache-2.0"
     },
     {
+      "path": "scripts/musubi_adapter_init.py",
+      "sha256": "sha256:2c0afe9a95e7f1ddad50994c6716d9e4539356e68b3affadde209fddc4beae51",
+      "bytes": 13067,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
       "path": "scripts/normalize_ardupilot_report.py",
       "sha256": "sha256:1251b1f510fe1987d0ed238ec53ca1f26dbe0eb2143b4b29065bfbead53d17a3",
       "bytes": 7437,
@@ -6730,6 +6886,12 @@
       "path": "scripts/normalize_pymavlink_jsonl.py",
       "sha256": "sha256:5a35484e18c2d68f3bbaa5b5b668dec5c74e031525aaea2c87a09cc983592785",
       "bytes": 3043,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "scripts/ocean_profile_bridge.py",
+      "sha256": "sha256:e400acec08744320a292b4438344b2cb70fa057a9139dc99e1d1cf56ccc818fd",
+      "bytes": 10235,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -6826,6 +6988,18 @@
       "path": "tests/__init__.py",
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "tests/adapter_kit/test_adapter_init.py",
+      "sha256": "sha256:627ed02520027cf2078171a7f4ce41dfa182c989e4e040d35418f097c201f698",
+      "bytes": 4660,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "tests/ocean/test_ocean_profile_bridge.py",
+      "sha256": "sha256:9c48f4639ff89d228df86c62012546d41f07ea1384afa5c9b4418357f33593c4",
+      "bytes": 5717,
       "spdxLicenseId": "Apache-2.0"
     },
     {

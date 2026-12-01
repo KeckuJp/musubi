@@ -11,6 +11,10 @@ regressions, without a device-compatibility or production-readiness promise.
 
 ### Added
 
+- Local DDIL buffering and replay with `musubi-node` and the `python/musubi_py` client.
+- Ocean `VerticalProfile` evidence, a 168-byte acoustic summary codec, and single-profile Argo and OceanGliders (CF-1.8) NetCDF-3 projections in `python/musubi_ocean`.
+- Agent Adapter Kit for Rust normalizers and civil CTD CSV profiles. Generate a starter with `scripts/musubi_adapter_init.py` and follow [the adapter guide](docs/build-an-adapter-with-ai.md).
+
 - A common recorded-observation API and CLI with explicit meaning, unit, source and
   clock declarations. Native saved readers, converter reuse, local camera poses,
   electrical quantities and record accounting share this connection. It does not

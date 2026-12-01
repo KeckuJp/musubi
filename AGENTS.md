@@ -70,3 +70,11 @@ A test that passes whether or not the code is right is worse than no test, becau
 counted. When you assert that something does not happen, add the case that shows the assertion
 can fail. Several tests in this repository exist only for that: they are named for the property
 they keep honest.
+
+## Node, ocean profiles and adapter authoring
+
+`musubi-node` buffers platform observations locally. `python/musubi_py` provides its
+client. Ocean casts use `VerticalProfile` (canonical tag `0x04`), a 168-byte acoustic
+summary in core, and Argo and OceanGliders NetCDF-3 projections in `python/musubi_ocean`.
+Start new synthetic adapters with `scripts/musubi_adapter_init.py` and follow
+[Build an adapter with AI](docs/build-an-adapter-with-ai.md).

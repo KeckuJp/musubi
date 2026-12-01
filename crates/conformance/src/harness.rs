@@ -399,6 +399,35 @@ fn check_envelope(env: &EvidenceEnvelope, case: &ConformanceCase, out: &mut Vec<
                 );
             }
         }
+        ComObject::VerticalProfile(profile) => {
+            let expected = musubi_core::derive_vertical_profile_mark(profile, Vec::new());
+            if (env.claim.mark.status, &env.claim.mark.reason_code)
+                != (expected.status, &expected.reason_code)
+            {
+                push(
+                    out,
+                    "C-OCEAN-MARK",
+                    format!(
+                        "profile requires {:?} ({})",
+                        expected.status, expected.reason_code
+                    ),
+                );
+            }
+            if !(0.0..=1.0).contains(&profile.timestamps.time_confidence) {
+                push(
+                    out,
+                    "C-TIME",
+                    "profile time_confidence outside [0,1] or non-finite".into(),
+                );
+            }
+            if profile.timestamps.received_at != case.raw.received_at {
+                push(
+                    out,
+                    "C-TIME",
+                    "profile received_at differs from ingest time".to_string(),
+                );
+            }
+        }
     }
 
     // C-COM-REQUIRED: claim_id 非空。

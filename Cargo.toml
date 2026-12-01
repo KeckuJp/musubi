@@ -23,6 +23,7 @@ members = [
     "crates/jsonl-log",
     "crates/types",
     "crates/core",
+    "crates/musubi-node",
     "crates/adapter-spi",
     "crates/conformance",
     "crates/civil-reference-pack",
@@ -48,7 +49,6 @@ edition = "2024"
 rust-version = "1.96"
 license = "Apache-2.0"
 authors = ["Musubi contributors"]
-repository = "https://github.com/KeckuJp/musubi"
 
 # No code in this workspace is allowed to use `unsafe`. This is the lint half; the CI workflow
 # scans for the token as well, because a lint that a crate can opt out of is not a floor.

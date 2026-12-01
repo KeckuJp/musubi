@@ -126,7 +126,7 @@ impl DemoStep {
     pub fn position(&self) -> Option<&Position> {
         match &self.envelope.observation {
             ComObject::PlatformState(ps) => ps.position.as_ref(),
-            ComObject::HostStateObservation(_) => None,
+            ComObject::HostStateObservation(_) | ComObject::VerticalProfile(_) => None,
         }
     }
 
@@ -680,7 +680,7 @@ fn step(
             confidence,
             mark,
             // file 由来の観測に実測 confidence は無い＝adapter 既定値であることを明示する
-            // （北向きの BASIS 欄が `adapter-assigned` になる・contractb-2）。
+            // （北向きの BASIS 欄が `adapter-assigned` になる）。
             confidence_basis: Some(ConfidenceBasis::AdapterAssigned),
         },
         classification: None,

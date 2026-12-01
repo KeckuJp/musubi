@@ -2,7 +2,7 @@
   "schemaVersion": "musubi.sbom.dependency/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "lockfileSha256": "sha256:1806288e7715b19f59ccf86dc2154b5ba837bb27ed3f9403a51454c04a269bdf",
+    "lockfileSha256": "sha256:19fc65f6401dbe95b74885a1f469ef6b932ab72b179d3d3f1a599f3a3b5f042a",
     "coveragePolicy": "ALL_LOCKFILE_PACKAGES_WITH_CHECKSUM_BOUND_LICENSE_EVIDENCE"
   },
   "generator": {
@@ -360,6 +360,7 @@
       "licenseEvidenceDigest": "sha256:de3213439e6937e9d898743aadb24dd7c08e3fd2b178cdc35a4dc2d7a214b463",
       "checksum": "1ddb117e43bbf7dacf0a4190fef4d345b9bad68dfc649cb349e7d17d28428e51",
       "directDependencyOf": [
+        "musubi-node",
         "musubi-reference-fanout",
         "musubi-reference-viewer",
         "musubi-reference-writers"
@@ -1352,6 +1353,7 @@
         "musubi-adapter-usv-json",
         "musubi-civil-reference-pack",
         "musubi-conformance",
+        "musubi-node",
         "musubi-northbound",
         "musubi-reference-fanout"
       ]
@@ -1417,6 +1419,15 @@
         "musubi-recorded-readers",
         "musubi-reference-readers"
       ]
+    },
+    {
+      "name": "musubi-node",
+      "version": "0.0.0",
+      "source": "workspace",
+      "spdxLicenseId": "Apache-2.0",
+      "licenseEvidenceDigest": "sha256:7ed699fe9e8b571355e5eabd72a707e15432bd38d61364926181a0b719538435",
+      "checksum": null,
+      "directDependencyOf": []
     },
     {
       "name": "musubi-northbound",
@@ -1546,6 +1557,7 @@
         "musubi-civil-reference-pack",
         "musubi-conformance",
         "musubi-core",
+        "musubi-node",
         "musubi-northbound",
         "musubi-recorded-readers",
         "musubi-reference-fanout",
@@ -2270,6 +2282,7 @@
         "musubi-field-contracts",
         "musubi-integration-case",
         "musubi-jsonl-log",
+        "musubi-node",
         "musubi-reference-readers"
       ]
     },
@@ -2306,6 +2319,7 @@
         "musubi-field-contracts",
         "musubi-integration-case",
         "musubi-jsonl-log",
+        "musubi-node",
         "musubi-recorded-readers",
         "musubi-reference-pipeline",
         "musubi-reference-readers",
@@ -2333,6 +2347,7 @@
         "musubi-cable-ml-eval",
         "musubi-core",
         "musubi-field-contracts",
+        "musubi-node",
         "musubi-recorded-readers",
         "musubi-reference-readers",
         "musubi-reference-viewer"

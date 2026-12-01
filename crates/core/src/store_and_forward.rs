@@ -125,6 +125,9 @@ pub fn replay_key(envelope: &EvidenceEnvelope) -> [u8; 32] {
             stable.timestamps.time_confidence = 0.0;
             crate::push_host_state_observation(&mut buf, &stable);
         }
+        ComObject::VerticalProfile(profile) => {
+            crate::ocean::push_vertical_profile_replay_key(&mut buf, profile);
+        }
     }
     crate::push_str(&mut buf, &envelope.claim.claim_id);
     Sha256::digest(&buf).into()

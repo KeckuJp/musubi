@@ -13,6 +13,7 @@
 pub mod com;
 pub mod evidence;
 pub mod mark;
+pub mod ocean;
 
 pub use com::{
     Health, HostStateCounter, HostStateHost, HostStateLoad, HostStateMemory,
@@ -21,3 +22,7 @@ pub use com::{
 };
 pub use evidence::{Claim, ComObject, ConfidenceBasis, EvidenceEnvelope};
 pub use mark::{Mark, MarkStatus};
+pub use ocean::{
+    MarineLocation, ObservationKind, OceanMeasurement, OceanQuantity, ProfileLevel, QualityFlag,
+    QuantityProvenance, VerticalDatum, VerticalProfile,
+};

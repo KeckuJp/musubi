@@ -1,0 +1,3 @@
+depth_m,pressure_dbar,temp_c,salinity_psu,conductivity_s_m,sound_speed_m_s,qc_flag
+1,1,12,35,4,1490,good
+2,2,11,35,4,1491,good
