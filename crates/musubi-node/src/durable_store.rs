@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use crate::protocol::{Clock, Envelope, Link, hex, invalid};
+use crate::protocol::{Clock, Link, StoredEnvelope, hex, invalid};
 use musubi_core::{
     store_and_forward::{LinkState, StoreAndForwardBuffer},
     vector_clock::VectorClock,
@@ -22,7 +22,7 @@ pub struct Config {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Item {
-    pub envelope: Envelope,
+    pub envelope: StoredEnvelope,
     pub vc: Clock,
     pub queued_ms: i64,
 }
@@ -176,7 +176,7 @@ impl DurableStoreAndForward {
             .state
             .pending
             .iter()
-            .filter_map(|i| i.envelope.content_digest.clone())
+            .filter_map(|i| i.envelope.content_digest().cloned())
             .collect();
         Ok(store)
     }
@@ -284,13 +284,13 @@ impl DurableStoreAndForward {
         // The durable queue has already applied the core replay key/window. A window
         // of one admits this FIFO subsequence: eviction and expiry remove prefixes only.
         let mut core = StoreAndForwardBuffer::with_capacity(LinkState::Up, self.config.capacity, 1);
-        let mut wires = std::collections::HashMap::<(String, Clock), VecDeque<&Envelope>>::new();
+        let mut wires =
+            std::collections::HashMap::<(String, Clock), VecDeque<&StoredEnvelope>>::new();
         for item in &self.state.pending {
             let e = item.envelope.normalize()?;
             let id = item
                 .envelope
-                .content_digest
-                .as_ref()
+                .content_digest()
                 .ok_or_else(|| invalid("unsealed pending item"))?;
             wires
                 .entry((id.clone(), item.vc.clone()))

@@ -1,0 +1,231 @@
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from musubi_mcp import server, tools
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+CIVIL = ("depth_m,temp_c,salinity_psu,pressure_dbar,conductivity_s_m,sound_speed_m_s,qc_flag\n"
+         "2,15,34,2,4,1500,good\n")
+INIT = {"protocolVersion": server.VERSION, "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"}}
+
+
+def request(method, params=None, ident=1):
+    return {"jsonrpc": "2.0", "id": ident, "method": method, "params": params or {}}
+
+
+def lines(messages):
+    return b"".join(json.dumps(m).encode() + b"\n" for m in messages)
+
+
+def handshake():
+    return [request("initialize", INIT), {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            request("tools/list", ident=2), request("tools/call", {"name": "musubi_list_capabilities"},
+                                                    ident=3)]
+
+
+class ProtocolTest(unittest.TestCase):
+    def check_session(self, output):
+        init, listing, result = map(json.loads, output.splitlines())
+        self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
+        self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
+        self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
+        self.assertEqual(len(listing["result"]["tools"]), 6)
+        self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
+                         "VerticalProfile")
+
+    def test_in_memory_handshake(self):
+        output = io.BytesIO()
+        server.serve(ROOT, io.BytesIO(lines(handshake())), output)
+        self.check_session(output.getvalue())
+
+    def test_subprocess_stdio(self):
+        proc = subprocess.run([sys.executable, "-B", "-m", "musubi_mcp.server",
+                               "--repo-root", str(ROOT)], input=lines(handshake()), capture_output=True,
+                              timeout=10, check=True, cwd=ROOT,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "python")))
+        self.assertEqual(proc.stderr, b"")
+        self.check_session(proc.stdout)
+
+    def test_invalid_frame_recovery(self):
+        output = io.BytesIO()
+        data = b"a" * (server.MAX_FRAME + 8) + b"\n{\nNaN\n" + lines([request("ping")])
+        server.serve(ROOT, io.BytesIO(data), output)
+        oversized, invalid, nan, pong = map(json.loads, output.getvalue().splitlines())
+        self.assertEqual([r["error"]["code"] for r in (oversized, invalid, nan)],
+                         [-32600, -32700, -32700])
+        self.assertEqual(pong["result"], {})
+
+    def test_errors_and_notifications(self):
+        session = server.Session(ROOT)
+        self.assertIn("error", session.handle(request("tools/list")))
+        for msg in handshake()[:2]:
+            session.handle(msg)
+        for msg, code in [(request("missing"), -32601), (request("tools/call"), -32602),
+                          (request("tools/call", {"name": "missing"}), -32602),
+                          (request("ping", [1]), -32602), (request("ping", ident=True), -32600)]:
+            self.assertEqual(session.handle(msg)["error"]["code"], code)
+        self.assertIsNone(session.handle({"jsonrpc": "2.0", "method": "tools/call"}))
+        with patch.object(server, "call", side_effect=RuntimeError("internal detail")):
+            response = session.handle(handshake()[-1])
+            self.assertEqual(response["error"], {"code": -32603, "message": "Internal error"})
+
+
+class ToolTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=HERE)
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "checkout"
+        scripts = self.root / "scripts"
+        scripts.mkdir(parents=True)
+        for script in ("musubi_adapter_init.py", "ocean_profile_bridge.py"):
+            shutil.copyfile(ROOT / "scripts" / script, scripts / script)
+        self.session = server.Session(self.root)
+        for msg in handshake()[:2]:
+            self.session.handle(msg)
+
+    def invoke(self, tool_name, **args):
+        return self.session.handle(request("tools/call", {"name": "musubi_" + tool_name,
+                                                         "arguments": args}))["result"]
+
+    def success(self, tool_name, **args):
+        result = self.invoke(tool_name, **args)
+        self.assertFalse(result.get("isError"), result)
+        return json.loads(result["content"][0]["text"])
+
+    def rejected(self, tool_name, **args):
+        self.assertTrue(self.invoke(tool_name, **args)["isError"], (tool_name, args.keys()))
+
+    def test_sealed_civil_and_imc(self):
+        args = dict(csv=CIVIL, profile_id="cast", platform_id="ctd", vertical_datum="sea_surface")
+        result = self.success("bridge_ocean_csv", **args)
+        self.assertEqual(result["mark_status"], "OK")
+        digest = result["envelope"]["content_digest"]
+        self.assertRegex(digest, r"^[0-9a-f]{64}$")
+        self.assertEqual(result, self.success("bridge_ocean_csv", **args))
+        args["csv"] = CIVIL.replace("15,34", "16,34")
+        self.assertNotEqual(digest, self.success("bridge_ocean_csv", **args)["envelope"]["content_digest"])
+        args["csv"] = "depth_m,temperature_k,salinity_psu,external_pressure_pa,sound_speed_m_s\n2,283.15,34,100000,1500\n"
+        result = self.success("bridge_ocean_csv", format="imc", **args)
+        level = result["envelope"]["observation"]["vertical_profile"]["levels"][0]
+        self.assertAlmostEqual(level["measurements"][0]["value"], 10)
+        self.assertEqual(level["pressure_dbar"], 10)
+
+    def test_csv_validation(self):
+        for data in ("é" * (tools.LIMIT // 2 + 1), "x,y\n1,2", 123):
+            self.rejected("bridge_ocean_csv", csv=data, profile_id="p", platform_id="station")
+        self.rejected("bridge_ocean_csv", csv=CIVIL, profile_id="p")
+        self.rejected("bridge_ocean_csv", csv=CIVIL, profile_id="p", platform_id="s",
+                      received_at_ms=True)
+
+    def test_scaffolds_and_surface(self):
+        rust = self.success("scaffold_adapter", name="probe", domain="surface")
+        path = "adapters/probe/src/lib.rs"
+        self.assertIn(path, rust["files"])
+        self.assertTrue(self.success("check_adapter_surface", path=path)["passed"])
+        self.rejected("scaffold_adapter", name="probe")
+        (self.root / path).write_text("unsafe fn actuate() {}\nfn set_mode<T>() {}")
+        result = self.success("check_adapter_surface", path=path)
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["findings"], [{"token": "unsafe", "line": 1},
+            {"token": "actuate", "line": 1}, {"token": "set_mode", "line": 2},
+            {"missing": "derive_mark"}, {"missing": "quarantine_payload_size"}])
+        with patch.object(tools.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            result = self.success("check_adapter_surface", path=path, run_conformance=True)
+            self.assertTrue(result["checkout_conformance"]["passed"])
+            self.assertEqual(run.call_args.args[0], ["cargo", "test", "--manifest-path", "Cargo.toml",
+                                                    "--frozen", "-p", "musubi-conformance"])
+            self.assertEqual(run.call_args.kwargs["cwd"], self.root)
+        ocean = self.success("scaffold_adapter", name="cast", kind="ocean-csv",
+                             target_dir="adapters/my-cast")
+        self.assertTrue(all((self.root / f).is_file() for f in ocean["files"]))
+        self.assertIn("python3 test_profile_bridge.py", ocean["next_steps"])
+
+    def test_paths_and_enums(self):
+        outside = self.root.parent
+        for args in [dict(name="../bad"), dict(name="ab;echo"), dict(name="ok", kind="sh"),
+                     dict(name="ok", domain="sea"), dict(name="ok", target_dir="../oops"),
+                     dict(name="ok", target_dir=str(outside)), dict(name="ok", force=True)]:
+            self.rejected("scaffold_adapter", **args)
+        (self.root / "adapters").symlink_to(outside, target_is_directory=True)
+        self.rejected("scaffold_adapter", name="probe")
+        self.assertFalse((outside / "probe").exists())
+        for path in ("../src/lib.rs", "/etc/passwd", "scripts/musubi_adapter_init.py"):
+            self.rejected("check_adapter_surface", path=path)
+        src = outside / "src"
+        src.mkdir()
+        (src / "lib.rs").write_text("sensitive")
+        (self.root / "src").symlink_to(src, target_is_directory=True)
+        self.rejected("check_adapter_surface", path="src/lib.rs")
+        (self.root / "src").unlink()
+        (self.root / "src").mkdir()
+        file = self.root / "src/lib.rs"
+        file.symlink_to(src / "lib.rs")
+        self.rejected("check_adapter_surface", path="src/lib.rs")
+        file.unlink()
+        file.write_bytes(b"x" * (tools.LIMIT + 1))
+        self.rejected("check_adapter_surface", path="src/lib.rs")
+
+    def test_node_transport(self):
+        for op in ("health", "stats"):
+            with patch("socket.socket", autospec=True) as factory:
+                conn = factory.return_value.__enter__.return_value
+                conn.recv.side_effect = [b'{"ok":', b'true}\n']
+                self.assertEqual(self.success("node_" + op, host="::1", port=9000), {"ok": True})
+                conn.connect.assert_called_once_with(("::1", 9000))
+                self.assertEqual(json.loads(conn.sendall.call_args.args[0]), {"op": op})
+
+    def test_missing_unix_node(self):
+        self.rejected("node_health", unix="absent.sock")
+
+    def test_scaffold_write_failure_can_retry(self):
+        original = os.fdopen
+        def fail_source_write(fd, *args, **kwargs):
+            os.close(fd)
+            raise OSError("write unavailable")
+        with patch.object(tools.os, "fdopen", side_effect=fail_source_write):
+            self.rejected("scaffold_adapter", name="retry")
+        self.assertIs(os.fdopen, original)
+        self.assertEqual(list((self.root / "adapters").iterdir()), [])
+        self.success("scaffold_adapter", name="retry")
+
+    def test_node_failures(self):
+        with patch("socket.socket") as factory:
+            for args in [dict(host="192.0.2.1", port=1), dict(host="example.org", port=123),
+                         dict(port=65536), dict(unix="../node.sock"), dict(port=1, unix="x")]:
+                self.rejected("node_health", **args)
+            factory.assert_not_called()
+            conn = factory.return_value.__enter__.return_value
+            conn.connect.side_effect = ConnectionRefusedError("refused")
+            self.rejected("node_health", port=1234)
+            conn.connect.side_effect = None
+            conn.recv.side_effect = lambda n: b"x" * n
+            self.rejected("node_stats", port=1234)
+
+
+class PublicSurfaceTest(unittest.TestCase):
+    def test_public_sources(self):
+        # Assemble policy terms at runtime so the scanner also checks itself.
+        terms = [("musubi-", "phase-a"), ("requirements-rai", "jin-musubi"),
+                 ("kec", "ku"), ("/Us", "ers/"), ("rai", "jin"), ("kan", "ame"),
+                 ("gsw", "arm"), ("yachi", "hoko"), ("control", "-sdk")]
+        forbidden = ["".join(parts).lower().encode() for parts in terms]
+        package = ROOT / "python/musubi_mcp"
+        paths = [ROOT / "docs/mcp-server.md", ROOT / "python/pyproject.toml",
+                 *(p for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts)]
+        for path in paths:
+            data = path.read_bytes().lower()
+            self.assertFalse(any(term in data for term in forbidden), path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

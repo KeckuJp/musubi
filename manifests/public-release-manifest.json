@@ -1,9 +1,9 @@
 {
   "schemaVersion": "musubi.publication.public-release-manifest.v1",
   "releaseClass": "PUBLIC_SOURCE_PREVIEW",
-  "payloadCommit": "8810f2c6ab16ba10541de78aaca372d739739a6e",
-  "payloadManifestDigest": "sha256:44963f41d790551ff24f5f58d634f7add68adb1656f45724cfcda9877479d867",
-  "payloadTreeDigest": "sha256:94f8503ac6b3231ba5bc46d23fa4093d40a71da5cf8ff9da613cedd82bced10e",
+  "payloadCommit": "2631bb8c96737bda43bf3db24b1c4320291a0750",
+  "payloadManifestDigest": "sha256:710c9efec6e37a709c9e2d08e64d5c274dedd6ed4651259ccb0de171582f3993",
+  "payloadTreeDigest": "sha256:504f7e8d0087d6ae5ef1c61fba80d62a43869650ed2c24c601f6a74509500c59",
   "sourceUrl": "https://github.com/KeckuJp/musubi",
   "targetPackages": [
     "musubi-adapter-mavlink",
@@ -35,7 +35,7 @@
   "copyright": "Copyright 2026 Musubi contributors",
   "noticePath": "NOTICE",
   "version": "0.0.0",
-  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md for the 5-minute quickstart (musubi-node, python/musubi_py, Ocean VerticalProfile and Argo/OceanGliders NetCDF-3 via python/musubi_ocean, and the Agent Adapter Kit in docs/build-an-adapter-with-ai.md). Optional Python 3.12 dependencies are documented separately. No hardware or device compatibility claim.",
+  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md for the 5-minute quickstart (musubi-node with VerticalProfile and 168-byte summaries, python/musubi_py, Argo/OceanGliders NetCDF-3 via python/musubi_ocean, python/pyproject.toml, python/musubi_mcp and docs/mcp-server.md, and the Agent Adapter Kit in docs/build-an-adapter-with-ai.md). No hardware or device compatibility claim.",
   "license": {
     "spdxIdentifier": "Apache-2.0",
     "version": "2.0",
@@ -60,7 +60,7 @@
   },
   "sbom": {
     "sourceSbomPath": "sbom/source-sbom.json",
-    "sourceSbomDigest": "sha256:17a698d778a835b0e25b7ec1cc9cb2bc3a1680879cd2e5201449c3281ed597e7",
+    "sourceSbomDigest": "sha256:fe4ce5846a30a83bb8d16c64cef09202cdf115d9164c4144a9238bfe7a42143f",
     "dependencySbomPath": "sbom/dependency-sbom.json",
     "dependencySbomDigest": "sha256:9a1a0b327840eed44b821842bb82cbeeed78b18b6b9f4daad3ddd265a55db2fe",
     "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"

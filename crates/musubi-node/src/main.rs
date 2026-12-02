@@ -80,7 +80,8 @@ fn main() -> io::Result<()> {
             retention_ms: args.retention_ms,
         },
     )?;
-    let state = Arc::new(Mutex::new(NodeState::new(store)));
+    let state = NodeState::new(store);
+    let state = Arc::new(Mutex::new(state));
     let timeout = Some(Duration::from_secs(30));
     macro_rules! accept {
         ($listener:expr) => {

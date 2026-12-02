@@ -1,10 +1,13 @@
 #![forbid(unsafe_code)]
 use crate::durable_store::{DurableStoreAndForward, Event, Item};
+use crate::profile::{ProfileObservation, ProfileWire};
+use musubi_core::ocean_summary::encode_vertical_profile_summary;
 use musubi_core::vector_clock::VectorClock;
 use musubi_core::{
     NormalizeError, Normalizer, ObservationQuality, QualityNote, RawObservation, derive_mark,
-    seal_digest,
+    seal_observation,
 };
+use musubi_types::VerticalProfile;
 use musubi_types::{
     Claim, ComObject, EvidenceEnvelope, Mark, MarkStatus, PlatformDomain, PlatformState, Position,
     Timestamps,
@@ -76,9 +79,9 @@ pub struct WireMark {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Envelope {
+pub struct Envelope<O = Observation> {
     pub mark: Option<WireMark>,
-    pub observation: Observation,
+    pub observation: O,
     pub content_digest: Option<String>,
 }
 
@@ -141,8 +144,8 @@ impl Observation {
             time_confidence: o.time_confidence,
             notes,
         });
-        Ok(seal_digest(EvidenceEnvelope {
-            observation: ComObject::PlatformState(PlatformState {
+        Ok(seal_observation(
+            ComObject::PlatformState(PlatformState {
                 platform_id: o.platform_id.clone(),
                 mode: o.mode.clone(),
                 platform_domain: domain,
@@ -157,20 +160,13 @@ impl Observation {
                     time_confidence: o.time_confidence,
                 },
             }),
-            claim: Claim {
+            Claim {
                 claim_id: serde_json::to_string(&(source, &o.adapter, &o.platform_id))?,
                 confidence: o.confidence,
                 mark,
                 confidence_basis: None,
             },
-            classification: None,
-            signature: None,
-            content_digest: None,
-            signer_id: None,
-            signed_at: None,
-            revocation_proof: None,
-            trust_annotations: None,
-        }))
+        ))
     }
 }
 
@@ -191,6 +187,17 @@ impl Envelope {
         self.verify(&sealed)?;
         Ok(sealed)
     }
+}
+
+impl<O> Envelope<O> {
+    fn sealed(observation: O, core: &EvidenceEnvelope) -> io::Result<Self> {
+        Ok(Self {
+            observation,
+            mark: Some(WireMark::from_core(&core.claim.mark)),
+            content_digest: Some(digest(core)?),
+        })
+    }
+
     fn verify(&self, sealed: &EvidenceEnvelope) -> io::Result<()> {
         if let Some(mark) = &self.mark
             && *mark != WireMark::from_core(&sealed.claim.mark)
@@ -203,6 +210,38 @@ impl Envelope {
             return Err(invalid("content_digest mismatch"));
         }
         Ok(())
+    }
+}
+
+impl Envelope<ProfileObservation> {
+    fn verified_profile(&self) -> io::Result<EvidenceEnvelope> {
+        if self.content_digest.is_none() || self.mark.is_none() {
+            return Err(invalid("missing profile digest or MARK"));
+        }
+        let core = self.observation.normalize()?;
+        self.verify(&core)?;
+        Ok(core)
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum StoredEnvelope {
+    Platform(Envelope),
+    Profile(Envelope<ProfileObservation>),
+}
+impl StoredEnvelope {
+    pub fn normalize(&self) -> io::Result<EvidenceEnvelope> {
+        match self {
+            Self::Platform(e) => e.normalize(),
+            Self::Profile(e) => e.verified_profile(),
+        }
+    }
+    pub const fn content_digest(&self) -> Option<&String> {
+        match self {
+            Self::Platform(e) => e.content_digest.as_ref(),
+            Self::Profile(e) => e.content_digest.as_ref(),
+        }
     }
 }
 
@@ -239,6 +278,26 @@ enum Request {
         envelope: Envelope,
         vc: Clock,
     },
+    IngestProfile {
+        #[serde(with = "ProfileWire")]
+        profile: VerticalProfile,
+        source: String,
+        received_at_ms: i64,
+        #[serde(default = "one")]
+        confidence: f32,
+    },
+    ReceiveProfile {
+        envelope: Envelope<ProfileObservation>,
+        vc: Clock,
+    },
+    EncodeProfileSummary {
+        envelope: Envelope<ProfileObservation>,
+    },
+    DecodeProfileSummary {
+        summary_hex: String,
+        source: String,
+        received_at_ms: i64,
+    },
     Ingest {
         #[serde(flatten)]
         observation: Observation,
@@ -266,20 +325,46 @@ impl NodeState {
         }
     }
     pub fn handle(&mut self, line: &[u8]) -> Value {
-        match self.handle_request(line) {
+        let mut input: Value = match serde_json::from_slice(line) {
+            Ok(input) => input,
+            Err(e) => return json!({"ok":false,"mark":"INVALID","error":e.to_string()}),
+        };
+        let profile_op = matches!(
+            input["op"].as_str(),
+            Some(
+                "ingest_profile"
+                    | "receive_profile"
+                    | "encode_profile_summary"
+                    | "decode_profile_summary"
+            )
+        );
+        if input["op"] == "ingest" && input.get("received_at_ms").is_none() {
+            input["received_at_ms"] = now_ms().into();
+        }
+        if input["op"] == "ingest_profile" {
+            let received = input["received_at_ms"].clone();
+            if let Some(time) = input
+                .pointer_mut("/profile/timestamps")
+                .and_then(Value::as_object_mut)
+            {
+                time.insert("received_at".into(), received);
+            }
+        }
+        match serde_json::from_value(input)
+            .map_err(invalid)
+            .and_then(|req| self.handle_request(req))
+        {
             Ok(v) => v,
+            Err(e) if e.kind() == io::ErrorKind::InvalidData && profile_op => {
+                json!({"ok":false,"mark":{"status":"INVALID","reason_code":e.to_string()},"error":e.to_string()})
+            }
             Err(e) if e.kind() == io::ErrorKind::InvalidData => {
                 json!({"ok":false,"mark":"INVALID","error":e.to_string()})
             }
             Err(e) => json!({"ok":false,"error":e.to_string()}),
         }
     }
-    fn handle_request(&mut self, line: &[u8]) -> io::Result<Value> {
-        let mut input: Value = serde_json::from_slice(line).map_err(invalid)?;
-        if input["op"] == "ingest" && input.get("received_at_ms").is_none() {
-            input["received_at_ms"] = now_ms().into();
-        }
-        let req: Request = serde_json::from_value(input).map_err(invalid)?;
+    fn handle_request(&mut self, req: Request) -> io::Result<Value> {
         let now = now_ms();
         self.store.prune(now)?;
         let state = &self.store.state;
@@ -301,16 +386,54 @@ impl NodeState {
                 Ok(json!({"ok":true,"vc":self.store.state.local_vc}))
             }
             Request::Drain => self.store.drain(),
-            Request::Receive { envelope, vc } => {
+            Request::IngestProfile {
+                mut profile,
+                source,
+                received_at_ms,
+                confidence,
+            } => {
+                profile.timestamps.received_at = received_at_ms;
+                let observation = ProfileObservation {
+                    vertical_profile: profile,
+                    source,
+                    confidence,
+                    summary_hex: None,
+                };
+                let core = observation.normalize()?;
+                let envelope = Envelope::sealed(observation, &core)?;
+                self.push(
+                    StoredEnvelope::Profile(envelope),
+                    &core,
+                    &self.next_clock(),
+                    now,
+                )
+            }
+            Request::ReceiveProfile { envelope, vc } => {
+                let core = envelope.verified_profile()?;
+                self.push(StoredEnvelope::Profile(envelope), &core, &vc, now)
+            }
+            Request::EncodeProfileSummary { envelope } => {
+                let bytes = encode_vertical_profile_summary(&envelope.verified_profile()?)
+                    .map_err(|e| invalid(format!("invalid profile summary: {e:?}")))?;
+                Ok(json!({"ok":true,"summary_hex":hex(&bytes),"byte_len":bytes.len()}))
+            }
+            Request::DecodeProfileSummary {
+                summary_hex,
+                source,
+                received_at_ms,
+            } => {
+                let (observation, core) =
+                    ProfileObservation::decode(&summary_hex, source, received_at_ms)?;
+                Ok(json!({"ok":true,"envelope":Envelope::sealed(observation, &core)?}))
+            }
+            Request::Receive { mut envelope, vc } => {
                 let core = envelope.normalize()?;
-                self.push(envelope, &core, &vc, now)
+                envelope.mark = Some(WireMark::from_core(&core.claim.mark));
+                envelope.content_digest = Some(digest(&core)?);
+                self.push(StoredEnvelope::Platform(envelope), &core, &vc, now)
             }
             Request::Ingest { observation, vc } => {
-                let vc = vc.unwrap_or_else(|| {
-                    let mut clock = VectorClock(state.local_vc.clone());
-                    clock.increment("local");
-                    clock.0
-                });
+                let vc = vc.unwrap_or_else(|| self.next_clock());
                 let core = PlatformNormalizer
                     .normalize(&RawObservation {
                         source_id: observation.source_id().to_owned(),
@@ -318,34 +441,35 @@ impl NodeState {
                         payload: serde_json::to_vec(&observation)?,
                     })
                     .map_err(|e| invalid(e.mark.reason_code))?;
-                self.push(
-                    Envelope {
-                        mark: None,
-                        observation,
-                        content_digest: None,
-                    },
-                    &core,
-                    &vc,
-                    now,
-                )
+                let envelope = Envelope::sealed(observation, &core)?;
+                self.push(StoredEnvelope::Platform(envelope), &core, &vc, now)
             }
         }
     }
+
+    fn next_clock(&self) -> Clock {
+        let mut clock = VectorClock(self.store.state.local_vc.clone());
+        clock.increment("local");
+        clock.0
+    }
+
     fn push(
         &mut self,
-        mut envelope: Envelope,
+        envelope: StoredEnvelope,
         core: &EvidenceEnvelope,
         vc: &Clock,
         now: i64,
     ) -> io::Result<Value> {
-        envelope.mark = Some(WireMark::from_core(&core.claim.mark));
         let mark = match core.claim.mark.status {
             MarkStatus::Ok => "OK",
             MarkStatus::Degraded => "DEGRADED",
             _ => "INVALID",
         };
         let digest = digest(core)?;
-        envelope.content_digest = Some(digest.clone());
+        let include_envelope = matches!(&envelope, StoredEnvelope::Profile(_));
+        let wire = include_envelope
+            .then(|| serde_json::to_value(&envelope))
+            .transpose()?;
         let key = musubi_core::store_and_forward::replay_key(core);
         let outcome = self.store.push(
             Item {
@@ -355,8 +479,13 @@ impl NodeState {
             },
             key,
         )?;
-        Ok(
-            json!({"ok":outcome!="rejected_duplicate","outcome":outcome,"content_digest":digest,"mark":mark,"vc":vc}),
-        )
+        let accepted = outcome != "rejected_duplicate";
+        let mut result =
+            json!({"ok":accepted,"outcome":outcome,"content_digest":digest,"mark":mark,"vc":vc});
+        if let Some(wire) = wire {
+            result["accepted"] = accepted.into();
+            result["envelope"] = wire;
+        }
+        Ok(result)
     }
 }

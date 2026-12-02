@@ -11,7 +11,8 @@ regressions, without a device-compatibility or production-readiness promise.
 
 ### Added
 
-- Local DDIL buffering and replay with `musubi-node` and the `python/musubi_py` client.
+- Local DDIL buffering and replay with `musubi-node`. Ingest and receive `VerticalProfile` envelopes, encode and decode 168-byte summaries, and relay a drain with the Python client's `sync_drain_to_peer`.
+- Editable Python installation with `pip install -e python/` and six local stdio tools in `python/musubi_mcp/` for read-only node queries and adapter development. The server has no external Python runtime dependencies. See the [Musubi MCP Server guide](docs/mcp-server.md).
 - Ocean `VerticalProfile` evidence, a 168-byte acoustic summary codec, and single-profile Argo and OceanGliders (CF-1.8) NetCDF-3 projections in `python/musubi_ocean`.
 - Agent Adapter Kit for Rust normalizers and civil CTD CSV profiles. Generate a starter with `scripts/musubi_adapter_init.py` and follow [the adapter guide](docs/build-an-adapter-with-ai.md).
 
@@ -85,8 +86,7 @@ what a version does not do yet.
 
 - The content digest is tamper-evident, not tamper-proof: without a signature, an adversary can
   recompute it. Signing and key management are not in this preview.
-- The Common Object Model enumeration carries one variant, `PlatformState`. Sensors in the
-  reference pack therefore report about the platform that carries them.
+- Sensors in the civil reference pack report about the platform that carries them.
 - No binary is published, and no compatibility with any product, platform or device is claimed
   or tested.
 - The API is not stable. Pin an exact revision.

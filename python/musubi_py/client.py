@@ -50,6 +50,20 @@ class MusubiNodeClient:
     def receive(self, envelope, vc):
         return self.request("receive", envelope=envelope, vc=vc)
 
+    def ingest_profile(self, profile, *, source, received_at_ms, confidence=1.0):
+        return self.request("ingest_profile", profile=profile, source=source,
+                            received_at_ms=received_at_ms, confidence=confidence)
+
+    def receive_profile(self, envelope, vc):
+        return self.request("receive_profile", envelope=envelope, vc=vc)
+
+    def encode_profile_summary(self, envelope):
+        return self.request("encode_profile_summary", envelope=envelope)
+
+    def decode_profile_summary(self, summary_hex, *, source, received_at_ms):
+        return self.request("decode_profile_summary", summary_hex=summary_hex,
+                            source=source, received_at_ms=received_at_ms)
+
     def link(self, state):
         return self.request("link", state=state)
 
@@ -61,6 +75,36 @@ class MusubiNodeClient:
 
     def compact(self):
         return self.request("compact")
+
+
+def sync_drain_to_peer(source_client, target_client) -> dict:
+    """Relay one causal drain. Failed results retain the item for reconciliation.
+
+    A transport failure after drain may leave peer acceptance unknown. Only
+    explicit peer rejections count toward rejected. A failed source drain raises.
+    """
+    batch = source_client.drain()
+    if not batch["ok"]:
+        raise RuntimeError(batch.get("error", "source drain failed"))
+    results = []
+    accepted = rejected = 0
+    for item in batch["items"]:
+        envelope = item["envelope"]
+        receive = (target_client.receive_profile if "vertical_profile" in envelope["observation"]
+                   else target_client.receive)
+        try:
+            result = receive(envelope, item["vc"])
+        except (OSError, ValueError) as exc:
+            result = {"ok": False, "outcome": "unknown", "error": str(exc)}
+        else:
+            if result["ok"]:
+                accepted += 1
+            else:
+                rejected += 1
+        if not result["ok"]:
+            result = dict(result, item=item)
+        results.append(result)
+    return dict(drained=len(results), accepted=accepted, rejected=rejected, results=results)
 
 
 class MusubiNodeProcess:
