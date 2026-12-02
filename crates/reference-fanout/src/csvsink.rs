@@ -119,6 +119,12 @@ impl NorthboundPublisher for EventCsvPublisher<'_> {
                     reason: "unsupported host-state observation in position CSV".to_string(),
                 });
             }
+            ComObject::VerticalProfile(_) => {
+                return Err(PublishError {
+                    dialect: DIALECT_CSV.to_string(),
+                    reason: "unsupported vertical profile in position CSV".to_string(),
+                });
+            }
         };
         let pos = ps.position.as_ref().ok_or_else(|| PublishError {
             dialect: DIALECT_CSV.to_string(),
@@ -181,6 +187,12 @@ impl NorthboundPublisher for LegacyPositionCsvPublisher {
                 return Err(PublishError {
                     dialect: DIALECT_LEGACY.to_string(),
                     reason: "unsupported host-state observation in legacy position CSV".to_string(),
+                });
+            }
+            ComObject::VerticalProfile(_) => {
+                return Err(PublishError {
+                    dialect: DIALECT_LEGACY.to_string(),
+                    reason: "unsupported vertical profile in legacy position CSV".to_string(),
                 });
             }
         };

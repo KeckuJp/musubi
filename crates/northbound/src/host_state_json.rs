@@ -101,7 +101,7 @@ fn host_state<'a>(
 ) -> Result<&'a HostStateObservation, PublishError> {
     match &envelope.observation {
         ComObject::HostStateObservation(observation) => Ok(observation),
-        ComObject::PlatformState(_) => Err(PublishError {
+        ComObject::PlatformState(_) | ComObject::VerticalProfile(_) => Err(PublishError {
             dialect: dialect.to_string(),
             reason: "unsupported non-host observation".to_string(),
         }),

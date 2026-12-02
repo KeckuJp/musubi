@@ -21,6 +21,9 @@ use sha2::{Digest, Sha256};
 // - `vector_clock`: per-source 論理カウンタ＋因果比較（Concurrent が ORDER_UNKNOWN の根拠）。
 // - `store_and_forward`: link 状態で滞留→復旧で因果順 drain・全件保存（no-silent-drop）。
 // - `ddil`: 5 プロファイル（NOMINAL/DEGRADED/DENIED/INTERMITTENT/LIMITED）→ 挙動＋MARK 写像。
+pub mod ocean;
+pub mod ocean_summary;
+pub use ocean::{derive_vertical_profile_mark, normalize_vertical_profile};
 pub mod ddil;
 pub mod store_and_forward;
 pub mod vector_clock;
@@ -421,6 +424,14 @@ fn push_host_state_observation(buf: &mut Vec<u8>, observation: &HostStateObserva
     }
 }
 
+fn push_strs(buf: &mut Vec<u8>, items: &[String]) {
+    let len = u32::try_from(items.len()).unwrap_or(u32::MAX);
+    buf.extend_from_slice(&len.to_le_bytes());
+    for item in items {
+        push_str(buf, item);
+    }
+}
+
 /// `ComObject` を直列化（variant tag u8 ＋ 中身）。
 fn push_com_object(buf: &mut Vec<u8>, obj: &ComObject) {
     match obj {
@@ -438,6 +449,7 @@ fn push_com_object(buf: &mut Vec<u8>, obj: &ComObject) {
             push_timestamps(buf, &ps.timestamps);
             push_platform_domain(buf, ps.platform_domain);
         }
+        ComObject::VerticalProfile(profile) => ocean::push_vertical_profile(buf, profile),
         ComObject::HostStateObservation(observation) => {
             buf.push(0x01);
             push_host_state_observation(buf, observation);

@@ -1,7 +1,7 @@
 //! The Evidence envelope: a normalized observation bound together with the claim this node
 //! makes about it.
 
-use crate::{HostStateObservation, Mark, PlatformState};
+use crate::{HostStateObservation, Mark, PlatformState, VerticalProfile};
 
 /// Where a [`Claim`]'s `confidence` came from.
 ///
@@ -50,6 +50,8 @@ pub enum ComObject {
     PlatformState(PlatformState),
     /// A typed host inventory and health observation. It carries no actuation surface.
     HostStateObservation(Box<HostStateObservation>),
+    /// Marine measurements and quality flags at a sequence of depths or pressures.
+    VerticalProfile(Box<VerticalProfile>),
 }
 
 /// The Evidence envelope: a normalized COM object, the claim about it, and the fields a

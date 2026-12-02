@@ -1,9 +1,9 @@
 {
   "schemaVersion": "musubi.publication.public-release-manifest.v1",
   "releaseClass": "PUBLIC_SOURCE_PREVIEW",
-  "payloadCommit": "336a79dc5014bbc4d2a64ef9575128feffe88414",
-  "payloadManifestDigest": "sha256:e8463c278149cb4495a668fb3f04fad9643112ec2018dd96d829a072166cf063",
-  "payloadTreeDigest": "sha256:67c33c58efcc25dba481d565d596adb7df125a2969099f449cee6d802eeab11c",
+  "payloadCommit": "8810f2c6ab16ba10541de78aaca372d739739a6e",
+  "payloadManifestDigest": "sha256:44963f41d790551ff24f5f58d634f7add68adb1656f45724cfcda9877479d867",
+  "payloadTreeDigest": "sha256:94f8503ac6b3231ba5bc46d23fa4093d40a71da5cf8ff9da613cedd82bced10e",
   "sourceUrl": "https://github.com/KeckuJp/musubi",
   "targetPackages": [
     "musubi-adapter-mavlink",
@@ -20,6 +20,7 @@
     "musubi-integration-case",
     "musubi-jsonl-log",
     "musubi-miniseed2",
+    "musubi-node",
     "musubi-northbound",
     "musubi-recorded-readers",
     "musubi-reference-fanout",
@@ -34,7 +35,7 @@
   "copyright": "Copyright 2026 Musubi contributors",
   "noticePath": "NOTICE",
   "version": "0.0.0",
-  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See docs/reference-viewer.md for the native reference viewer and synthetic examples, and docs/recorded-observations.md for recorded input conversion. Optional Python 3.12 dependencies are documented separately. No hardware or device compatibility claim. See docs/offline-components.md for file fanout, authored verification and synthetic cable evaluation.",
+  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md for the 5-minute quickstart (musubi-node, python/musubi_py, Ocean VerticalProfile and Argo/OceanGliders NetCDF-3 via python/musubi_ocean, and the Agent Adapter Kit in docs/build-an-adapter-with-ai.md). Optional Python 3.12 dependencies are documented separately. No hardware or device compatibility claim.",
   "license": {
     "spdxIdentifier": "Apache-2.0",
     "version": "2.0",
@@ -55,23 +56,23 @@
   },
   "dependencyLock": {
     "path": "Cargo.lock",
-    "digest": "sha256:1806288e7715b19f59ccf86dc2154b5ba837bb27ed3f9403a51454c04a269bdf"
+    "digest": "sha256:19fc65f6401dbe95b74885a1f469ef6b932ab72b179d3d3f1a599f3a3b5f042a"
   },
   "sbom": {
     "sourceSbomPath": "sbom/source-sbom.json",
-    "sourceSbomDigest": "sha256:244e6cb72ec39999d8c381c44fe954eb990a162f7c0af9481dbf07836fad0169",
+    "sourceSbomDigest": "sha256:17a698d778a835b0e25b7ec1cc9cb2bc3a1680879cd2e5201449c3281ed597e7",
     "dependencySbomPath": "sbom/dependency-sbom.json",
-    "dependencySbomDigest": "sha256:429363d8b4555e0daf20647c0871b04a2eab88413b172a557ade215545f356d8",
+    "dependencySbomDigest": "sha256:9a1a0b327840eed44b821842bb82cbeeed78b18b6b9f4daad3ddd265a55db2fe",
     "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"
   },
   "policies": {
     "securityContact": "oss@kecku.com -- see SECURITY.md. Please do not open a public issue for something exploitable.",
     "contributionPolicy": "DCO 1.1 sign-off on every commit; no CLA. Contributions arrive as pull requests against this repository and are reviewed here. See CONTRIBUTING.md.",
     "trademarkPolicy": "Trademarks: see Section 6 of LICENSE.",
-    "conformancePolicy": "musubi-conformance checks an adapter against the structural invariants of the object model and scans for a write surface the adapter has not declared. A pass is a statement about those invariants only. It is not certification, and it is not a claim of compatibility with any product, platform, protocol implementation or device."
+    "conformancePolicy": "musubi-conformance checks an adapter against the structural invariants of the object model and scans for a write surface the adapter has not declared. A pass is a statement about those invariants only. It is not certification, and it is not a claim of compatibility with any product, platform, protocol implementation or device; nothing here has been tested against one."
   },
   "maintainabilityStatement": "No independent-maintenance claim. Whether someone outside the original authors can maintain this has not been demonstrated.",
-  "claimCeiling": "SOURCE_ONLY: no binary, and no compatibility with any product, platform or device is claimed.",
+  "claimCeiling": "SOURCE_ONLY: no binary, and no compatibility with any product, platform or device is claimed or tested.",
   "nonClaims": [
     "NOT_ISOLATED_EXECUTION_VERIFIED",
     "NOT_BINARY_RELEASE",

@@ -168,7 +168,9 @@ impl StaleTtlConfig {
     fn secs_for(&self, observation: &ComObject) -> i64 {
         match observation {
             ComObject::PlatformState(_) => self.platform_state_secs,
-            ComObject::HostStateObservation(_) => self.platform_state_secs,
+            ComObject::HostStateObservation(_) | ComObject::VerticalProfile(_) => {
+                self.platform_state_secs
+            }
         }
     }
 }
@@ -260,7 +262,7 @@ fn cot_type(domain: PlatformDomain) -> String {
 ///
 /// remarks の wire 文法（トップレベル `;` 区切り 4 フィールド）:
 /// `MARK:{status:reason_code};CONF:{f32};PROV:{a|b|c};BASIS:{adapter-assigned|measured|unspecified}`。
-/// **BASIS**（contractb-2）は confidence の由来で、下流 C2 が adapter 既定値を実測値と誤認して
+/// **BASIS**は confidence の由来で、下流 C2 が adapter 既定値を実測値と誤認して
 /// cross-vendor 比較するのを防ぐ。**`calibration_id` は北向きに出さない**（`measured` の有無だけ）。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CotPublisher {
@@ -297,6 +299,9 @@ impl NorthboundPublisher for CotPublisher {
             ComObject::HostStateObservation(_) => {
                 return Err(err("unsupported host-state observation for positional CoT"));
             }
+            ComObject::VerticalProfile(_) => {
+                return Err(err("unsupported vertical profile in CoT position output"));
+            }
         };
         if ps.platform_domain == PlatformDomain::Subsurface {
             return Err(err("subsurface domain has no qualified CoT mapping"));
@@ -325,7 +330,7 @@ impl NorthboundPublisher for CotPublisher {
         // contract 可視ダウングレード: MARK と confidence を <remarks> に運ぶ（黙って落とさない）。
         // remarks は要素テキストなので最小エスケープ（& < > " ）を施す（xml_escape_attr 流用）。
         let mark = &envelope.claim.mark;
-        // contractb-2: confidence の由来（BASIS）も可視ダウングレードに載せる（生値だけ出して由来を
+        // confidence の由来（BASIS）も可視ダウングレードに載せる（生値だけ出して由来を
         // 落とすと下流が実測値と誤認しうる）。末尾 append＝既存の位置依存 split を最小限に保つ。
         let remarks_text = format!(
             "MARK:{summary};CONF:{conf};PROV:{prov};BASIS:{basis}",
@@ -396,12 +401,12 @@ fn fmt_conf(v: f32) -> String {
     }
 }
 
-/// `confidence_basis` を可視欄向けの短い tag（`BASIS` トークン）に整形する（contractb-2）。
+/// `confidence_basis` を可視欄向けの短い tag（`BASIS` トークン）に整形する。
 ///
 /// confidence の生値だけを北向きに出すと、下流 C2（TAK/ATAK/Delta 等）が adapter 既定値の 0.6 を
 /// 実測値と誤認して cross-vendor 比較しうる（アダプタが繰り返し警告する失敗モード）。由来を可視化して
 /// この誤認の余地を消す（no-silent-drop 規律との一貫）。
-/// - **`calibration_id` は北向きに出さない**（contractb-2）＝較正台帳 ID を外部 C2 に曝さず開示面積を最小化。
+/// - **`calibration_id` は北向きに出さない**＝較正台帳 ID を外部 C2 に曝さず開示面積を最小化。
 ///   `Measured` の**有無**だけを運ぶ。
 /// - `None` は「規約上 `AdapterAssigned` 相当だが由来が明示されていない」＝`unspecified`（honest＝
 ///   `measured` と誤認させない・by-wire で常に BASIS トークンが存在する）。
@@ -527,7 +532,7 @@ fn app6b_symbol(domain: PlatformDomain) -> String {
 ///                        affiliation は `U`＝Musubi は判定しない。旧実装は `SFGP------*****` 無条件）
 /// - `point@label`     ← `platform_id` + MARK summary（contract 可視ダウングレード・人間可読）
 /// - `point@modifiers` ← `MARK:status;REASON:code;CONF:confidence;BASIS:{adapter-assigned|measured|unspecified}`
-///                        （機械可読 MARK 搬送。**BASIS**＝confidence の由来・contractb-2・`calibration_id` は出さない）
+///                        （機械可読 MARK 搬送。**BASIS**＝confidence の由来・`calibration_id` は出さない）
 /// - `TimeStamp@when`  ← `effective_time_ms(timestamps)`（observed_at 優先・無ければ received_at・
 ///                        ISO 8601 UTC・CoT と同じ変換を流用・contract）
 ///
@@ -560,6 +565,9 @@ impl NorthboundPublisher for NvgPublisher {
             ComObject::HostStateObservation(_) => {
                 return Err(err("unsupported host-state observation for positional NVG"));
             }
+            ComObject::VerticalProfile(_) => {
+                return Err(err("unsupported vertical profile in NVG position output"));
+            }
         };
         if ps.platform_domain == PlatformDomain::Subsurface {
             return Err(err("subsurface domain has no qualified NVG mapping"));
@@ -581,7 +589,7 @@ impl NorthboundPublisher for NvgPublisher {
         let mark = &envelope.claim.mark;
         let label_text = format!("{} [{}]", ps.platform_id, mark_summary(mark));
         let label = xml_escape_attr(&label_text);
-        // contractb-2: confidence の由来（BASIS）も modifiers に載せる（CoT remarks と対称・末尾 append）。
+        // confidence の由来（BASIS）も modifiers に載せる（CoT remarks と対称・末尾 append）。
         let modifiers_text = format!(
             "MARK:{status};REASON:{reason};CONF:{conf};BASIS:{basis}",
             status = mark_status_label(mark.status),
@@ -918,7 +926,7 @@ mod cot {
         // contract 回帰: 複合 DEGRADED（core::derive_mark が "|" 連結した reason_code）でも、
         // remarks のトップレベル区切り ";" で split すると MARK/CONF/PROV/BASIS の 4 フィールドに
         // 綺麗に分解できる（reason_code が独自に ";" を持ち込んで境界と衝突しない）。
-        // contractb-2: BASIS トークンを末尾 append したため 4 フィールド（旧 3＝MARK/CONF/PROV）。
+        // BASIS トークンを末尾 append したため 4 フィールド（旧 3＝MARK/CONF/PROV）。
         let mut env = envelope_with(35.0, 139.0, Some(0.0), 0);
         env.claim.mark = Mark {
             status: MarkStatus::Degraded,
@@ -942,7 +950,7 @@ mod cot {
         assert!(fields[3].starts_with("BASIS:"));
     }
 
-    /// contractb-2: confidence の由来（BASIS）が CoT `<remarks>` に載る（全 variant）。
+    /// confidence の由来（BASIS）が CoT `<remarks>` に載る（全 variant）。
     /// `None`→`unspecified`（honest＝measured と誤認させない）／`AdapterAssigned`→`adapter-assigned`。
     #[test]
     fn confidence_basis_is_projected_to_cot_remarks() {
@@ -964,8 +972,8 @@ mod cot {
         }
     }
 
-    /// contractb-2 開示要件: `Measured` は「有無（measured）」だけを北向きに出し、`calibration_id` の
-    /// 中身（較正台帳 ID＝内部/Kaname 参照）を wire に**漏らさない**。
+    /// `Measured` は「有無（measured）」だけを北向きに出し、`calibration_id` の
+    /// 中身（較正台帳 ID＝内部参照）を wire に**漏らさない**。
     #[test]
     fn measured_basis_never_leaks_calibration_id_to_cot() {
         let mut env = envelope_with(35.0, 139.0, Some(0.0), 0);
@@ -980,7 +988,7 @@ mod cot {
         );
         assert!(
             !xml.contains("internal-cal-registry-xyz-2026"),
-            "calibration_id must NOT leak to the north-bound wire (contractb-2): {xml}"
+            "calibration_id must NOT leak to the north-bound wire: {xml}"
         );
     }
 
@@ -1380,7 +1388,7 @@ mod nvg {
         assert!(xml.contains("uri=\"a&amp;b&lt;c&gt;&quot;\""), "{xml}");
     }
 
-    /// contractb-2: confidence の由来（BASIS）が NVG `modifiers` に載る（CoT remarks と対称・全 variant）。
+    /// confidence の由来（BASIS）が NVG `modifiers` に載る（CoT remarks と対称・全 variant）。
     #[test]
     fn confidence_basis_is_projected_to_nvg_modifiers() {
         for (basis, expect) in [
@@ -1401,7 +1409,7 @@ mod nvg {
         }
     }
 
-    /// contractb-2 開示要件: NVG も `Measured` の有無だけを出し calibration_id を漏らさない。
+    /// NVG も `Measured` の有無だけを出し calibration_id を漏らさない。
     #[test]
     fn measured_basis_never_leaks_calibration_id_to_nvg() {
         let mut env = envelope_with(35.0, 139.0, Some(0.0), 0, MarkStatus::Ok, "normalized");
@@ -1416,7 +1424,7 @@ mod nvg {
         );
         assert!(
             !xml.contains("internal-cal-registry-xyz-2026"),
-            "calibration_id must NOT leak to the north-bound wire (contractb-2): {xml}"
+            "calibration_id must NOT leak to the north-bound wire: {xml}"
         );
     }
 

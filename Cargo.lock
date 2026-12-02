@@ -1456,6 +1456,18 @@ name = "musubi-miniseed2"
 version = "0.1.0"
 
 [[package]]
+name = "musubi-node"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "musubi-core",
+ "musubi-types",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "musubi-northbound"
 version = "0.0.0"
 dependencies = [

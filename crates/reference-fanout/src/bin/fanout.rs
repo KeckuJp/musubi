@@ -207,6 +207,7 @@ fn real_main(args: &Args) -> Result<(), String> {
         let observation_id = match &e.envelope.observation {
             musubi_types::ComObject::PlatformState(ps) => ps.platform_id.as_str(),
             musubi_types::ComObject::HostStateObservation(host) => host.host_id.as_str(),
+            musubi_types::ComObject::VerticalProfile(profile) => profile.platform_id.as_str(),
         };
         lane.push_str(&format!(
             "{},{},{},{}\n",

@@ -1,0 +1,13 @@
+record_time_us,source_timestamp_s,source_id,source_entity,message_id,source_frame_hex,measurement_status,device_time_s,device_clock_basis,axis_frame_basis,temperature_k,external_pressure_pa,depth_m,sound_speed_m_s,water_density_kg_m3,salinity_psu,electrical_voltage_v,electrical_current_a,electrical_power_w,conductivity_s_m,reported_angular_velocity_x_rad_s,reported_angular_velocity_y_rad_s,reported_angular_velocity_z_rad_s,reported_acceleration_x_m_s2,reported_acceleration_y_m_s2,reported_acceleration_z_m_s2,reported_ground_velocity_x_m_s,reported_ground_velocity_y_m_s,reported_ground_velocity_z_m_s,ground_velocity_x_disposition,ground_velocity_y_disposition,ground_velocity_z_disposition,velocity_validity_mask_reported,velocity_unknown_validity_bits,velocity_reference_basis
+1000000000,1000.0,7,1,263,hex:54fe070104000000000000408f40070001ffffff00004041aed1,REPORTED,,,,285.15,,,,,,,,,,,,,,,,,,,,,,,,
+1000000000,1000.0,7,1,264,hex:54fe080108000000000000408f40070001ffffff00000000003091409f4e,REPORTED,,,,,110000.0,,,,,,,,,,,,,,,,,,,,,,,
+1000000000,1000.0,7,1,265,hex:54fe090104000000000000408f40070001ffffff0000803f117d,REPORTED,,,,,,1.0,,,,,,,,,,,,,,,,,,,,,,
+1000000000,1000.0,7,1,267,hex:54fe0b0104000000000000408f40070001ffffff0040ba44e1f3,REPORTED,,,,,,,1490.0,,,,,,,,,,,,,,,,,,,,,
+1000000000,1000.0,7,1,269,hex:54fe0d0104000000000000408f40070001ffffff00008040156e,REPORTED,,,,,,,,,,,,,4.0,,,,,,,,,,,,,,,
+1000000000,1000.0,7,1,270,hex:54fe0e0104000000000000408f40070001ffffff00000c42837a,REPORTED,,,,,,,,,35.0,,,,,,,,,,,,,,,,,,,
+1001000000,1001.0,7,1,263,hex:54fe070104000000000000488f40070001ffffff000030419459,REPORTED,,,,284.15,,,,,,,,,,,,,,,,,,,,,,,,
+1001000000,1001.0,7,1,264,hex:54fe080108000000000000488f40070001ffffff0000000000c09240184f,REPORTED,,,,,120000.0,,,,,,,,,,,,,,,,,,,,,,,
+1001000000,1001.0,7,1,265,hex:54fe090104000000000000488f40070001ffffff000000402e15,REPORTED,,,,,,2.0,,,,,,,,,,,,,,,,,,,,,,
+1001000000,1001.0,7,1,267,hex:54fe0b0104000000000000488f40070001ffffff0060ba44ff71,REPORTED,,,,,,,1491.0,,,,,,,,,,,,,,,,,,,,,
+1001000000,1001.0,7,1,269,hex:54fe0d0104000000000000488f40070001ffffff000080400a26,REPORTED,,,,,,,,,,,,,4.0,,,,,,,,,,,,,,,
+1001000000,1001.0,7,1,270,hex:54fe0e0104000000000000488f40070001ffffff00000c429c32,REPORTED,,,,,,,,,35.0,,,,,,,,,,,,,,,,,,,
