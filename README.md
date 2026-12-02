@@ -41,6 +41,7 @@ cargo test --workspace
 
 ```sh
 cargo build -p musubi-node
+# Optionally install the Python packages editable: python3 -m pip install -e python/
 PYTHONPATH=python python3 - <<'PYTHON'
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -80,8 +81,9 @@ cargo test --manifest-path adapters/demo-probe/Cargo.toml
 | `musubi-jsonl-log` | An offline reader for decoded JSONL exports. Retains unknown fields and untimed records alongside explicit boot-time indices; does not infer units or platform identity. See `crates/jsonl-log/README.md`. |
 | `musubi-conformance` | A harness that checks any adapter against the structural invariants, including a static scan for a write surface the adapter has not declared. Runnable against your own crate. |
 | `musubi-civil-reference-pack` | Seven synthetic sources -- an agricultural aircraft and ground vehicle, a camera, a multispectral head, an RTK base, a weather station, health telemetry -- and six consumer views, so you can exercise all of the above without any other data. |
-| `musubi-node` | Local JSON daemon for platform observations, link state, buffering and replay, with optional persistent storage. |
-| `python/musubi_py` | Standard-library client and context manager for the local node. |
+| `musubi-node` | Local JSON daemon for platform observations and `VerticalProfile` ingest and receive. Encodes and decodes 168-byte profile summaries and supports durable buffering and replay. |
+| `python/musubi_py` | Client and process manager for the local node. `sync_drain_to_peer` relays one drain to a peer and reports individual delivery outcomes. |
+| `python/musubi_mcp` | Six local stdio tools for read-only node queries and adapter development, with zero external Python runtime dependencies. See the [Musubi MCP Server guide](docs/mcp-server.md). |
 | `python/musubi_ocean` | Single-profile Argo and OceanGliders NetCDF-3 projections with quantity definitions and QC flags. |
 | `scripts/musubi_adapter_init.py` | Generates a Rust adapter with conformance tests or a civil CTD CSV example. |
 
@@ -111,14 +113,13 @@ Being specific about this is part of the work rather than a disclaimer.
   replaced. Read the generator and reproduce every byte.
 - **Tamper-evident, not tamper-proof.** The content digest detects a flipped bit or a
   transmission error. Without a signature, an adversary can recompute it to match altered
-  content. Signatures and key management are not in this preview, and the code says so where it
+  content. Signing and key management are not in this preview, and the code says so where it
   would otherwise be easy to assume otherwise.
 - **No independent-maintenance claim.** Whether someone outside the original authors can
   maintain this has not been demonstrated.
 - **No instructions to devices.** This preview is Musubi core, the read-only part of Musubi
   (everything in this repository, not only the `musubi-core` crate). Musubi core originates and
-  transports no instruction to any device; that is the role of a separate SDK, Musubi Control
-  SDK, which is not part of this preview.
+  transports no instruction to any device.
 
 ## Additional offline guides & reference viewer
 

@@ -15,13 +15,11 @@ struct Dir(PathBuf);
 impl Dir {
     fn new() -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target")
-            .join(format!(
-                "node-test-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, Ordering::Relaxed)
-            ));
+        let path = std::env::temp_dir().join(format!(
+            "node-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::create_dir(&path)?;
         Ok(Self(path))
     }
@@ -214,6 +212,7 @@ fn acknowledged_push_survives_process_kill() -> Result<(), Box<dyn std::error::E
         let mut node = NodeState::new(store);
         ok(&mut node, &json!({"op":"link","state":"down"}));
         ok(&mut node, &obs(7));
+        ok(&mut node, &cast());
         writeln!(std::io::stdout(), "push committed")?;
         std::io::stdout().flush()?;
         let _ = std::io::stdin().read_line(&mut String::new());
@@ -240,9 +239,16 @@ fn acknowledged_push_survives_process_kill() -> Result<(), Box<dyn std::error::E
     child.wait()?;
     assert!(committed);
     let mut node = dir.open(None)?;
-    assert_eq!(node.store.stats()["pending_len"], 1);
+    assert_eq!(node.store.stats()["pending_len"], 2);
     assert_eq!(node.store.stats()["link"], "down");
     assert_eq!(call(&mut node, &obs(7))["outcome"], "rejected_duplicate");
+    ok(&mut node, &json!({"op":"link","state":"up"}));
+    let items = ok(&mut node, &json!({"op":"drain"}));
+    assert_eq!(items["items"][1]["vc"]["local"], 2);
+    assert_eq!(
+        items["items"][1]["envelope"]["observation"]["vertical_profile"]["profile_id"],
+        "cast-1"
+    );
     Ok(())
 }
 
@@ -268,5 +274,71 @@ fn sealed_observation_round_trip_between_nodes() -> Result<(), Box<dyn std::erro
         call(&mut dest, &json!({"op":"receive","envelope":bad,"vc":{}}))["mark"],
         "INVALID"
     );
+    Ok(())
+}
+
+fn cast() -> Value {
+    json!({"op":"ingest_profile","source":"ctd","received_at_ms":123,
+        "profile":{"profile_id":"cast-1","platform_id":"float","kind":"observed",
+        "location":{"vertical_datum":"sea_surface","lat_deg":24.3},"timestamps":{"observed_at":44,"time_confidence":1.0},
+        "levels":[{"depth_m":12.3,"level_qc":"good","qc_reason_codes":[],"measurements":[
+        {"quantity":"sound_speed_m_per_s","value":1490.8,"provenance":"measured","qc":"good"}]}]}})
+}
+
+#[test]
+fn mixed_recovery_summary_and_peer_verification() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = Dir::new()?;
+    let mut source = dir.open(None)?;
+    let profile = ok(&mut source, &cast());
+    assert_eq!(profile["accepted"], true);
+    ok(&mut source, &json!({"op":"compact"}));
+    ok(&mut source, &obs(2));
+    drop(source);
+    let mut source = dir.open(None)?;
+    let batch = ok(&mut source, &json!({"op":"drain"}));
+    let item = &batch["items"][0];
+    assert_eq!(item["envelope"], profile["envelope"]);
+    assert_eq!(batch["items"][1]["vc"], json!({"local":2}));
+    let peer_dir = Dir::new()?;
+    let mut peer = peer_dir.open(None)?;
+    let req = json!({"op":"receive_profile","envelope":item["envelope"],"vc":item["vc"]});
+    let mut bad = req.clone();
+    bad["envelope"]["observation"]["vertical_profile"]["timestamps"]["observed_at"] = 45.into();
+    assert_eq!(call(&mut peer, &bad)["mark"]["status"], "INVALID");
+    assert_eq!(peer.store.stats()["local_vc"], json!({}));
+    ok(&mut peer, &req);
+    assert_eq!(peer.store.stats()["local_vc"], item["vc"]);
+    assert_eq!(call(&mut peer, &req)["outcome"], "rejected_duplicate");
+    let encoded = json!({"op":"encode_profile_summary","envelope":item["envelope"]});
+    let summary = ok(&mut peer, &encoded);
+    assert_eq!(summary, ok(&mut peer, &encoded));
+    assert_eq!(summary["byte_len"], 168);
+    assert_eq!(
+        summary["summary_hex"]
+            .as_str()
+            .ok_or("missing frame")?
+            .len(),
+        336
+    );
+    let decoded = ok(
+        &mut peer,
+        &json!({"op":"decode_profile_summary","summary_hex":summary["summary_hex"],"source":"relay","received_at_ms":177}),
+    );
+    let envelope = &decoded["envelope"];
+    assert_eq!(
+        envelope["observation"]["vertical_profile"]["kind"],
+        "estimated"
+    );
+    assert_eq!(envelope["mark"]["status"], "DEGRADED");
+    assert_eq!(envelope["mark"]["reason_code"], "summary-reconstructed");
+    ok(
+        &mut peer,
+        &json!({"op":"receive_profile","envelope":envelope,"vc":{"relay":1}}),
+    );
+    for invalid in [json!(null), json!([])] {
+        let mut bad = cast();
+        bad["profile"]["levels"] = invalid;
+        assert_eq!(call(&mut peer, &bad)["mark"]["status"], "INVALID");
+    }
     Ok(())
 }

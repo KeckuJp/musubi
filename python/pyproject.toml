@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "musubi-python"
+version = "0.1.0a1"
+description = "Local observation client, ocean profile formats, and developer MCP tools"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+musubi-mcp = "musubi_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["musubi_py", "musubi_ocean", "musubi_mcp"]
+namespaces = false

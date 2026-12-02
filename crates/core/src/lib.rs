@@ -523,6 +523,22 @@ pub(crate) fn canonical_bytes(envelope: &EvidenceEnvelope) -> Vec<u8> {
     buf
 }
 
+/// Seal an observation and its claim with the optional evidence fields unset.
+#[must_use]
+pub fn seal_observation(observation: ComObject, claim: Claim) -> EvidenceEnvelope {
+    seal_digest(EvidenceEnvelope {
+        observation,
+        claim,
+        classification: None,
+        signature: None,
+        content_digest: None,
+        signer_id: None,
+        signed_at: None,
+        revocation_proof: None,
+        trust_annotations: None,
+    })
+}
+
 /// EvidenceEnvelope に `content_digest`（canonical bytes の SHA-256）を埋めて返す（seal）。
 ///
 /// Normalizer が `normalize()` 直後に呼ぶ＝fan-out 手前の単一正本を確定させる。

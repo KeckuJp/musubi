@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from musubi_py import MusubiNodeProcess
+from musubi_py import MusubiNodeProcess, sync_drain_to_peer
 
 
 class NodeTest(unittest.TestCase):
@@ -75,3 +75,44 @@ class NodeTest(unittest.TestCase):
         with MusubiNodeProcess(listen=endpoint) as c:
             self.assertFalse(c.health()["durable"])
             self.assertTrue(c.ingest(**self.obs(4))["ok"])
+
+    def test_profile_summary_and_mixed_peer_sync(self):
+        peer_socket = self.node.client.unix.with_name("peer")
+        profile = dict(profile_id="cast", platform_id="float", kind="observed",
+                       location=dict(vertical_datum="sea_surface"),
+                       timestamps=dict(observed_at=123, time_confidence=1.0),
+                       levels=[dict(depth_m=10, measurements=[], level_qc="good",
+                                    qc_reason_codes=[])])
+        with self.node as src, MusubiNodeProcess(unix=peer_socket) as peer:
+            src.ingest(**self.obs(1))
+            cast = src.ingest_profile(profile, source="ctd", received_at_ms=50)
+            self.assertTrue(cast["accepted"])
+            frame = src.encode_profile_summary(cast["envelope"])
+            self.assertEqual((frame["byte_len"], len(frame["summary_hex"])), (168, 336))
+            restored = src.decode_profile_summary(frame["summary_hex"], source="relay",
+                                                  received_at_ms=60)["envelope"]
+            self.assertEqual(restored["mark"]["reason_code"], "summary-reconstructed")
+            self.assertEqual(restored["observation"]["vertical_profile"]["kind"], "estimated")
+            result = sync_drain_to_peer(src, peer)
+            self.assertEqual((result["drained"], result["accepted"], result["rejected"]), (2, 2, 0))
+            batch = peer.drain()["items"]
+            self.assertEqual([row["vc"]["local"] for row in batch], [1, 2])
+            self.assertEqual(batch[1]["envelope"], cast["envelope"])
+
+
+class RelayTest(unittest.TestCase):
+    def test_rejected_and_uncertain_delivery_preserve_items(self):
+        from unittest.mock import Mock
+
+        src, peer = Mock(), Mock()
+        platform = dict(envelope=dict(observation=dict(platform_id="float")), vc={"a": 1})
+        cast = dict(envelope=dict(observation=dict(vertical_profile={})), vc={"a": 2})
+        src.drain.return_value = dict(ok=True, items=[platform, cast, platform])
+        peer.receive.side_effect = [dict(ok=False, outcome="rejected_duplicate"), dict(ok=True)]
+        peer.receive_profile.side_effect = ConnectionError("lost response")
+        result = sync_drain_to_peer(src, peer)
+        self.assertEqual((result["drained"], result["accepted"], result["rejected"]), (3, 1, 1))
+        peer.receive_profile.assert_called_once_with(cast["envelope"], cast["vc"])
+        self.assertEqual(result["results"][0]["item"], platform)
+        self.assertEqual(result["results"][1], dict(ok=False, outcome="unknown",
+                                                   error="lost response", item=cast))

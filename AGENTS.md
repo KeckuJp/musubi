@@ -73,8 +73,13 @@ they keep honest.
 
 ## Node, ocean profiles and adapter authoring
 
-`musubi-node` buffers platform observations locally. `python/musubi_py` provides its
-client. Ocean casts use `VerticalProfile` (canonical tag `0x04`), a 168-byte acoustic
-summary in core, and Argo and OceanGliders NetCDF-3 projections in `python/musubi_ocean`.
-Start new synthetic adapters with `scripts/musubi_adapter_init.py` and follow
-[Build an adapter with AI](docs/build-an-adapter-with-ai.md).
+Exercise node changes with platform observations and `VerticalProfile` (canonical tag `0x04`).
+Cover profile ingest and receive, 168-byte summary encoding and decoding, WAL recovery,
+and mixed peer drains through `sync_drain_to_peer`. Install the Python packages from
+`python/pyproject.toml` with `pip install -e python/`. The ocean package supports Argo
+and OceanGliders NetCDF-3 projections.
+
+The [Musubi MCP Server](docs/mcp-server.md) in `python/musubi_mcp/` exposes six local
+stdio tools with no external Python runtime dependencies. Keep node queries read-only.
+The scaffold tool writes a new adapter directory. Follow [Build an adapter with AI](docs/build-an-adapter-with-ai.md)
+when working with the generated adapter.
