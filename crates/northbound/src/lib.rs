@@ -19,7 +19,7 @@ pub struct PublishError {
     pub reason: String,
 }
 
-/// C2 方言が **trust-critical フィールドをどう運べるか**の能力宣言（contract 段階化の判定表）。
+/// consumer 方言が **trust-critical フィールドをどう運べるか**の能力宣言（contract 段階化の判定表）。
 ///
 /// fan-out（[`fanout`]）は各 sink の本宣言を見て「通常 publish / 可視ダウングレード / WITHHELD」を
 /// 決める（the documented interface contract WHERE・the documented interface C-5）。これは **read-only な記述**であって
@@ -41,7 +41,7 @@ pub struct DialectCapability {
 }
 
 impl DialectCapability {
-    /// 位置も MARK も運べない sink（stripped/位置のみの最小 C2）。fan-out で WITHHELD 判定の対象。
+    /// 位置も MARK も運べない sink（stripped/位置のみの最小 consumer）。fan-out で WITHHELD 判定の対象。
     #[must_use]
     pub const fn position_only() -> Self {
         Self {
@@ -52,10 +52,15 @@ impl DialectCapability {
     }
 }
 
-/// 北向きコネクタ（C2 方言への serializer）。read-only publish のみ。
+/// 北向きコネクタ（consumer 方言への serializer）。read-only publish のみ。
 pub trait NorthboundPublisher {
-    /// この serializer が出す C2 方言名（例: `"cot"`, `"nvg"`, `"mip"`）。
+    /// この serializer が出す consumer 方言名（例: `"cot"`, `"nvg"`, `"mip"`）。
     fn dialect(&self) -> &str;
+
+    /// True when both original clocks, including absence, and time confidence survive projection.
+    fn carries_timestamps(&self) -> bool {
+        false
+    }
 
     /// この方言の trust-critical フィールド運搬能力（contract 段階化の判定表）。
     ///
@@ -70,17 +75,206 @@ pub trait NorthboundPublisher {
         }
     }
 
-    /// Evidence Envelope を C2 方言へ直列化して publish 用バイト列にする。
+    /// Evidence Envelope を consumer 方言へ直列化して publish 用バイト列にする。
     ///
     /// # Errors
     /// 直列化に失敗した場合（必須フィールド欠落等）に [`PublishError`] を返す。
     fn publish(&self, envelope: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError>;
+
+    /// Serialize with optional replay, delivery or annotation metadata.
+    fn publish_with_context(
+        &self,
+        envelope: &EvidenceEnvelope,
+        context: &PublishContext,
+    ) -> Result<Vec<u8>, PublishError> {
+        if *context != PublishContext::default() {
+            return Err(PublishError {
+                dialect: self.dialect().to_owned(),
+                reason: "unsupported publish context".to_owned(),
+            });
+        }
+        self.publish(envelope)
+    }
+}
+
+/// Offline rendering metadata. The envelope always retains the original evidence clocks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PublishContext {
+    pub display_offset_ms: Option<i64>,
+    pub annotation: Option<AnnotationKind>,
+    pub delivered_at_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnnotationKind {
+    Absence,
+    Cause,
+}
+
+const MAX_EPOCH_MS: i64 = 253_402_300_799_999;
+const ANNOTATION_TYPE: &str = "b-m-p-s-m";
+const ANNOTATION_SYMBOL: &str = "musubi:annotation";
+
+struct Projection {
+    time_ms: i64,
+    metadata: String,
+    ellipsoid_height: Option<f64>,
+    remarks_provenance: String,
+}
+
+fn project(
+    position: &musubi_types::Position,
+    times: &Timestamps,
+    mark: &Mark,
+    context: &PublishContext,
+    ttl_secs: i64,
+) -> Result<Projection, &'static str> {
+    if !(-90.0..=90.0).contains(&position.lat_deg)
+        || !(-180.0..=180.0).contains(&position.lon_deg)
+        || (position.lat_deg == 0.0 && position.lon_deg == 0.0)
+    {
+        return Err("invalid position");
+    }
+    if position
+        .alt_m
+        .is_some_and(|alt| !(-12_000.0..=100_000.0).contains(&alt))
+    {
+        return Err("invalid altitude");
+    }
+    let valid_time = |ms| (0..=MAX_EPOCH_MS).contains(&ms);
+    let original_ms = effective_time_ms(times);
+    if !valid_time(times.received_at)
+        || !valid_time(original_ms)
+        || context.delivered_at_ms.is_some_and(|ms| !valid_time(ms))
+        || !(0.0..=1.0).contains(&times.time_confidence)
+    {
+        return Err("invalid timestamp or time confidence");
+    }
+    let time_ms = original_ms
+        .checked_add(context.display_offset_ms.unwrap_or(0))
+        .filter(|&ms| valid_time(ms))
+        .ok_or("invalid display timestamp")?;
+    let mut declared_refs = mark
+        .provenance
+        .iter()
+        .filter_map(|p| p.strip_prefix("alt-ref:"));
+    let altitude_ref = declared_refs.next().unwrap_or("unknown");
+    if altitude_ref.is_empty()
+        || !altitude_ref
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        || declared_refs.any(|item| item != altitude_ref)
+    {
+        return Err("invalid or conflicting altitude reference");
+    }
+    let ellipsoid_height = if altitude_ref == "HAE" {
+        position.alt_m
+    } else {
+        None
+    };
+    let altitude_note = position.alt_m.map_or_else(String::new, |alt| {
+        let key = match altitude_ref {
+            "MSL-uncorrected" | "MSL-assumed" | "MSL" => "alt_msl_m",
+            "HAE" => "alt_hae_m",
+            _ => "alt_m",
+        };
+        format!("{key}={alt}|alt_ref={altitude_ref}")
+    });
+    let mut provenance = mark
+        .provenance
+        .iter()
+        .map(|p| encode_wire_text(p, "&<>\";|"))
+        .collect::<Vec<_>>();
+    let encoded_provenance = provenance.join("|");
+    if !altitude_note.is_empty() {
+        provenance.push(altitude_note);
+    }
+    let kind = match context.annotation {
+        Some(AnnotationKind::Absence) => "absence",
+        Some(AnnotationKind::Cause) => "cause",
+        None => "platform",
+    };
+    let optional = |v: Option<i64>| v.map_or_else(|| "unknown".to_owned(), |n| n.to_string());
+    let delayed = context.delivered_at_ms.map_or_else(
+        || {
+            if mark
+                .reason_code
+                .split('|')
+                .any(|s| s == LATE_DELIVERY_REASON_CODE)
+            {
+                "true"
+            } else {
+                "unknown"
+            }
+        },
+        |ms| {
+            if is_late_delivery(original_ms, ttl_secs, ms) {
+                "true"
+            } else {
+                "false"
+            }
+        },
+    );
+    let metadata = format!(
+        r#"xmlns:m="urn:musubi:evidence:1" m:kind="{kind}" m:observed_at_us="{}" m:received_at_ms="{}" m:time_confidence="{}" m:time_source="{}" m:received_minus_observed_us="{}" m:synthetic_shift="{}" m:display_offset_ms="{}" m:delivered_at_ms="{}" m:late_delivery="{delayed}" m:mark_status="{}" m:mark_reason="{}" m:provenance="{}" m:alt_ref="{altitude_ref}" m:alt_m="{}""#,
+        optional(times.observed_at),
+        times.received_at,
+        times.time_confidence,
+        if times.observed_at.is_some() {
+            "observed"
+        } else {
+            "received"
+        },
+        times.observed_at.map_or_else(
+            || "unknown".to_string(),
+            |observed| (i128::from(times.received_at) * 1000 - i128::from(observed)).to_string()
+        ),
+        context.display_offset_ms.is_some(),
+        context.display_offset_ms.unwrap_or(0),
+        optional(context.delivered_at_ms),
+        mark_status_label(mark.status),
+        xml_escape_attr(&encode_wire_text(&mark.reason_code, "")),
+        encoded_provenance,
+        position
+            .alt_m
+            .map_or_else(|| "unknown".to_owned(), |n| n.to_string()),
+    );
+    Ok(Projection {
+        time_ms,
+        metadata,
+        ellipsoid_height,
+        remarks_provenance: provenance.join("|"),
+    })
+}
+
+// Percent-encode grammar delimiters and unsafe Unicode using UTF-8 bytes.
+// Encoding percent itself keeps literal percent sequences distinct.
+fn encode_wire_text(value: &str, delimiters: &str) -> String {
+    let mut out = String::new();
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    for ch in value.chars() {
+        if ch == '%'
+            || delimiters.contains(ch)
+            || wire_policy::is_disallowed_codepoint(ch)
+            || wire_policy::is_noncharacter(ch)
+        {
+            let mut encoded = [0u8; 4];
+            for &byte in ch.encode_utf8(&mut encoded).as_bytes() {
+                out.push('%');
+                out.push(char::from(HEX[usize::from(byte >> 4)]));
+                out.push(char::from(HEX[usize::from(byte & 15)]));
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }
 
 /// MARK status の人間可読な短い tag（CoT `<remarks>` / NVG `label` に出す可視文字列）。
 ///
 /// contract 可視ダウングレード: MARK を方言ネイティブ欄へ「運べる形に変換して保持」する中核。
-/// `status`（enum 名）＋ `reason_code` を 1 行に畳む（受信 C2 の地図 UI 上に出る）。
+/// `status`（enum 名）＋ `reason_code` を 1 行に畳む（受信 consumer の地図 UI 上に出る）。
 #[must_use]
 /// `pub(crate)`: `nvg_policy` の allow-list が serializer と一致することを
 /// 機械確認する drift-guard test から参照する（serializer policy）。公開面は増やさない。
@@ -124,7 +318,11 @@ fn mark_summary(mark: &Mark) -> String {
     if mark.reason_code.is_empty() {
         mark_status_label(mark.status).to_string()
     } else {
-        format!("{}:{}", mark_status_label(mark.status), mark.reason_code)
+        format!(
+            "{}:{}",
+            mark_status_label(mark.status),
+            encode_wire_text(&mark.reason_code, "&<>\";[]")
+        )
     }
 }
 
@@ -190,10 +388,7 @@ impl Default for StaleTtlConfig {
 /// **無言で消えず**現れる（no-silent-stale・the documented interface S-3／the documented interface contract WHEN）。
 /// [`is_late_delivery`] で判定した envelope にのみ付与すること。
 ///
-/// honest scope: 本 crate は「配信時刻で鮮度を偽装しない」ための語彙とその判定関数を提供
-/// するのみ——実際に store-and-forward drain 経路（`application integration`）へ配線し
-/// `Mark.reason_code` へ合成する処理自体は本 fix のスコープ外（northbound crate 単体の
-/// 是正）であり、別途配線が必要。
+/// A delivery instant supplied in `PublishContext` is assessed against the original evidence time.
 pub const LATE_DELIVERY_REASON_CODE: &str = "late-delivery";
 
 /// 遅延配送の判定（late-but-valid MARK 語彙・**contract 是正**）。
@@ -205,39 +400,18 @@ pub const LATE_DELIVERY_REASON_CODE: &str = "late-delivery";
 /// `core::store_and_forward` の `DrainedItem.order_unknown` と同型の side-channel 判定）。
 #[must_use]
 pub fn is_late_delivery(effective_time_ms: i64, ttl_secs: i64, delivered_at_ms: i64) -> bool {
-    delivered_at_ms > effective_time_ms + ttl_secs * 1000
+    i128::from(delivered_at_ms) > i128::from(effective_time_ms) + i128::from(ttl_secs) * 1000
 }
 
-/// platform domain（Air/Surface/Ground）→ CoT battle dimension 文字（**contract(b) 是正**）。
-///
-/// `Unknown`（ドメイン未宣言）は `None` を返す——呼び出し側はこの場合 battle dimension を
-/// **省略した短い type**（`"a-u"`）を使う。CoT の階層的 type 表現では、より深い階層を
-/// 省略することが「それ以上specifyしない」を正しく表す（既知の 3 ドメインいずれかへ
-/// **黙って解決してはいけない** — これが contract(b) の核心＝「空の UAV が友軍地上部隊として
-/// 描画される」の再発防止）。
-#[must_use]
-fn cot_battle_dimension(domain: PlatformDomain) -> Option<&'static str> {
-    match domain {
-        PlatformDomain::Air => Some("A"),
-        PlatformDomain::Surface => Some("S"),
-        PlatformDomain::Ground => Some("G"),
-        PlatformDomain::Unknown => None,
-        // Publisher rejects this unqualified symbol mapping before formatting.
-        PlatformDomain::Subsurface => None,
-    }
-}
-
-/// CoT `event@type` を組み立てる（**contract(b) 是正**）。
-///
-/// affiliation は既定で `u`（Unknown）に固定する——監査 ROUTE の指摘（northbound の
-/// コメント:150 は「affiliation 判定は上位 downstream consumer の責務」と言いながら、実装は自ら
-/// `f`（友軍）を断定していた内部矛盾）を解消する。Musubi は**ドメイン**（Air/Surface/
-/// Ground）は運べるが、affiliation（敵味方）は運ばない。
+/// Undeclared platforms use an explicit unknown dimension and affiliation.
 fn cot_type(domain: PlatformDomain) -> String {
-    match cot_battle_dimension(domain) {
-        Some(dim) => format!("a-u-{dim}"),
-        None => "a-u".to_string(),
-    }
+    let dimension = match domain {
+        PlatformDomain::Air => "A",
+        PlatformDomain::Surface => "S",
+        PlatformDomain::Ground => "G",
+        PlatformDomain::Unknown | PlatformDomain::Subsurface => "X",
+    };
+    format!("a-u-{dimension}")
 }
 
 /// CoT event XML serializer（TAK 方言）。EvidenceEnvelope → `<event><point/><detail/></event>`。
@@ -246,12 +420,12 @@ fn cot_type(domain: PlatformDomain) -> String {
 /// - `event@uid`   ← `PlatformState.platform_id`
 /// - `point@lat`   ← `position.lat_deg`（WGS-84・無変換）
 /// - `point@lon`   ← `position.lon_deg`
-/// - `point@hae`   ← `position.alt_m`（※S0 は MSL をそのまま hae に載せる。EGM ジオイド補正は
-///                    後続 increment＝altitude_reference を Manifest 宣言させてから）
+/// - `point@hae` is unknown until a verified ellipsoid height is available. Raw altitude
+///   and its declared reference are carried separately.
 /// - `point@ce/le` ← 9999999.0（S0 は精度メタデータ未取得）
 /// - `event@type`  ← [`cot_type`]（`PlatformState.platform_domain` 由来・**contract(b)**。
 ///                    affiliation は `u`＝Musubi は判定しない。旧実装は `a-f-G` 無条件）
-/// - `event@how`   ← `m-g`（機器 GNSS から機械取得）
+/// - `event@how` identifies machine observation, reception-time fallback, or derived annotation.
 ///
 /// **S3（contract 可視ダウングレード）**: CoT に MARK 専用欄は無いため、`<detail>` 配下の
 /// `<remarks>` 要素に MARK summary（`status:reason_code`）と confidence を載せて運ぶ
@@ -262,7 +436,7 @@ fn cot_type(domain: PlatformDomain) -> String {
 ///
 /// remarks の wire 文法（トップレベル `;` 区切り 4 フィールド）:
 /// `MARK:{status:reason_code};CONF:{f32};PROV:{a|b|c};BASIS:{adapter-assigned|measured|unspecified}`。
-/// **BASIS**は confidence の由来で、下流 C2 が adapter 既定値を実測値と誤認して
+/// **BASIS**は confidence の由来で、下流 consumer が adapter 既定値を実測値と誤認して
 /// cross-vendor 比較するのを防ぐ。**`calibration_id` は北向きに出さない**（`measured` の有無だけ）。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CotPublisher {
@@ -284,11 +458,23 @@ impl CotPublisher {
 }
 
 impl NorthboundPublisher for CotPublisher {
+    fn carries_timestamps(&self) -> bool {
+        true
+    }
+
     fn dialect(&self) -> &str {
         "cot"
     }
 
     fn publish(&self, envelope: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError> {
+        self.publish_with_context(envelope, &PublishContext::default())
+    }
+
+    fn publish_with_context(
+        &self,
+        envelope: &EvidenceEnvelope,
+        context: &PublishContext,
+    ) -> Result<Vec<u8>, PublishError> {
         let err = |reason: &str| PublishError {
             dialect: "cot".to_string(),
             reason: reason.to_string(),
@@ -315,17 +501,36 @@ impl NorthboundPublisher for CotPublisher {
         // 時刻: contract — observed_at（µs→ms 変換）があれば優先、無ければ received_at（ms）に
         // フォールバックして UTC ISO 8601 に。start=time、stale=time+TTL（per-type・contract）。
         // 決定論（外部時計に触らない）。
-        let t_ms = effective_time_ms(&ps.timestamps);
-        let time = iso8601_utc_from_epoch_ms(t_ms);
         let ttl_secs = self.ttl.secs_for(&envelope.observation);
-        let stale = iso8601_utc_from_epoch_ms(t_ms + ttl_secs * 1000);
+        let projection =
+            project(pos, &ps.timestamps, &envelope.claim.mark, context, ttl_secs).map_err(err)?;
+        let t_ms = projection.time_ms;
+        let time = iso8601_utc_from_epoch_ms(t_ms);
+        let stale_ms = ttl_secs
+            .checked_mul(1000)
+            .filter(|&ms| ms > 0)
+            .and_then(|ms| t_ms.checked_add(ms))
+            .filter(|&ms| ms <= MAX_EPOCH_MS)
+            .ok_or_else(|| err("invalid stale timestamp"))?;
+        let stale = iso8601_utc_from_epoch_ms(stale_ms);
 
         // hae: alt_m が無ければ高度不明 sentinel（CoT は hae 必須）。
-        let hae = pos.alt_m.unwrap_or(CE_LE_UNKNOWN);
+        let hae = projection.ellipsoid_height.unwrap_or(CE_LE_UNKNOWN);
 
         // contract(b): event@type は platform_domain（Manifest 由来）から組み立てる
         // （旧実装は `a-f-G` 無条件＝全機体が友軍地上部隊として描画される bug）。
-        let cot_type_attr = cot_type(ps.platform_domain);
+        let cot_type_attr = if context.annotation.is_some() {
+            ANNOTATION_TYPE.to_owned()
+        } else {
+            cot_type(ps.platform_domain)
+        };
+        let how = if context.annotation.is_some() {
+            "m-i"
+        } else if ps.timestamps.observed_at.is_none() {
+            "m"
+        } else {
+            "m-g"
+        };
 
         // contract 可視ダウングレード: MARK と confidence を <remarks> に運ぶ（黙って落とさない）。
         // remarks は要素テキストなので最小エスケープ（& < > " ）を施す（xml_escape_attr 流用）。
@@ -336,20 +541,21 @@ impl NorthboundPublisher for CotPublisher {
             "MARK:{summary};CONF:{conf};PROV:{prov};BASIS:{basis}",
             summary = mark_summary(mark),
             conf = fmt_conf(envelope.claim.confidence),
-            prov = mark.provenance.join("|"),
+            prov = projection.remarks_provenance,
             basis = fmt_basis(envelope.claim.confidence_basis.as_ref()),
         );
         let remarks = xml_escape_attr(&remarks_text);
 
         // XML 手組み（zero-dep）。uid は属性なので最小エスケープ（& < > " ）を施す。
-        let uid = xml_escape_attr(&ps.platform_id);
+        let uid = xml_escape_attr(&encode_wire_text(&ps.platform_id, "[]"));
         let xml = format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-             <event version=\"2.0\" uid=\"{uid}\" type=\"{cot_type_attr}\" how=\"m-g\" \
+             <event version=\"2.0\" uid=\"{uid}\" type=\"{cot_type_attr}\" how=\"{how}\" {metadata} \
              time=\"{time}\" start=\"{time}\" stale=\"{stale}\">\n  \
              <point lat=\"{lat}\" lon=\"{lon}\" hae=\"{hae}\" ce=\"{ce}\" le=\"{le}\"/>\n  \
              <detail>\n    <remarks>{remarks}</remarks>\n  </detail>\n\
              </event>\n",
+            metadata = projection.metadata,
             uid = uid,
             cot_type_attr = cot_type_attr,
             time = time,
@@ -403,10 +609,10 @@ fn fmt_conf(v: f32) -> String {
 
 /// `confidence_basis` を可視欄向けの短い tag（`BASIS` トークン）に整形する。
 ///
-/// confidence の生値だけを北向きに出すと、下流 C2（TAK/ATAK/Delta 等）が adapter 既定値の 0.6 を
+/// confidence の生値だけを北向きに出すと、下流 consumer（TAK/ATAK/Delta 等）が adapter 既定値の 0.6 を
 /// 実測値と誤認して cross-vendor 比較しうる（アダプタが繰り返し警告する失敗モード）。由来を可視化して
 /// この誤認の余地を消す（no-silent-drop 規律との一貫）。
-/// - **`calibration_id` は北向きに出さない**＝較正台帳 ID を外部 C2 に曝さず開示面積を最小化。
+/// - **`calibration_id` は北向きに出さない**＝較正台帳 ID を外部 consumer に曝さず開示面積を最小化。
 ///   `Measured` の**有無**だけを運ぶ。
 /// - `None` は「規約上 `AdapterAssigned` 相当だが由来が明示されていない」＝`unspecified`（honest＝
 ///   `measured` と誤認させない・by-wire で常に BASIS トークンが存在する）。
@@ -521,13 +727,13 @@ fn app6b_symbol(domain: PlatformDomain) -> String {
 }
 
 /// NVG 2.0.2 位置レポート serializer（NATO Vector Graphics 方言）。
-/// EvidenceEnvelope → `<nvg><point/></nvg>`（2nd C2 方言・S3）。
+/// EvidenceEnvelope → `<nvg><point/></nvg>`（2nd consumer 方言・S3）。
 ///
 /// マッピング（S-1 北向き NVG 2.0.2 公式ベースライン準拠・NVG FORMAT spec §2）:
 /// - `point@uri`       ← `PlatformState.platform_id`（xml_escape_attr）
 /// - `point@x`         ← `position.lon_deg`（**NVG は x=経度**＝CoT の lat/lon と逆順・要注意）
 /// - `point@y`         ← `position.lat_deg`（**NVG は y=緯度**）
-/// - `point@z`         ← `position.alt_m`（`None` なら属性ごと省略）
+/// - Raw altitude and datum are carried by the evidence extension.
 /// - `point@symbol`    ← [`app6b_symbol`]（`PlatformState.platform_domain` 由来・**contract(b)**。
 ///                        affiliation は `U`＝Musubi は判定しない。旧実装は `SFGP------*****` 無条件）
 /// - `point@label`     ← `platform_id` + MARK summary（contract 可視ダウングレード・人間可読）
@@ -550,11 +756,23 @@ impl NvgPublisher {
 }
 
 impl NorthboundPublisher for NvgPublisher {
+    fn carries_timestamps(&self) -> bool {
+        true
+    }
+
     fn dialect(&self) -> &str {
         "nvg"
     }
 
     fn publish(&self, envelope: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError> {
+        self.publish_with_context(envelope, &PublishContext::default())
+    }
+
+    fn publish_with_context(
+        &self,
+        envelope: &EvidenceEnvelope,
+        context: &PublishContext,
+    ) -> Result<Vec<u8>, PublishError> {
         let err = |reason: &str| PublishError {
             dialect: "nvg".to_string(),
             reason: reason.to_string(),
@@ -577,26 +795,34 @@ impl NorthboundPublisher for NvgPublisher {
             .as_ref()
             .ok_or_else(|| err("missing position (x/y required by NVG point)"))?;
 
-        let uri = xml_escape_attr(&ps.platform_id);
+        let uri = xml_escape_attr(&encode_wire_text(&ps.platform_id, "[]"));
 
-        // z（高度）は省略可: alt_m があるときだけ属性を出す（NVG は z 任意・default 0）。
-        let z_attr = match pos.alt_m {
-            Some(z) if z.is_finite() => format!(" z=\"{}\"", fmt_f64(z)),
-            _ => String::new(),
-        };
+        // Preserve the input altitude and its datum in metadata.
+        let projection = project(
+            pos,
+            &ps.timestamps,
+            &envelope.claim.mark,
+            context,
+            StaleTtlConfig::recommended().secs_for(&envelope.observation),
+        )
+        .map_err(err)?;
 
         // contract 可視ダウングレード: MARK を label（人間可読）と modifiers（機械可読）に運ぶ。
         let mark = &envelope.claim.mark;
-        let label_text = format!("{} [{}]", ps.platform_id, mark_summary(mark));
+        let label_text = format!(
+            "{} [{}]",
+            encode_wire_text(&ps.platform_id, "[]"),
+            mark_summary(mark)
+        );
         let label = xml_escape_attr(&label_text);
         // confidence の由来（BASIS）も modifiers に載せる（CoT remarks と対称・末尾 append）。
         let modifiers_text = format!(
             "MARK:{status};REASON:{reason};CONF:{conf};BASIS:{basis}",
             status = mark_status_label(mark.status),
             reason = if mark.reason_code.is_empty() {
-                "none"
+                "none".to_owned()
             } else {
-                &mark.reason_code
+                encode_wire_text(&mark.reason_code, "&<>\";[]")
             },
             conf = fmt_conf(envelope.claim.confidence),
             basis = fmt_basis(envelope.claim.confidence_basis.as_ref()),
@@ -604,26 +830,33 @@ impl NorthboundPublisher for NvgPublisher {
         let modifiers = xml_escape_attr(&modifiers_text);
 
         // TimeStamp 子要素（contract: observed_at 優先＋µs→ms 変換・CoT と同じ ISO 8601 UTC 変換を流用）。
-        let when = iso8601_utc_from_epoch_ms(effective_time_ms(&ps.timestamps));
+        let when = iso8601_utc_from_epoch_ms(projection.time_ms);
 
         // contract(b): symbol は platform_domain（Manifest 由来）から組み立てる
         // （旧実装は `app6b:SFGP------*****`＝friend+ground 無条件）。
-        let symbol = app6b_symbol(ps.platform_domain);
+        let symbol = if context.annotation.is_some() {
+            ANNOTATION_SYMBOL.to_owned()
+        } else {
+            app6b_symbol(ps.platform_domain)
+        };
 
         // x=経度・y=緯度（CoT と逆順！XSD LongLatType の (x=lon, y=lat) に厳密準拠）。
         let xml = format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
              <nvg xmlns=\"{ns}\" version=\"{ver}\">\n  \
-             <point uri=\"{uri}\" x=\"{x}\" y=\"{y}\"{z} symbol=\"{symbol}\" \
+             <point uri=\"{uri}\" x=\"{x}\" y=\"{y}\"{z} {metadata} symbol=\"{symbol}\" \
              label=\"{label}\" modifiers=\"{modifiers}\">\n    \
              <TimeStamp when=\"{when}\"/>\n  </point>\n\
              </nvg>\n",
             ns = NVG_NS,
             ver = NVG_VERSION,
             uri = uri,
+            z = projection
+                .ellipsoid_height
+                .map_or_else(String::new, |alt| format!(" z=\"{}\"", fmt_f64(alt))),
             x = fmt_f64(pos.lon_deg), // x = 経度
             y = fmt_f64(pos.lat_deg), // y = 緯度
-            z = z_attr,
+            metadata = projection.metadata,
             symbol = symbol,
             label = label,
             modifiers = modifiers,
@@ -693,6 +926,118 @@ mod cot {
     }
 
     #[test]
+    fn metadata_preserves_evidence_and_identifies_rendered_annotations() {
+        let mut env = envelope_with(1.0, 2.0, Some(40.0), 3000);
+        let ComObject::PlatformState(ps) = &mut env.observation else {
+            unreachable!()
+        };
+        ps.timestamps.observed_at = Some(1_000_999);
+        env.claim.mark.status = MarkStatus::Invalid;
+        env.claim
+            .mark
+            .provenance
+            .push("alt-ref:MSL-uncorrected".into());
+        let ctx = super::PublishContext {
+            display_offset_ms: Some(6000),
+            delivered_at_ms: Some(20_000),
+            annotation: Some(super::AnnotationKind::Cause),
+        };
+        for publisher in [
+            &CotPublisher::new() as &dyn NorthboundPublisher,
+            &super::NvgPublisher::new(),
+        ] {
+            let xml =
+                String::from_utf8(publisher.publish_with_context(&env, &ctx).unwrap()).unwrap();
+            for field in [
+                r#"m:kind="cause""#,
+                r#"m:mark_status="INVALID""#,
+                r#"m:received_at_ms="3000""#,
+                r#"m:observed_at_us="1000999""#,
+                r#"m:received_minus_observed_us="1999001""#,
+                r#"m:time_confidence="0.2""#,
+                r#"m:synthetic_shift="true""#,
+                r#"m:display_offset_ms="6000""#,
+                r#"m:late_delivery="true""#,
+                r#"m:alt_ref="MSL-uncorrected""#,
+                "1970-01-01T00:00:07.000Z",
+            ] {
+                assert!(xml.contains(field), "{field} missing: {xml}");
+            }
+            if publisher.dialect() == "cot" {
+                assert!(xml.contains(r#"type="b-m-p-s-m" how="m-i""#));
+                assert!(xml.contains(r#"hae="9999999.0""#));
+                assert!(xml.contains("alt_msl_m=40|alt_ref=MSL-uncorrected"));
+            } else {
+                assert!(xml.contains(r#"symbol="musubi:annotation""#));
+                assert!(!xml.contains(" z="));
+            }
+        }
+    }
+
+    #[test]
+    fn altitude_reference_controls_native_height_in_both_formats() {
+        let mut env = envelope_with(1.0, 2.0, Some(40.0), 0);
+        for (datum, native) in [("HAE", true), ("MSL-assumed", false), ("unknown", false)] {
+            env.claim.mark.provenance = vec![format!("alt-ref:{datum}")];
+            let cot = String::from_utf8(CotPublisher::new().publish(&env).unwrap()).unwrap();
+            let nvg = String::from_utf8(super::NvgPublisher::new().publish(&env).unwrap()).unwrap();
+            assert_eq!(cot.contains(r#"hae="40.0""#), native);
+            assert_eq!(nvg.contains(r#" z="40.0""#), native);
+            assert!(nvg.contains(&format!(r#"m:alt_ref="{datum}""#)));
+        }
+        env.claim.mark.provenance = vec!["alt-ref:HAE".into(), "alt-ref:MSL".into()];
+        assert!(CotPublisher::new().publish(&env).is_err());
+        assert!(super::NvgPublisher::new().publish(&env).is_err());
+    }
+
+    #[test]
+    fn broken_values_fail_per_projection() {
+        for (lat, lon, alt, time) in [
+            (0.0, 0.0, 0.0, 0),
+            (f64::NAN, 1.0, 0.0, 0),
+            (95.0, 1.0, 0.0, 0),
+            (1.0, 200.0, 0.0, 0),
+            (1.0, 2.0, f64::INFINITY, 0),
+            (1.0, 2.0, 100_001.0, 0),
+            (1.0, 2.0, 0.0, i64::MAX),
+            (1.0, 2.0, 0.0, -1),
+        ] {
+            let env = envelope_with(lat, lon, Some(alt), time);
+            assert!(CotPublisher::new().publish(&env).is_err());
+            assert!(super::NvgPublisher::new().publish(&env).is_err());
+        }
+        let env = envelope_with(1.0, 2.0, None, 1);
+        assert!(
+            CotPublisher::with_ttl(super::StaleTtlConfig::new(i64::MAX))
+                .publish(&env)
+                .is_err()
+        );
+        let ctx = super::PublishContext {
+            display_offset_ms: Some(i64::MAX),
+            ..Default::default()
+        };
+        assert!(
+            super::NvgPublisher::new()
+                .publish_with_context(&env, &ctx)
+                .is_err()
+        );
+        let cot = String::from_utf8(CotPublisher::new().publish(&env).unwrap()).unwrap();
+        let nvg = String::from_utf8(super::NvgPublisher::new().publish(&env).unwrap()).unwrap();
+        assert!(
+            crate::cot_policy::check_cot_event_bytes(
+                cot.replace(r#"lat="1.0""#, r#"lat="NaN""#).as_bytes()
+            )
+            .is_err()
+        );
+        assert!(
+            crate::nvg_policy::check_nvg_document_bytes(
+                nvg.replace("1970-01-01", "1970-02-30").as_bytes()
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
     fn dialect_is_cot() {
         assert_eq!(CotPublisher::new().dialect(), "cot");
     }
@@ -706,15 +1051,15 @@ mod cot {
         assert!(xml.contains("uid=\"musubi-usv-001\""), "{xml}");
         assert!(xml.contains("lat=\"35.681236\""), "{xml}");
         assert!(xml.contains("lon=\"139.767125\""), "{xml}");
-        assert!(xml.contains("hae=\"10.5\""), "{xml}");
+        assert!(xml.contains("hae=\"9999999.0\""), "{xml}");
         assert!(xml.contains("ce=\"9999999.0\""), "{xml}");
         assert!(xml.contains("le=\"9999999.0\""), "{xml}");
         assert!(xml.contains("version=\"2.0\""), "{xml}");
         // contract(b): `envelope_with` defaults to `PlatformDomain::Unknown` (domain not
-        // declared) → type omits the battle-dimension segment entirely (`"a-u"`), and never
+        // declared) → type explicitly sets unknown dimension (`"a-u-X"`), and never
         // silently resolves to a specific domain (the old unconditional `a-f-G` bug).
-        assert!(xml.contains("type=\"a-u\""), "{xml}");
-        assert!(xml.contains("how=\"m-g\""), "{xml}");
+        assert!(xml.contains("type=\"a-u-X\""), "{xml}");
+        assert!(xml.contains("how=\"m\""), "{xml}");
         // received_at=0 → epoch → 1970-01-01T00:00:00.000Z、stale=+15s（既定 TTL・回帰なし）。
         assert!(xml.contains("time=\"1970-01-01T00:00:00.000Z\""), "{xml}");
         assert!(xml.contains("stale=\"1970-01-01T00:00:15.000Z\""), "{xml}");
@@ -771,7 +1116,7 @@ mod cot {
         let env = envelope_with(35.0, 139.0, Some(0.0), 0);
         let xml =
             String::from_utf8(CotPublisher::new().publish(&env).expect("publishes")).expect("utf8");
-        assert!(xml.contains("type=\"a-u\""), "{xml}");
+        assert!(xml.contains("type=\"a-u-X\""), "{xml}");
         assert!(!xml.contains("type=\"a-f"), "{xml}");
     }
 
@@ -836,7 +1181,7 @@ mod cot {
     fn iso8601_known_epoch() {
         // 2026-06-23T08:30:00.000Z = 1782… を逆算で検証（既知 epoch）。
         // 1782203400 s（= 2026-06-23T08:30:00Z）。
-        let env = envelope_with(0.0, 0.0, Some(0.0), 1_782_203_400_000);
+        let env = envelope_with(1.0, 0.0, Some(0.0), 1_782_203_400_000);
         let xml =
             String::from_utf8(CotPublisher::new().publish(&env).expect("publishes")).expect("utf8");
         assert!(xml.contains("time=\"2026-06-23T08:30:00.000Z\""), "{xml}");
@@ -870,7 +1215,7 @@ mod cot {
 
     #[test]
     fn uid_is_xml_escaped() {
-        let mut env = envelope_with(0.0, 0.0, Some(0.0), 0);
+        let mut env = envelope_with(1.0, 0.0, Some(0.0), 0);
         // ComObject は S0 では単一 variant＝irrefutable（後続 increment で variant 増えたら if let 化）。
         let ComObject::PlatformState(ps) = &mut env.observation else {
             panic!("expected PlatformState")
@@ -1029,7 +1374,7 @@ mod cot {
                 PlatformDomain::Air => "a-u-A",
                 PlatformDomain::Surface => "a-u-S",
                 PlatformDomain::Ground => "a-u-G",
-                PlatformDomain::Unknown => "a-u",
+                PlatformDomain::Unknown => "a-u-X",
                 PlatformDomain::Subsurface => {
                     unreachable!("unqualified export is tested separately")
                 }
@@ -1046,7 +1391,7 @@ mod cot {
         }
         for declared in crate::cot_policy::DECLARED_COT_TYPES {
             assert!(
-                produced.iter().any(|p| p == declared),
+                declared == super::ANNOTATION_TYPE || produced.iter().any(|p| p == declared),
                 "allow-list carries {declared} which no PlatformDomain produces"
             );
         }
@@ -1111,31 +1456,30 @@ mod cot {
     }
 
     #[test]
-    fn semicolon_in_reason_code_is_refused_before_emit() {
-        // 従来は remarks の 4 フィールド境界が黙って壊れた wire がそのまま出ていた。
-        let mut env = envelope_with(35.0, 139.0, Some(0.0), 0);
-        env.claim.mark.reason_code = "a;b".to_string();
-        let error = CotPublisher::new()
-            .publish(&env)
-            .expect_err("a ';' in reason_code must be refused before emit");
-        assert_eq!(error.dialect, "cot");
-        assert!(
-            error.reason.contains("cot-policy:remarks-field-count:5"),
-            "{error:?}"
-        );
+    fn semicolon_in_reason_is_escaped_in_remarks() {
+        let mut env = envelope_with(35.0, 139.0, None, 0);
+        env.claim.mark.reason_code = "a;b".into();
+        let bytes = CotPublisher::new().publish(&env).unwrap();
+        let xml = String::from_utf8(bytes).unwrap();
+        assert!(xml.contains("MARK:OK:a%3Bb;CONF:"));
+        assert!(xml.contains(r#"m:mark_reason="a;b""#));
     }
 
     #[test]
-    fn ampersand_in_provenance_is_refused_before_emit() {
-        // serializer policy で閉じる穴: `&` の escape が生む `&amp;` の `;` がフィールド境界を割る。
+    fn provenance_delimiters_round_trip_as_percent_escapes() {
         let mut env = envelope_with(35.0, 139.0, Some(0.0), 0);
-        env.claim.mark.provenance = vec!["source:a&b".to_string()];
-        let error = CotPublisher::new()
-            .publish(&env)
-            .expect_err("an escaped entity in remarks must be refused before emit");
-        assert!(error.reason.contains("undeclared-entity"), "{error:?}");
-        // 拒否理由自体は wire 文法を壊さない（sanitize_reason）。
-        assert!(!error.reason.contains(';'), "{error:?}");
+        env.claim.mark.provenance = vec!["source:a&b;%7C|c\n\0\u{7f}\u{ffff}".to_string()];
+        for publisher in [
+            &CotPublisher::new() as &dyn NorthboundPublisher,
+            &super::NvgPublisher::new(),
+        ] {
+            let bytes = publisher.publish(&env).expect("escaped provenance");
+            assert!(
+                String::from_utf8(bytes)
+                    .unwrap()
+                    .contains("source:a%26b%3B%257C%7Cc%0A%00%7F%EF%BF%BF")
+            );
+        }
     }
 
     #[test]
@@ -1145,7 +1489,7 @@ mod cot {
         let env = envelope_with(35.0, 139.0, Some(0.0), 0);
         let xml =
             String::from_utf8(CotPublisher::new().publish(&env).expect("publishes")).expect("utf8");
-        let friendly = xml.replace("type=\"a-u\"", "type=\"a-f-G\"");
+        let friendly = xml.replace("type=\"a-u-X\"", "type=\"a-f-G\"");
         assert!(
             crate::cot_policy::check_cot_event_bytes(friendly.as_bytes()).is_err(),
             "an affiliation-asserting type must never reach the wire: {friendly}"
@@ -1250,7 +1594,7 @@ mod nvg {
             "x must be longitude: {xml}"
         );
         assert!(xml.contains("y=\"35.681236\""), "y must be latitude: {xml}");
-        assert!(xml.contains("z=\"10.5\""), "{xml}");
+        assert!(xml.contains("m:alt_m=\"10.5\""), "{xml}");
         // contract(b): `envelope_with` defaults to `PlatformDomain::Unknown` → affiliation `U`
         // (not the old unconditional `F`=friend) and battle dimension `-` (not `G`=ground).
         assert!(xml.contains("symbol=\"app6b:SU-P------*****\""), "{xml}");
@@ -1378,7 +1722,7 @@ mod nvg {
 
     #[test]
     fn uri_and_label_are_xml_escaped() {
-        let mut env = envelope_with(0.0, 0.0, Some(0.0), 0, MarkStatus::Ok, "normalized");
+        let mut env = envelope_with(1.0, 0.0, Some(0.0), 0, MarkStatus::Ok, "normalized");
         let ComObject::PlatformState(ps) = &mut env.observation else {
             panic!("expected PlatformState")
         };
@@ -1468,7 +1812,7 @@ mod nvg {
         }
         for declared in crate::nvg_policy::DECLARED_NVG_SYMBOLS {
             assert!(
-                produced.iter().any(|p| p == declared),
+                declared == super::ANNOTATION_SYMBOL || produced.iter().any(|p| p == declared),
                 "allow-list carries {declared} which no PlatformDomain produces"
             );
         }
@@ -1547,46 +1891,16 @@ mod nvg {
         assert_eq!(crate::nvg_policy::check_nvg_document_bytes(&bytes), Ok(()));
     }
 
-    /// **serializer policy の核（負例）**: `reason_code` の `& < > "` は escape されて `modifiers` の
-    /// 4 フィールド境界を割るので、送出前に `PublishError` として止まる。
     #[test]
-    fn escapable_char_in_reason_code_is_refused_before_emit() {
-        for reason in ["parse&fail", "a<b", "a>b", "a\"b"] {
-            let env = envelope_with(35.0, 139.0, Some(0.0), 0, MarkStatus::Degraded, reason);
-            let error = NvgPublisher::new()
-                .publish(&env)
-                .expect_err("an escaped entity in modifiers must be refused before emit");
-            assert!(
-                error
-                    .reason
-                    .starts_with("nvg-policy:escaped-field-content:modifiers:"),
-                "{reason} → {error:?}"
-            );
-            // 拒否理由自体が `;` を持たない（serializer policy `sanitize_reason` と同じ穴を再生産しない）。
-            assert!(!error.reason.contains(';'), "{error:?}");
-        }
-    }
-
-    /// 負例: 生の `;` を含む `reason_code` はフィールド数で止まる。
-    #[test]
-    fn raw_semicolon_in_reason_code_is_refused_before_emit() {
-        let env = envelope_with(35.0, 139.0, Some(0.0), 0, MarkStatus::Degraded, "a;b");
-        let error = NvgPublisher::new().publish(&env).expect_err("refused");
-        assert_eq!(
-            error.reason,
-            "nvg-policy:modifiers-field-count:5:expected=4"
-        );
-    }
-
-    /// 負例: `platform_id` の危険符号点は `uri`／`label` で止まる（charset を縛る）。
-    #[test]
-    fn hostile_platform_id_is_refused_before_emit() {
-        let mut env = envelope_with(35.0, 139.0, Some(0.0), 0, MarkStatus::Ok, "normalized");
+    fn reserved_characters_are_encoded_without_losing_records() {
+        let mut env = envelope_with(1.0, 2.0, None, 0, MarkStatus::Degraded, "a;&<>\"\0%25[]");
         let ComObject::PlatformState(ps) = &mut env.observation else {
-            panic!("expected PlatformState")
+            unreachable!()
         };
-        ps.platform_id = "usv\u{202E}01".to_string();
-        let error = NvgPublisher::new().publish(&env).expect_err("refused");
-        assert_eq!(error.reason, "nvg-policy:disallowed-codepoint:uri:U+202E");
+        ps.platform_id = "usv\u{202E}\0%00[0]".to_owned();
+        let xml = String::from_utf8(NvgPublisher::new().publish(&env).unwrap()).unwrap();
+        assert!(xml.contains(r#"uri="usv%E2%80%AE%00%2500%5B0%5D""#));
+        assert!(xml.contains("REASON:a%3B%26%3C%3E%22%00%2525%5B%5D;"));
+        assert!(xml.contains(r#"m:mark_reason="a;&amp;&lt;&gt;&quot;%00%2525[]""#));
     }
 }

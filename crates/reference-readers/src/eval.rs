@@ -86,7 +86,7 @@ pub struct CauseTiming {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CorpusCounts {
     pub c1_incidents: usize,
-    pub c2_s_layer: usize,
+    pub distinguishable_channel_complete: usize,
     pub c3_indistinguishable: usize,
     pub c4_missing_channel: usize,
     pub c5_gnss_value_degradation: usize,
@@ -519,7 +519,7 @@ pub fn evaluate_with(
     let c3 = incidents.iter().filter(|i| i.indistinguishable).count();
     let corpus = CorpusCounts {
         c1_incidents: incidents.len(),
-        c2_s_layer: incidents
+        distinguishable_channel_complete: incidents
             .iter()
             .filter(|i| !i.indistinguishable && i.channel_complete)
             .count(),
@@ -647,9 +647,9 @@ impl Metrics {
         ));
         let c = &self.corpus;
         s.push_str(&format!(
-            "corpus_c1_incidents={}\ncorpus_c2_s_layer={}\ncorpus_c3_indistinguishable={}\ncorpus_c4_missing_channel={}\ncorpus_c5_gnss_value_degradation={}\ncorpus_c5_video_presence_only={}\ncorpus_c6_fpv_incidents={}\ncorpus_c7_clean_asset_hours={:.4}\ncorpus_c8_candidate_list_len={:?}\ncorpus_c10_abstention_lower_bound_claimed={}\ncorpus_c10_abstention_lower_bound_noticed={}\n",
+            "corpus_c1_incidents={}\ncorpus_distinguishable_channel_complete={}\ncorpus_c3_indistinguishable={}\ncorpus_c4_missing_channel={}\ncorpus_c5_gnss_value_degradation={}\ncorpus_c5_video_presence_only={}\ncorpus_c6_fpv_incidents={}\ncorpus_c7_clean_asset_hours={:.4}\ncorpus_c8_candidate_list_len={:?}\ncorpus_c10_abstention_lower_bound_claimed={}\ncorpus_c10_abstention_lower_bound_noticed={}\n",
             c.c1_incidents,
-            c.c2_s_layer,
+            c.distinguishable_channel_complete,
             c.c3_indistinguishable,
             c.c4_missing_channel,
             c.c5_gnss_value_degradation,
@@ -1167,7 +1167,7 @@ mod tests {
         );
         let c = &m.corpus;
         assert_eq!(c.c1_incidents, 5);
-        assert_eq!(c.c2_s_layer, 4);
+        assert_eq!(c.distinguishable_channel_complete, 4);
         assert_eq!(c.c3_indistinguishable, 1);
         assert_eq!(c.c4_missing_channel, 1);
         assert_eq!(c.c5_gnss_value_degradation, 1);

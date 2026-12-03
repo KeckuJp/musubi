@@ -65,7 +65,7 @@ fn every_step_reaches_every_sink_and_nothing_is_silently_dropped() {
     }
     assert_eq!(report.published + report.withheld, steps.len() * SINK_COUNT);
     assert_eq!(report.failed, 0);
-    // WITHHELD された raw は捨てず人間判断レーンへ（X-DEGRADE-2WAY）。
+    // WITHHELD された raw は捨てず人間判断レーンへ。
     assert_eq!(report.human_lane.pending_len(), report.withheld);
     assert!(report.withheld > 0, "the WITHHELD path must actually fire");
 }
@@ -105,8 +105,9 @@ fn legacy_position_only_sink_withholds_every_non_ok_envelope() {
                     // 「死んだ機体の古い位置を MARK 無しで clean publish する」バグを固定していた。
                     StepKind::Observation => {
                         assert!(
-                            step.mark().reason_code.contains("observation-stale"),
-                            "only stale observations may be withheld: {}",
+                            step.mark().reason_code.contains("observation-stale")
+                                || step.mark().reason_code.contains("position-from-later-fix"),
+                            "stale and later fixes must be withheld: {}",
                             step.mark().reason_code
                         );
                         withheld_kinds.2 += 1;
@@ -157,15 +158,16 @@ fn legacy_position_only_sink_withholds_every_non_ok_envelope() {
 }
 
 #[test]
-fn cot_puts_mark_absence_and_cause_in_remarks_without_changing_icon_or_affiliation() {
+fn cot_marks_absence_and_cause_as_separate_annotation_kinds() {
     let (out, steps) = seed42();
     let cot = text(&streams(&out, &steps), "cot");
-    // 観測 marker（`ugv-01`）と absence marker が **同じ type**＝icon/affiliation を変えない
-    // （contract §3-4(b)・F-8。MARK は remarks にだけ乗る）。
-    assert!(cot.contains(r#"<event version="2.0" uid="ugv-01" type="a-u-G" how="m-g""#));
-    assert!(
-        cot.contains(r#"uid="ugv-01#absence:heartbeat.gcs@1788166859000" type="a-u-G" how="m-g""#)
-    );
+    assert!(cot.contains(r#"uid="ugv-01" type="a-u-G""#));
+    assert!(cot.contains(
+        r#"uid="ugv-01#absence:heartbeat.gcs@1788166859000" type="b-m-p-s-m" how="m-i""#
+    ));
+    for kind in ["absence", "cause", "platform"] {
+        assert!(cot.contains(&format!(r#"m:kind="{kind}""#)));
+    }
     assert!(cot.contains(r#"uid="plane-01" type="a-u-A""#));
     assert!(
         !cot.contains("a-f-") && !cot.contains("a-h-"),
@@ -184,13 +186,14 @@ fn cot_puts_mark_absence_and_cause_in_remarks_without_changing_icon_or_affiliati
     // absence marker の `time` は `effective_time_ms`＝`observed_at`＝**absent_since**（09:00:59）で
     // あって step の時刻（＝気づけた時刻 expected_by・09:01:02＝CSV の `at_utc`）ではない。
     // sink 間で「時刻」が指すものが違う点を固定する（docs/offline-components.md）。
-    assert!(cot.contains(concat!(
-        r#"uid="ugv-01#absence:heartbeat.gcs@1788166859000" type="a-u-G" how="m-g" "#,
-        r#"time="2026-08-31T09:00:59.000Z" start="2026-08-31T09:00:59.000Z" stale="2026-08-31T09:01:14.000Z""#
-    )));
+    let event = cot
+        .lines()
+        .find(|line| line.contains(r#"uid="ugv-01#absence:heartbeat.gcs@1788166859000""#))
+        .expect("absence event");
+    assert!(event.contains(r#"time="2026-08-31T09:00:59.000Z" start="2026-08-31T09:00:59.000Z" stale="2026-08-31T09:01:14.000Z""#));
     let absence = cot
         .lines()
-        .find(|l| l.contains("absent-since:") && l.contains("heartbeat"))
+        .find(|l| l.contains("<remarks>") && l.contains("absent-since:") && l.contains("heartbeat"))
         .expect("an absence remark");
     for token in [
         "<remarks>MARK:DEGRADED:absence-expected-cadence",
@@ -208,7 +211,7 @@ fn cot_puts_mark_absence_and_cause_in_remarks_without_changing_icon_or_affiliati
     // cause: 候補であって verdict ではないことが wire に残る。
     let cause = cot
         .lines()
-        .find(|l| l.contains("cause:telemetry_link_loss"))
+        .find(|l| l.contains("<remarks>") && l.contains("cause:telemetry_link_loss"))
         .expect("a cause remark");
     for token in [
         "MARK:DEGRADED:cause-candidate",
@@ -256,7 +259,9 @@ fn nvg_puts_mark_in_label_and_modifiers_with_unknown_affiliation() {
     assert!(
         absence.contains(r#"modifiers="MARK:DEGRADED;REASON:absence-expected-cadence"#)
             && absence.contains("absent-since:2026-08-31T09:00:59.000Z")
-            && absence.contains(";CONF:0.00;BASIS:adapter-assigned\""),
+            && absence.contains(";CONF:0.00;BASIS:adapter-assigned")
+            && absence.contains(r#"symbol="musubi:annotation""#)
+            && absence.contains(r#"m:kind="absence""#),
         "MARK は modifiers にも出る（機械が読む欄）: {absence}"
     );
     assert!(nvg.contains(r#"<TimeStamp when="2026-08-31T09:00:59.000Z"/>"#));
@@ -296,24 +301,155 @@ fn generic_csv_keeps_mark_in_its_own_columns_and_never_states_a_verdict() {
 }
 
 #[test]
-fn near_now_shift_moves_every_time_together_and_keeps_the_structure() {
+fn near_now_shift_changes_only_presentation_and_keeps_source_clocks_and_digest() {
     let out = run_pipeline(&generate(&pre_demo_default(42)));
     let base = build_steps_with(&out, 0);
-    let shift = 7 * 24 * 3_600_000; // 1 週間ぶん
+    let shift = 7 * 24 * 3_600_000;
     let moved = build_steps_with(&out, shift);
     assert_eq!(base.len(), moved.len());
     for (a, b) in base.iter().zip(&moved) {
-        assert_eq!(a.kind, b.kind);
-        assert_eq!(b.at_wall_ms - a.at_wall_ms, shift);
-        assert_eq!(b.observed_at_wall_ms - a.observed_at_wall_ms, shift);
-        // MARK の中の ISO 文言も同じだけ動く（バイト列を後から置換しない＝時刻が食い違わない）。
-        if a.kind == StepKind::Absence {
-            assert!(a.mark().reason_code.contains("absent-since:2026-08-31T"));
-            assert!(b.mark().reason_code.contains("absent-since:2026-09-07T"));
+        assert_eq!(a.envelope, b.envelope);
+        assert_eq!(a.marker_id, b.marker_id);
+        assert_eq!(a.at_wall_ms, b.at_wall_ms);
+        assert_eq!(a.observed_at_wall_ms, b.observed_at_wall_ms);
+    }
+    let wire = streams(&out, &moved);
+    let moved_cot = text(&wire, "cot");
+    assert!(moved_cot.contains(r#"time="2026-09-07T09:00:00.000Z""#));
+    for dialect in ["cot", "nvg"] {
+        let payload = text(&wire, dialect);
+        assert!(payload.contains(r#"m:synthetic_shift="true""#));
+        assert!(payload.contains(r#"m:display_offset_ms="604800000""#));
+        assert!(payload.contains(r#"m:received_at_ms="1788166800000""#));
+    }
+    let csv = events_table(&text(&wire, csvsink::DIALECT_CSV));
+    assert!(csv.column("synthetic_shift").iter().all(|v| *v == "true"));
+    assert_eq!(csv.at(0, "received_at_ms"), "1788166800000");
+}
+
+#[test]
+fn event_csv_keeps_submillisecond_observation_time() {
+    use musubi_northbound::NorthboundPublisher;
+    let (_, steps) = seed42();
+    let step = &steps[0];
+    let mut envelope = step.envelope.clone();
+    let musubi_types::ComObject::PlatformState(state) = &mut envelope.observation else {
+        panic!("expected platform state")
+    };
+    state.timestamps.observed_at = Some(1_788_166_800_000_007);
+    let publisher = csvsink::EventCsvPublisher::new(step);
+    assert!(publisher.carries_timestamps());
+    let bytes = publisher.publish(&envelope).unwrap();
+    let table = events_table(std::str::from_utf8(&bytes).unwrap());
+    assert_eq!(table.at(0, "observed_at_ms"), "1788166800000");
+    assert_eq!(table.at(0, "observed_at_sub_ms_us"), "7");
+}
+
+#[test]
+fn future_fix_is_degraded_and_receipt_only_time_preserves_unknown_observation() {
+    let (mut out, _) = seed42();
+    out.t0_ms -= 60_000;
+    let steps = build_steps(&out);
+    let mut checked_source_time = false;
+    let mut checked_receipt = false;
+    for step in steps
+        .iter()
+        .filter(|s| s.kind == StepKind::Observation && s.at_wall_ms == out.t0_ms)
+    {
+        assert_eq!(step.mark().status, musubi_types::MarkStatus::Degraded);
+        assert!(step.mark().reason_code.contains("position-from-later-fix"));
+        let musubi_types::ComObject::PlatformState(state) = &step.envelope.observation else {
+            panic!("expected platform state")
+        };
+        if step
+            .mark()
+            .provenance
+            .iter()
+            .any(|p| p == "received-at-basis:recorded-receipt")
+        {
+            assert!(state.timestamps.observed_at.is_none());
+            assert_eq!(state.timestamps.received_at, step.observed_at_wall_ms);
+            checked_receipt = true;
+        } else {
+            assert!(
+                step.mark()
+                    .provenance
+                    .iter()
+                    .any(|p| p == "received-at-basis:replay-step")
+            );
+            assert_eq!(
+                state.timestamps.observed_at,
+                Some(step.observed_at_wall_ms * 1000)
+            );
+            checked_source_time = true;
         }
     }
-    let moved_cot = text(&streams(&out, &moved), "cot");
-    assert!(moved_cot.contains(r#"time="2026-09-07T09:00:00.000Z""#));
+    assert!(checked_receipt && checked_source_time);
+}
+
+#[test]
+fn extreme_window_and_rejected_fixes_leave_diagnostics_and_valid_steps() {
+    use musubi_reference_fanout::build_steps_for_display;
+    use musubi_reference_readers::FieldValue;
+    let (mut out, _) = seed42();
+    out.end_ms = i64::MAX;
+    let source = out
+        .assets
+        .iter_mut()
+        .flat_map(|a| &mut a.sources)
+        .find(|s| {
+            s.obs
+                .iter()
+                .any(|o| o.fields.iter().any(|(n, _)| n == "GLOBAL_POSITION_INT.lat"))
+        })
+        .unwrap();
+    let mut invalid = source
+        .obs
+        .iter()
+        .find(|o| o.fields.iter().any(|(n, _)| n == "GLOBAL_POSITION_INT.lat"))
+        .unwrap()
+        .clone();
+    for (key, value) in &mut invalid.fields {
+        if key == "GLOBAL_POSITION_INT.lat" {
+            *value = FieldValue::F64(f64::NAN);
+        }
+    }
+    source.obs.push(invalid.clone());
+    let mut extreme_alt = source
+        .obs
+        .iter()
+        .find(|o| o.fields.iter().any(|(n, _)| n == "GLOBAL_POSITION_INT.alt"))
+        .unwrap()
+        .clone();
+    extreme_alt
+        .fields
+        .iter_mut()
+        .find(|(n, _)| n == "GLOBAL_POSITION_INT.alt")
+        .unwrap()
+        .1 = FieldValue::F64(100_000_001.0);
+    source.obs.push(extreme_alt);
+    invalid.wall_ms = Some(i64::MAX);
+    source.obs.push(invalid);
+    let build = build_steps_for_display(&out, None);
+    assert!(!build.steps.is_empty());
+    assert!(
+        build
+            .diagnostics
+            .iter()
+            .filter(|d| d.reason == "invalid-position")
+            .count()
+            >= 2
+    );
+    for expected in [
+        "invalid-position",
+        "invalid-wall-time",
+        "invalid-or-sparse-window:using-recorded-fix-times",
+    ] {
+        assert!(
+            build.diagnostics.iter().any(|d| d.reason == expected),
+            "{expected}"
+        );
+    }
 }
 
 // ------------------------------------------------------------------ contract（contract C-2）の回帰ガード

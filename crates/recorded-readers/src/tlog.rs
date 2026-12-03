@@ -1,4 +1,5 @@
 use crate::config::{ChannelId, ReadProfile};
+use crate::flight_log::FlightLogLimits;
 use crate::mavlink_header::parse_mavlink2_header;
 
 use crate::{FieldValue, Observation, ProfileReader, ReadError, observation};
@@ -804,11 +805,11 @@ fn decode(msgid: u32, p: &[u8]) -> Decoded {
                 f("SYS_STATUS.onboard_control_sensors_enabled", u32_at(p, 4)),
                 f("SYS_STATUS.onboard_control_sensors_health", u32_at(p, 8)),
                 f("SYS_STATUS.load", u16_at(p, 12)),
-                f("SYS_STATUS.voltage_battery", u16_at(p, 14)),
-                f("SYS_STATUS.current_battery", i16_at(p, 16)),
+                value("SYS_STATUS.voltage_battery", u16_at(p, 14), 65535, 0.001),
+                value("SYS_STATUS.current_battery", i16_at(p, 16), -1, 0.01),
                 f("SYS_STATUS.drop_rate_comm", u16_at(p, 18)),
                 f("SYS_STATUS.errors_comm", u16_at(p, 20)),
-                f("SYS_STATUS.battery_remaining", i8_at(p, 30)),
+                value("SYS_STATUS.battery_remaining", i8_at(p, 30), -1, 0.01),
             ];
             for index in 0..4 {
                 d.fields.push(f(
@@ -1075,7 +1076,40 @@ fn decode(msgid: u32, p: &[u8]) -> Decoded {
             d.fields = vec![f("msgid", i64::from(other))];
         }
     }
+    if matches!(msgid, 1 | 147) {
+        for (key, unit) in [
+            ("battery_voltage_v", "V"),
+            ("battery_current_a", "A"),
+            ("battery_remaining_fraction", "1"),
+            ("battery_temperature_k", "K"),
+            ("SYS_STATUS.voltage_battery", "V"),
+            ("SYS_STATUS.current_battery", "A"),
+            ("SYS_STATUS.battery_remaining", "1"),
+        ] {
+            if let Some((_, v)) = d.fields.iter().find(|(k, _)| k == key) {
+                let valid = v.as_f64().is_some();
+                crate::flight_log::describe_measurement(&mut d.fields, key, unit, valid);
+            }
+        }
+    }
+
     d
+}
+
+/// A malformed but framed record that was excluded from the observations.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RejectedFrame {
+    pub offset: usize,
+    pub bytes: usize,
+    pub msgid: u32,
+    pub reason: &'static str,
+}
+
+#[derive(Debug, Default)]
+pub struct ReadReport {
+    pub observations: Vec<Observation>,
+    pub rejected_frames: Vec<RejectedFrame>,
+    pub truncated_tail: Option<crate::flight_log::TruncatedTail>,
 }
 
 impl ProfileReader for TlogReader {
@@ -1083,6 +1117,40 @@ impl ProfileReader for TlogReader {
         "mavlink_tlog"
     }
     fn read(&self, profile: &ReadProfile, bytes: &[u8]) -> Result<Vec<Observation>, ReadError> {
+        self.read_internal(profile, bytes, false, None, FlightLogLimits::default())
+    }
+}
+impl TlogReader {
+    /// Preserve valid records across a framed CRC failure or nonfinite motion sample.
+    /// Full validation remains available via the strict ProfileReader entry point.
+    pub fn read_report(
+        &self,
+        profile: &ReadProfile,
+        bytes: &[u8],
+    ) -> Result<ReadReport, ReadError> {
+        self.read_report_with_limits(profile, bytes, FlightLogLimits::default())
+    }
+
+    pub fn read_report_with_limits(
+        &self,
+        profile: &ReadProfile,
+        bytes: &[u8],
+        limits: FlightLogLimits,
+    ) -> Result<ReadReport, ReadError> {
+        let mut report = ReadReport::default();
+        report.observations =
+            self.read_internal(profile, bytes, true, Some(&mut report), limits)?;
+        Ok(report)
+    }
+
+    fn read_internal(
+        &self,
+        profile: &ReadProfile,
+        bytes: &[u8],
+        reported_rc_channels: bool,
+        mut recovery: Option<&mut ReadReport>,
+        limits: FlightLogLimits,
+    ) -> Result<Vec<Observation>, ReadError> {
         let mavproxy = profile.fields.time == "mavproxy_recorded_us";
         let recorded = profile.fields.time == "host_recorded_us" || mavproxy;
         if profile.format != self.format_id()
@@ -1098,13 +1166,24 @@ impl ProfileReader for TlogReader {
             ));
         }
         let mut out = Vec::new();
+        limits.check_file(bytes.len(), "TLOG")?;
+        let mut field_bytes = 0;
+        let mut count = 0;
         let mut off = 0usize;
         let mut sequences = std::collections::BTreeMap::<(u8, u8, u8), (u8, usize)>::new();
         let selected = profile.declared_sender;
         let mut unselected_records = 0usize;
         while off < bytes.len() {
             let rest = &bytes[off..];
-            if rest.len() < 8 + 6 {
+            if rest.len() < 8 + 6 || (rest[8] == MAVLINK2_MAGIC && rest.len() < 18) {
+                if let Some(report) = recovery.as_mut() {
+                    report.truncated_tail = Some(crate::flight_log::TruncatedTail {
+                        offset: off,
+                        trailing_bytes: rest.len(),
+                        record_type: None,
+                    });
+                    break;
+                }
                 return Err(ReadError::Malformed {
                     offset: off,
                     what: "truncated tlog record".into(),
@@ -1146,11 +1225,21 @@ impl ProfileReader for TlogReader {
             };
             let total = hdr_len + payload_len + 2 + if signed { 13 } else { 0 };
             if fr.len() < total {
+                if let Some(report) = recovery.as_mut() {
+                    report.truncated_tail = Some(crate::flight_log::TruncatedTail {
+                        offset: off,
+                        trailing_bytes: rest.len(),
+                        record_type: None,
+                    });
+                    break;
+                }
                 return Err(ReadError::Malformed {
                     offset: off + 8,
                     what: "frame exceeds file".into(),
                 });
             }
+            limits.check_record(count, off, msgid)?;
+            count += 1;
             if fr[0] == MAVLINK1_MAGIC
                 && mavlink1_length(msgid).is_some_and(|length| length != payload_len)
             {
@@ -1165,6 +1254,18 @@ impl ProfileReader for TlogReader {
                 let got =
                     u16::from_le_bytes([fr[hdr_len + payload_len], fr[hdr_len + payload_len + 1]]);
                 if crc != got {
+                    if let Some(report) = recovery.as_mut() {
+                        report.rejected_frames.push(RejectedFrame {
+                            offset: off,
+                            bytes: 8 + total,
+                            msgid,
+                            reason: "CRC mismatch",
+                        });
+                        sequences.clear();
+                        off += 8 + total;
+                        continue;
+                    }
+
                     return Err(ReadError::Malformed {
                         offset: off + 8,
                         what: format!(
@@ -1255,6 +1356,17 @@ impl ProfileReader for TlogReader {
                 && (payload_len > 28
                     || (0..6).any(|index| !f32_at(payload, 4 + index * 4).is_finite()))
             {
+                if let Some(report) = recovery.as_mut() {
+                    report.rejected_frames.push(RejectedFrame {
+                        offset: off,
+                        bytes: 8 + total,
+                        msgid,
+                        reason: "invalid motion length or nonfinite quantity",
+                    });
+                    sequences.clear();
+                    off += 8 + total;
+                    continue;
+                }
                 return Err(ReadError::Malformed {
                     offset: off + 8,
                     what: "invalid motion payload length or nonfinite quantity".into(),
@@ -1278,6 +1390,57 @@ impl ProfileReader for TlogReader {
                 });
             }
             let mut d = decode(msgid, payload);
+            if msgid == 65 && reported_rc_channels {
+                let count = u8_at(payload, 40);
+                for channel in 1..=18 {
+                    let raw = u16_at(payload, 4 + (channel - 1) * 2);
+                    let basis = if raw == i64::from(u16::MAX) {
+                        "UNUSED_UINT16_MAX"
+                    } else if count == 0 {
+                        "VALUE_PRESENT_BUT_NO_CHANNELS_REPORTED"
+                    } else {
+                        "REPORTED_DURATION_US_NOT_OPERATOR_INTENT"
+                    };
+                    d.fields.push((
+                        format!("RC_CHANNELS.channel{channel}_raw"),
+                        FieldValue::I64(raw),
+                    ));
+                    d.fields.push((
+                        format!("RC_CHANNELS.channel{channel}_basis"),
+                        FieldValue::Text(basis.into()),
+                    ));
+                    if raw != i64::from(u16::MAX) && count != 0 {
+                        d.fields.push((
+                            format!("RC_CHANNELS.channel{channel}_duration_us"),
+                            FieldValue::I64(raw),
+                        ));
+                    }
+                }
+                d.fields.push((
+                    "RC_CHANNELS.count_basis".into(),
+                    FieldValue::Text(
+                        if count > 18 {
+                            "MORE_CHANNELS_REPORTED_THAN_THIS_MESSAGE_CARRIES"
+                        } else if count == 0 {
+                            "NO_CHANNELS_AVAILABLE_REPORTED"
+                        } else {
+                            "REPORTED_CHANNEL_COUNT"
+                        }
+                        .into(),
+                    ),
+                ));
+                d.fields.push((
+                    "RC_CHANNELS.rssi_basis".into(),
+                    FieldValue::Text(
+                        if u8_at(payload, 41) == i64::from(u8::MAX) {
+                            "UNAVAILABLE_UINT8_MAX"
+                        } else {
+                            "DEVICE_DEPENDENT_RAW_SCALE"
+                        }
+                        .into(),
+                    ),
+                ));
+            }
             if msgid == 1 {
                 d.fields
                     .extend(reported_sensor_status(payload, fr[0] != MAVLINK1_MAGIC));
@@ -1451,6 +1614,7 @@ impl ProfileReader for TlogReader {
             let mut o = observation(profile, t_ms, d.channel, d.fields, d.stale);
             o.t_boot_us = d.t_boot_us;
             o.anchor_unix_us = if recorded { None } else { d.anchor_unix_us };
+            limits.charge_fields(&mut field_bytes, &o.fields, off, msgid)?;
             out.push(o);
             off += 8 + total;
         }
@@ -1485,5 +1649,88 @@ impl ProfileReader for TlogReader {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+
+    fn record(id: u8, payload: &[u8]) -> Vec<u8> {
+        let mut frame = vec![0xfe, payload.len() as u8, 0, 1, 1, id];
+        frame.extend(payload);
+        let crc = crc_x25(
+            &[crc_extra(u32::from(id)).unwrap()],
+            crc_x25(&frame[1..], 0xffff),
+        );
+        frame.extend(crc.to_le_bytes());
+        let mut result = 1000_u64.to_be_bytes().to_vec();
+        result.extend(frame);
+        result
+    }
+
+    #[test]
+    fn lost_frames_keep_offsets_neighbors_and_battery_unknowns() {
+        let profile = crate::profile::parse_profile(include_str!(
+            "../../../profiles/recorded/public/ardupilot_plane_tlog.json"
+        ))
+        .unwrap();
+        let mut sys = [0u8; 31];
+        sys[14..16].copy_from_slice(&12400u16.to_le_bytes());
+        sys[16..18].copy_from_slice(&250i16.to_le_bytes());
+        let valid = record(1, &sys);
+        let mut corrupt = valid.clone();
+        *corrupt.last_mut().unwrap() ^= 1;
+        let mut attitude = [0; 28];
+        attitude[4..8].copy_from_slice(&f32::NAN.to_le_bytes());
+        let nan = record(30, &attitude);
+        let mut unknown = [0u8; 36];
+        unknown[8..10].copy_from_slice(&i16::MAX.to_le_bytes());
+        unknown[30..32].copy_from_slice(&(-1i16).to_le_bytes());
+        unknown[35] = 255;
+        let mut sys_unknown = sys;
+        sys_unknown[14..16].copy_from_slice(&u16::MAX.to_le_bytes());
+        let capture = [
+            valid.as_slice(),
+            &corrupt,
+            &nan,
+            &record(147, &unknown),
+            &record(1, &sys_unknown),
+            &valid[..6],
+        ]
+        .concat();
+        let report = TlogReader.read_report(&profile, &capture).unwrap();
+        assert_eq!(report.observations.len(), 3);
+        assert_eq!(report.rejected_frames.len(), 2);
+        assert_eq!(report.rejected_frames[0].offset, valid.len());
+        assert_eq!(report.rejected_frames[0].reason, "CRC mismatch");
+        assert_eq!(
+            report.rejected_frames[1].offset,
+            valid.len() + corrupt.len()
+        );
+        assert_eq!(report.rejected_frames[1].msgid, 30);
+        assert_eq!(report.truncated_tail.unwrap().trailing_bytes, 6);
+        assert_eq!(
+            crate::field(&report.observations[0], "battery_voltage_v"),
+            Some(&FieldValue::F64(12.4))
+        );
+        assert_eq!(
+            crate::field(&report.observations[0], "battery_current_a"),
+            Some(&FieldValue::F64(2.5))
+        );
+        for key in [
+            "battery_temperature_k",
+            "battery_remaining_fraction",
+            "battery_current_a",
+        ] {
+            assert_eq!(
+                crate::field(&report.observations[1], key),
+                Some(&FieldValue::Blank)
+            );
+        }
+        assert_eq!(
+            crate::field(&report.observations[2], "battery_voltage_v"),
+            Some(&FieldValue::Blank)
+        );
     }
 }

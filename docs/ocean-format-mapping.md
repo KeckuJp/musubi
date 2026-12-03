@@ -1,6 +1,6 @@
 # Argo and OceanGliders vertical profile mapping
 
-This is the B4 mapping for one civil oceanographic cast. Its internal types and quality rules follow the ocean observation contract (2026-12-01, requirements revision `b759ac83`), the [Rust profile types](../crates/types/src/ocean.rs) and the [core MARK implementation](../crates/core/src/ocean.rs). The two writers produce CDF-1 profile extracts. Archive submission requires additional metadata, including deployment, instrument and processing history. Conventions attributes describe the field vocabulary and do not establish archive acceptance.
+This mapping covers one civil oceanographic cast. Its types and quality rules follow the [Rust profile types](../crates/types/src/ocean.rs) and the [core MARK implementation](../crates/core/src/ocean.rs). The two writers produce CDF-1 profile extracts. Archive submission requires additional metadata, including deployment, instrument and processing history. Conventions attributes describe the field vocabulary and do not establish archive acceptance.
 
 With `python/` on the import path, both readers accept file paths or complete bytes. The return dictionary contains `profile`, `claim`, `mark`, `digest`, `digest_scheme` and nullable `content_digest`. Both writers accept either that result or its `profile` dictionary. They return bytes and optionally write those same bytes to a path.
 

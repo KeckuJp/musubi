@@ -30,7 +30,7 @@ jobs:
           rustup component add rustfmt clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo build --workspace --all-targets
+      - run: cargo build --workspace --all-targets --locked
       - run: cargo test --workspace
       - name: Offline recording stage (synthetic inputs and mocked decoder)
         run: python3 -m unittest discover -s tests -p test_blackbox_recording.py
@@ -51,6 +51,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Read-only bridge traffic and peer relay (socket-free)
+        env:
+          PYTHONPATH: python
+        run: |
+          python -m unittest tests.bridges.test_live_bridges.DecoderTests
+          python -m unittest discover -s python/musubi_py/tests -k RelayTest
       - name: Install optional saved-input test libraries
         run: python -m pip install -r scripts/requirements-recorded-tests.txt
       - name: Saved inputs and common observations (authored fixtures)
@@ -111,11 +117,154 @@ jobs:
         # the source is scanned too. Test code is included: a test that opens a socket makes the
         # closure claim false in the build that matters most.
         run: |
-          if grep -rnE 'std::net|TcpStream|TcpListener|UdpSocket' crates/core/src; then
-            echo "::error::the core must not reach a socket"
+          status=0
+          grep -rE 'std::net|TcpStream|TcpListener|UdpSocket' crates/core/src >/dev/null 2>&1 || status=$?
+          case "$status" in
+            0) echo "::error::the core must not reach a socket"; exit 1 ;;
+            1) echo "no socket in the core" ;;
+            *) echo "::error::the core socket scan did not complete"; exit 1 ;;
+          esac
+
+      - name: Workspace sources use no outbound transport API
+        run: |
+          set -euo pipefail
+          guard=$(mktemp -d)
+          trap 'rm -rf "$guard"' EXIT
+          mkdir "$guard/src"
+          cat >"$guard/Cargo.toml" <<'TOML'
+          [package]
+          name = "source-guard"
+          version = "0.0.0"
+          edition = "2024"
+          [dependencies]
+          proc-macro2 = "=1.0.106"
+          quote = "=1.0.46"
+          syn = { version = "=2.0.118", features = ["full", "fold"] }
+          TOML
+          # Use the parser versions already resolved by this checkout.
+          cp Cargo.lock "$guard/Cargo.lock"
+          cat >"$guard/src/main.rs" <<'RS'
+          use proc_macro2::{TokenStream, TokenTree};
+          use quote::ToTokens;
+          use std::{error::Error, fs, io::{self, BufRead}, path::Path};
+          use syn::{fold::{self, Fold}, parse::Parser, Attribute, ImplItem, Item, TraitItem};
+
+          struct Production;
+          impl Fold for Production {
+              fn fold_item(&mut self, item: Item) -> Item {
+                  if test_item(&item) {
+                      Item::Verbatim(TokenStream::new())
+                  } else {
+                      fold::fold_item(self, item)
+                  }
+              }
+              fn fold_impl_item(&mut self, item: ImplItem) -> ImplItem {
+                  if test_item(&item) { ImplItem::Verbatim(TokenStream::new()) }
+                  else { fold::fold_impl_item(self, item) }
+              }
+              fn fold_trait_item(&mut self, item: TraitItem) -> TraitItem {
+                  if test_item(&item) { TraitItem::Verbatim(TokenStream::new()) }
+                  else { fold::fold_trait_item(self, item) }
+              }
+          }
+          fn test_item(item: &impl ToTokens) -> bool {
+              let outer = |input: syn::parse::ParseStream<'_>| {
+                  let attrs = input.call(Attribute::parse_outer)?;
+                  let _: TokenStream = input.parse()?;
+                  Ok(attrs)
+              };
+              outer.parse2(item.to_token_stream()).expect("parsed item").iter().any(test_only)
+          }
+          fn test_only(attr: &Attribute) -> bool {
+              attr.path().is_ident("cfg") && attr.parse_args::<syn::Ident>().is_ok_and(|id| id == "test")
+          }
+          fn forbidden(tokens: TokenStream) -> bool {
+              let mut after_fn = false;
+              for token in tokens {
+                  if let TokenTree::Ident(id) = token {
+                      let spelling = id.to_string();
+                      let name = spelling.trim_start_matches("r#");
+                      if matches!(name, "TcpStream" | "TcpListener" | "UdpSocket" | "UnixStream" |
+                          "UnixListener" | "UnixDatagram" | "net" | "socket" | "socket2" | "serialport" |
+                          "tokio_serial" | "mio" | "reqwest" | "ureq" | "connect" | "connect_timeout" |
+                          "send" | "send_to" | "try_send_to" | "sendmsg" | "sendmmsg" | "sendto" |
+                          "send_bytes" | "send_default" | "send_frame" | "send_command" | "put_object" |
+                          "delete_object" | "set_mode" | "send_heartbeat" | "upload_mission" |
+                          "override_control" | "inject_command" | "transmit_command" | "broadcast_command") {
+                          return true;
+                      }
+                      if after_fn && matches!(name, "execute" | "dispatch" | "arm" | "disarm" |
+                          "actuate" | "takeoff" |
+                          "goto" | "command" | "write" | "tasking" | "assign" |
+                          "fire" | "launch" | "release" | "engage" | "jam" |
+                          "deploy_payload" | "terminate" | "kill_switch") {
+                          return true;
+                      }
+                      after_fn = name == "fn";
+                  } else {
+                      after_fn = false;
+                      if let TokenTree::Group(group) = token {
+                          if forbidden(group.stream()) { return true; }
+                      }
+                  }
+              }
+              false
+          }
+          fn main() -> Result<(), Box<dyn Error>> {
+              for raw in io::stdin().lock().split(0) {
+                  let raw = raw?;
+                  let path = Path::new(std::str::from_utf8(&raw)?);
+                  let file = syn::parse_file(&fs::read_to_string(path)?)?;
+                  if !file.attrs.iter().any(test_only) && forbidden(Production.fold_file(file).into_token_stream()) {
+                      std::process::exit(1);
+                  }
+              }
+              Ok(())
+          }
+          RS
+          # Include libraries, binaries, examples, build scripts and new workspace members.
+          # The reviewed daemon binds only loopback or a Unix socket; its Unix connect checks
+          # a stale socket path. Changes to that file must pass the scan or renew its review.
+          if ! (
+            git ls-files -co --exclude-standard -z -- '*.rs' >"$guard/files" &&
+            python3 - "$guard/files" "$guard/inputs" <<'PYTHON' &&
+          import hashlib
+          from pathlib import Path
+          import sys
+          import tomllib
+
+          # Resolved names also cover renamed and transitive transport dependencies.
+          transports = {"socket2", "mio", "tokio", "async-net", "async-std", "smol", "hyper",
+                        "reqwest", "ureq", "isahc", "serialport", "serial2", "tokio-serial"}
+          with Path('Cargo.lock').open('rb') as lock:
+              if any(pkg['name'] in transports for pkg in tomllib.load(lock)['package']):
+                  sys.exit(1)
+          listed = Path(sys.argv[1]).read_bytes().split(b'\0')
+          if not listed[0] or listed.pop() != b'':
+              sys.exit(1)
+          with Path(sys.argv[2]).open('wb') as out:
+              for raw in listed:
+                  path = Path(raw.decode())
+                  if path.is_symlink() or not path.is_file():
+                      sys.exit(1)
+                  if (raw == b'crates/musubi-node/src/main.rs' and hashlib.sha256(path.read_bytes()).hexdigest()
+                          == 'a4e315d0c7b3d19beea7c8a1aef156b0b274ad8f6ad427e6fd968060d3353367'):
+                      continue
+                  # This out-of-line test module writes bytes to its own temporary directory.
+                  if (raw == b'crates/reference-viewer/src/detached_tests.rs'
+                          and hashlib.sha256(path.read_bytes()).hexdigest()
+                              == '37b5eec9f666ec682c99b28b1d4a15f9dc570a99b16ca6acf0f7b95e99c03f9b'
+                          and hashlib.sha256(path.with_name('detached.rs').read_bytes()).hexdigest()
+                              == '971746eafd87d1278b9089c5f3d3160c9e6620aa511996efabb485dbc740d9ea'):
+                      continue
+                  out.write(raw + b'\0')
+          PYTHON
+            cargo run --quiet --manifest-path "$guard/Cargo.toml" <"$guard/inputs"
+          ) >/dev/null 2>&1; then
+            echo "::error::the workspace source guard did not pass"
             exit 1
           fi
-          echo "no socket in the core"
+          echo "workspace source guard passed"
 
       - name: No write surface on a type that declares it has none
         # The conformance harness owns this check; running it here is what keeps the claim
@@ -123,9 +272,8 @@ jobs:
         run: cargo test -p musubi-conformance
 
       - name: The public tree carries no private identifier
-        # The preview publishes no requirement-traceability reference, coverage identifier or
-        # internal codename. This is a repository-local scan with no external input, so it
-        # keeps working in a fork.
+        # This check covers traceability ID patterns. The following step checks policy seeds
+        # across tracked filenames and content.
         #
         # Both of the scan's streams are discarded. A match is the text this step exists to
         # keep out of the public tree, quoted with the path it was found at, and grep's own
@@ -154,6 +302,91 @@ jobs:
               echo "::error::the private identifier scan did not complete"
               exit 1
               ;;
+          esac
+
+      - name: The public tree passes the disclosure seed scan
+        run: |
+          set -euo pipefail
+          status=0
+          python3 - 2>/dev/null <<'PYTHON' || status=$?
+          from functools import lru_cache
+          from hashlib import sha256
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+          import unicodedata
+
+          # Whole ASCII words and phrases, and ideographic substrings. Keep the reviewed
+          # expressions out of the workflow and its log. Hashes are comparison values.
+          seeds = set('''
+          33ce7e9620130c47f65de4f96293208c46e566243fea3d2a5aaa6e39da390850
+          cb24956f20af11aa0511bc917f72d8ffee5ae1fed95c7f3ecb405604b7abd675
+          9c0abe51c6e6655d81de2d044d4fb194931f058c0426c67c7285d8f5657ed64a
+          4b498dd7ed19ec8d323b3f90f735cbc7fecc91a2fafec7d5ea3da11229dc7bce
+          59807cd9c1561be04fa3a4a6fb1d2db93dfb9ef0de08f55e785743a355917b49
+          495b93a386a436dc7ba0be4c6efe2c04139ec00d8612a51fe9494c0eaec13e78
+          f9569d418119beba982c34c5dbe78e08a0340466819f1fc937279fff91f2e8d8
+          c68fef1abac63a8353831df2718519fee1c4c16d63ff13bc473a65be02fb60bf
+          167a79b5d437ac9ac3dfcf4473bd2225e1caa82ad14e1171544b7ffef1322d07
+          4f5757942fb3e21605a28d348efe2b6dfacec0462102659a8f3a99223ff38f58
+          50e29c18e749f73dbe381cb0c9804420946ea7d5ed4f945e2496171a4b399540
+          bc2cd6a1b02b7aecaf96b82472b7cd1e226c6d8f71519663b98359512e03bea4
+          073fda42901502379f0da7a0c065c0b2bcf51e9c32c60ee516986a90b9b75c85
+          e8d9f8f6e653261f29e76960afba39d519bbd9b5f28a52a1f504ebac653a88f5
+          b7012b3778fb9e6d5d0104d6dd37b653b04faf208545ea6b77cb0861e1c9db2b
+          ea38a742f090661fe69afe41a03646c9fada4566cd0444215d7665a12105153c
+          860f82fef7798956a8088ab1ff10714036976ceb07ee54e861dc4d304accc0fd
+          547415d6ee696b49b501ba8c79c1fc87ac4611bd73f281cd1d641d5b37047db3
+          4fb76e86260ddd089d972ea79c3a3739105877c9909ba9fc6f195873176406cb
+          8e3c3b3a84004a4539de68b8272d37b1920ee824ed8e2de2f58b3e67ed97f4d2
+          1a35b0d18d5277fa4478492d5c0c957cc866c8a6551ebb9b6627aa029b1ce1bf
+          43cd1b2de00174c2d32218a4deda8ff673f0f1b059ba1f001bf7d6e43bd57690
+          f88b4c55c427dedc69aaa61b715232641a6b4e8686c002c6eb7ba2e295fa60b8
+          d51019a0adca9549f33ad54e5cd1ec2f72a9d33d08b0f0280b7f7adecd98285a
+          d6591debcc68be345f2edb3c124210859e4db2f7f69064167a351bf2f50f4f75
+          e9024fbad2cf84db3aa7288df2d460ad24e6baac688f560385514b0980e08345
+          12285f4a817fb42ceb4c3dfa6a0d4e3c1a7f3ba95e2dffc6c15e4eb42700fc68
+          54a82c8dd0c37252a378cbe815b73d4f7037d015eabed5ff9ca4b089dbf01745
+          b4f2a332e8220cf9785dc550116d0b622ffc7f8cb8050ba16ace1db4d15f3497
+          abd7cc9099b7d164777a47e21f31c7858aee5ca171cc50a1af25b1689b77cad3
+          2de89d694c02929f8df30e8996e8fb9fbedee02c2a1384eb81a1431649e7acdf
+          '''.split())
+          @lru_cache(maxsize=65536)
+          def matches(token):
+              return sha256(token.encode()).hexdigest() in seeds
+
+          def flagged(text):
+              text = unicodedata.normalize('NFKC', text)
+              text = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', text).casefold()
+              for line in text.splitlines():
+                  words = re.findall(r'[a-z0-9]+', line)
+                  for width in (1, 2, 3):
+                      if any(matches(' '.join(group)) for group in zip(*(words[i:] for i in range(width)))):
+                          return True
+                  for run in re.findall(r'[\u3400-\u9fff]+', line):
+                      for width in (2, 3, 4):
+                          if any(matches(run[i:i+width]) for i in range(len(run)-width+1)):
+                              return True
+              return False
+
+          files = subprocess.check_output(['git', 'ls-files', '--cached', '-z']).split(b'\0')
+          if not files[0] or files.pop() != b'':
+              sys.exit(2)
+          hit = False
+          for raw in files:
+              path = Path(raw.decode())
+              if path.is_symlink() or not path.is_file():
+                  sys.exit(2)
+              # Preserve ASCII markers in mixed/binary data without losing UTF-8 runs.
+              contents = path.read_bytes().decode('utf-8', 'surrogateescape')
+              hit |= flagged(str(path)) or flagged(contents)
+          sys.exit(10 if hit else 0)
+          PYTHON
+          case "$status" in
+            0) echo "disclosure seed scan passed" ;;
+            10) echo "::error::the public tree matched a disclosure seed"; exit 1 ;;
+            *) echo "::error::the disclosure seed scan did not complete"; exit 1 ;;
           esac
 
   offline:

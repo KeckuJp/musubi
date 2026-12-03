@@ -899,14 +899,14 @@ consistent_with = "consistent with FC failure"
             candidates[0].logic_confidence,
             LogicConfidence::DirectEvidence
         );
-        let c2 = cues(
+        let link_only_cues = cues(
             &[
                 (ChannelId::Heartbeat, "heartbeat_stop"),
                 (ChannelId::LinkStats, "link_stats_stop"),
             ],
             &[ChannelId::Heartbeat, ChannelId::LinkStats],
         );
-        let o2 = match_signatures(&cat(), Family::Ugv, &c2);
+        let o2 = match_signatures(&cat(), Family::Ugv, &link_only_cues);
         let CauseOutcome::Consistent { candidates } = &o2 else {
             panic!("{o2:?}")
         };

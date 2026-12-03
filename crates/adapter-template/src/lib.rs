@@ -620,7 +620,7 @@ fn interpret_timestamp(ts_epoch_s: Option<f64>) -> (Option<i64>, f32, QualityNot
 /// The MARK rides in `<remarks>` as a visible downgrade (no-silent-drop), so a DEGRADED state
 /// is human-readable in a TAK client's Remarks field without any plugin.
 ///
-/// Connect once → many C2: the same envelope also feeds `NvgPublisher`/fan-out unchanged.
+/// The same envelope can be passed to `NvgPublisher` or to multiple publishers through fan-out.
 ///
 /// honest scope: this emits a **schema-valid / synthetic serializer output (self-attest)** — it is NOT
 /// proof that a real TAK/Delta server accepted it (that is impl-deferred, external validation).

@@ -24,7 +24,7 @@ VALUE_BASIS = "REPORTED_HAL_OUTPUT_STATE_NOT_VERIFIED_PULSE_NOT_PHYSICAL_SERVO_P
 CHANNEL_BASIS = "SOURCE_CHANNEL_1_TO_14_NOT_ACTUATOR_ID_NOT_ALL_CHANNELS_VALID"
 FIELDS = ["record_time_us", "source_report_record_index", "source_document_sha256",
           "source_version", "rcout_value_basis", "rcout_channel_basis",
-          *[f"rcout_c{i}_reported_s" for i in CHANNELS], "source_record_hex"]
+          *[f"rcout_channel{i}_reported_s" for i in CHANNELS], "source_record_hex"]
 
 
 def convert(raw, *, source_version):

@@ -1,15 +1,5 @@
-//! North Star **2x2 タイル** walking-skeleton（異種 2 機種 × 2 C2 ＝ 4 出力）。
-//!
-//! the documented interface「2 機種 × 2 C2 タイル」の完成形:
-//! - 機種軸（S2 完了）: UAV-MAVLink（バイナリ wire・**wrap**）＋ USV-JSON（テキスト wire・**integrate**）。
-//! - C2 軸（S3 で追加）: CoT（TAK 方言）＋ NVG 2.0.2（NATO Vector Graphics）。
-//!
-//! 1 本の test で 2 機種を別経路で normalize → **各機種の単一 sealed Evidence 正本**を
-//! `fanout::fan_out` で **2 C2 方言へ no-silent-drop fan-out** し、4 出力（UAV→CoT・UAV→NVG・
-//! USV→CoT・USV→NVG）が全て有効になることを assert する。
-//!
-//! honest scope: CoT/NVG は **NATO 標準サブセット＝synthetic serializer output**（self-attest）であって
-//! 外部consumer が受理した証明ではない（external validation・contract）。
+//! Exercise CoT and NVG serialization of two synthetic platform observations.
+//! Each adapter seals one envelope, and both publishers retain its MARK.
 
 use super::UsvNormalizer;
 use musubi_adapter_mavlink::MavlinkNormalizer;
@@ -47,7 +37,7 @@ const USV_JSON_FRAME: &str = r#"{
 }"#;
 
 #[test]
-fn two_platforms_times_two_c2_dialects_all_four_outputs_valid() {
+fn both_platforms_produce_valid_cot_and_nvg() {
     // === 機種軸: 2 機種を別経路で normalize（wrap / integrate） ===
     let uav_env = MavlinkNormalizer::new()
         .normalize(&RawObservation {
@@ -68,7 +58,7 @@ fn two_platforms_times_two_c2_dialects_all_four_outputs_valid() {
     assert!(uav_env.content_digest.is_some(), "UAV must be sealed");
     assert!(usv_env.content_digest.is_some(), "USV must be sealed");
 
-    // === C2 軸: 各機種の単一正本を CoT + NVG の 2 方言へ no-silent-drop fan-out ===
+    // 各機種の単一正本を CoT + NVG の 2 方言へ no-silent-drop fan-out
     let cot = CotPublisher::new();
     let nvg = NvgPublisher::new();
     let publishers: [&dyn NorthboundPublisher; 2] = [&cot, &nvg];
@@ -76,7 +66,7 @@ fn two_platforms_times_two_c2_dialects_all_four_outputs_valid() {
     let uav_report = fan_out(&uav_env, &publishers);
     let usv_report = fan_out(&usv_env, &publishers);
 
-    // 各機種で 2 C2 出力（4 出力合計・WITHHELD 無し＝両 envelope とも MARK を運べる sink へ）。
+    // 各機種で CoT と NVG の 2 出力（4 出力合計・WITHHELD 無し＝両 envelope とも MARK を運べる sink へ）。
     assert_eq!(uav_report.published_count(), 2, "UAV → CoT + NVG");
     assert_eq!(usv_report.published_count(), 2, "USV → CoT + NVG");
     assert_eq!(uav_report.withheld_count(), 0);
@@ -139,7 +129,7 @@ fn two_platforms_times_two_c2_dialects_all_four_outputs_valid() {
 }
 
 #[test]
-fn degraded_uav_shows_mark_in_both_c2_dialects() {
+fn degraded_uav_shows_mark_in_cot_and_nvg() {
     // UAV-MAVLink の golden frame は time_boot 相対時刻で DEGRADED(time-suspect) になる。
     // その劣化が CoT と NVG の **両方**で可視化されることを 1 本で示す（隠さない）。
     let uav_env = MavlinkNormalizer::new()
@@ -163,7 +153,7 @@ fn degraded_uav_shows_mark_in_both_c2_dialects() {
         String::from_utf8(report.outcome_for("cot").unwrap().bytes().unwrap().to_vec()).unwrap();
     let nvg_xml =
         String::from_utf8(report.outcome_for("nvg").unwrap().bytes().unwrap().to_vec()).unwrap();
-    // 両 C2 方言とも DEGRADED + time-suspect を可視化（grep で MARK 文字列が出力にある）。
+    // 両形式とも DEGRADED + time-suspect を可視化（grep で MARK 文字列が出力にある）。
     assert!(
         cot_xml.contains("DEGRADED") && cot_xml.contains("time-suspect"),
         "{cot_xml}"

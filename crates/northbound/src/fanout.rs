@@ -1,4 +1,4 @@
-//! contract no-silent-drop fan-out（単一 sealed Evidence 正本 → ≥2 C2 方言）。
+//! contract no-silent-drop fan-out（単一 sealed Evidence 正本 → ≥2 consumer 方言）。
 //!
 //! the documented interface § contract（L73-76）が規範的定義（WHEN/WHERE/IF の 3 節）:
 //! 1. **WHEN**: ファンアウト時、confidence / provenance / risk を各 destination 出力に保持する。
@@ -39,12 +39,7 @@ pub enum TrustField {
     Confidence,
     /// MARK の provenance（来歴）。
     Provenance,
-    /// contract: 二重時刻（`observed_at`／`received_at`）意味論。北向きは `observed_at`
-    /// （µs→ms 変換）を優先し無ければ `received_at` にフォールバックする
-    /// （[`crate::effective_time_ms`]）。現行 CoT/NVG は position を運べる sink なら常に
-    /// 何らかの時刻属性を出す（capability による分岐は無い）ため、本 variant は
-    /// 「時刻を一切運べない」将来の sink 向けの予約＝現行 [`capability_drop_set`] では
-    /// drop 対象にならない（no-op ではなく "まだ該当 sink が無い" ことの明示）。
+    /// Original observation and reception clocks and their confidence.
     Timestamps,
 }
 
@@ -140,6 +135,8 @@ impl SinkOutcome {
 pub struct FanOutReport {
     /// 各 sink の結果（入力 publisher と同順）。
     pub outcomes: Vec<SinkOutcome>,
+    /// Declared field losses for successfully serialized outputs, in sink order.
+    pub dropped_fields: Vec<(String, Vec<TrustField>)>,
     /// MARK レジャ（OK/DEGRADED/INVALID/WITHHELD すべてを 1 本に計上＝no-silent-drop の証跡）。
     /// `(dialect, Mark)`。WITHHELD は `status = Withheld` で載る。
     pub mark_ledger: Vec<(String, Mark)>,
@@ -407,7 +404,19 @@ pub fn capability_drop_set(
     envelope: &EvidenceEnvelope,
     capability: DialectCapability,
 ) -> Vec<TrustField> {
+    // This legacy descriptor has no clock declaration.
+    drop_set(envelope, capability, false)
+}
+
+fn drop_set(
+    envelope: &EvidenceEnvelope,
+    capability: DialectCapability,
+    clocks: bool,
+) -> Vec<TrustField> {
     let mut dropped = Vec::new();
+    if !clocks {
+        dropped.push(TrustField::Timestamps);
+    }
     if capability.carries_mark_status {
         // MARK を運べる sink（ネイティブ or 注釈欄ダウングレード）は trust-field を保持できる。
         return dropped;
@@ -434,7 +443,7 @@ fn is_non_ok(mark: &Mark) -> bool {
     mark.status != MarkStatus::Ok
 }
 
-/// 単一 sealed Evidence 正本を複数の C2 方言 publisher へ **no-silent-drop** で fan-out する。
+/// 単一 sealed Evidence 正本を複数の consumer 方言 publisher へ **no-silent-drop** で fan-out する。
 ///
 /// 段階化規則（モジュール doc の決定木）:
 /// - MARK を運べる sink（`carries_mark_status=true`）:
@@ -452,28 +461,71 @@ fn is_non_ok(mark: &Mark) -> bool {
 /// [`NorthboundPublisher::publish`] が失敗しても、その sink の結果を [`SinkOutcome::Failed`] として
 /// 計上するだけで、ループを継続して**残りの publisher への配信を試みる**。旧実装は同期 for ループ
 /// 内で `?` を使い最初の publisher エラーで関数全体が early-return していた（1 sink の障害が他の
-/// 正常な C2 sink への配信まで丸ごとスキップさせる head-of-line blocking＝North Star の複数 C2
+/// 正常な consumer sink への配信まで丸ごとスキップさせる head-of-line blocking＝North Star の複数 consumer
 /// 再利用という中核経路の欠陥）。呼び出し側は `report.failed_count()` / `outcomes` の
 /// `SinkOutcome::Failed` で失敗を検出できる（黙って握り潰さない＝no-silent-drop と同じ精神）。
 pub fn fan_out(
     envelope: &EvidenceEnvelope,
     publishers: &[&dyn NorthboundPublisher],
 ) -> FanOutReport {
+    fan_out_with_context(envelope, publishers, &crate::PublishContext::default())
+}
+
+/// Apply rendering context to each serializer while preserving the evidence envelope.
+pub fn fan_out_with_context(
+    envelope: &EvidenceEnvelope,
+    publishers: &[&dyn NorthboundPublisher],
+    context: &crate::PublishContext,
+) -> FanOutReport {
     let mut outcomes = Vec::with_capacity(publishers.len());
+    let mut dropped_fields = Vec::new();
     let mut mark_ledger = Vec::new();
     let mut human_lane = Vec::new();
 
     let mark = &envelope.claim.mark;
 
     for publisher in publishers {
-        let dialect = publisher.dialect().to_string();
-        let cap = publisher.capability();
-        let dropped = capability_drop_set(envelope, cap);
+        let Ok(dialect) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            publisher.dialect().to_owned()
+        })) else {
+            outcomes.push(SinkOutcome::Failed {
+                dialect: "unknown".to_owned(),
+                error: PublishError {
+                    dialect: "unknown".to_owned(),
+                    reason: "publisher dialect panicked".to_owned(),
+                },
+            });
+            continue;
+        };
+        let publish = || {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                publisher.publish_with_context(envelope, context)
+            }))
+            .unwrap_or_else(|_| {
+                Err(PublishError {
+                    dialect: dialect.clone(),
+                    reason: "publisher panicked".to_owned(),
+                })
+            })
+        };
+        let Ok((cap, clocks)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            (publisher.capability(), publisher.carries_timestamps())
+        })) else {
+            outcomes.push(SinkOutcome::Failed {
+                error: PublishError {
+                    dialect: dialect.clone(),
+                    reason: "publisher capability panicked".to_owned(),
+                },
+                dialect,
+            });
+            continue;
+        };
+        let dropped = drop_set(envelope, cap, clocks);
 
         if cap.carries_mark_status {
             // MARK を運べる sink: 通常 publish。可視ダウングレードか否かで outcome を分ける。
             // この sink の publish が失敗しても他 sink への配信は続ける（per-publisher 隔離）。
-            let bytes = match publisher.publish(envelope) {
+            let bytes = match publish() {
                 Ok(bytes) => bytes,
                 Err(error) => {
                     outcomes.push(SinkOutcome::Failed { dialect, error });
@@ -482,16 +534,23 @@ pub fn fan_out(
             };
             // MARK レジャには envelope 由来の MARK を計上（status/reason_code/provenance）。
             mark_ledger.push((dialect.clone(), mark.clone()));
+            if !dropped.is_empty() {
+                dropped_fields.push((dialect.clone(), dropped));
+            }
             if cap.mark_via_native_annotation {
+                let mut carried = vec![
+                    TrustField::MarkStatus,
+                    TrustField::ReasonCode,
+                    TrustField::Confidence,
+                    TrustField::Provenance,
+                ];
+                if clocks {
+                    carried.push(TrustField::Timestamps);
+                }
                 outcomes.push(SinkOutcome::PublishedWithDowngrade {
                     dialect,
                     bytes,
-                    carried: vec![
-                        TrustField::MarkStatus,
-                        TrustField::ReasonCode,
-                        TrustField::Confidence,
-                        TrustField::Provenance,
-                    ],
+                    carried,
                 });
             } else {
                 outcomes.push(SinkOutcome::Published { dialect, bytes });
@@ -517,8 +576,11 @@ pub fn fan_out(
         } else {
             // MARK を運べない sink ＋ OK envelope → MARK 無しで publish（リスク受容・source preview 許容）。
             // この sink の publish が失敗しても他 sink への配信は続ける（per-publisher 隔離）。
-            match publisher.publish(envelope) {
+            match publish() {
                 Ok(bytes) => {
+                    if !dropped.is_empty() {
+                        dropped_fields.push((dialect.clone(), dropped));
+                    }
                     mark_ledger.push((dialect.clone(), mark.clone()));
                     outcomes.push(SinkOutcome::Published { dialect, bytes });
                 }
@@ -531,6 +593,7 @@ pub fn fan_out(
 
     FanOutReport {
         outcomes,
+        dropped_fields,
         mark_ledger,
         human_lane,
     }
@@ -546,7 +609,7 @@ mod tests {
         Claim, ComObject, EvidenceEnvelope, Mark, MarkStatus, PlatformState, Position, Timestamps,
     };
 
-    /// MARK を一切運べない仮想 sink（位置のみの stripped C2・remarks/label 欄なし）。
+    /// MARK を一切運べない仮想 sink（位置のみの stripped consumer・remarks/label 欄なし）。
     /// fan-out で WITHHELD 判定の対象（capability.carries_mark_status=false）。
     #[derive(Debug, Clone, Default)]
     struct StrippedSink;
@@ -613,7 +676,7 @@ mod tests {
         }
     }
 
-    // === regression property ① 単一 Evidence → ≥2 C2 方言 fan-out（North Star 2x2 の C2 軸） ===
+    // === regression property ① 単一 Evidence → ≥2 consumer 方言 fan-out（North Star 2x2 の consumer 軸） ===
 
     #[test]
     fn single_evidence_fans_out_to_cot_and_nvg() {
@@ -622,7 +685,7 @@ mod tests {
         let nvg = NvgPublisher::new();
         let report = fan_out(&env, &[&cot, &nvg]);
 
-        // 2 C2 方言ともに出力が生成される（North Star の C2 軸＝CoT + NVG）。
+        // 2 consumer 方言ともに出力が生成される（North Star の consumer 軸＝CoT + NVG）。
         assert_eq!(report.published_count(), 2);
         assert_eq!(report.withheld_count(), 0);
 
@@ -658,11 +721,52 @@ mod tests {
     // === regression property ② source↔sink diff が dropped trust-field を報告 ===
 
     #[test]
+    fn clock_accounting_is_independent_of_mark_capability() {
+        struct MarkOnly;
+        impl NorthboundPublisher for MarkOnly {
+            fn dialect(&self) -> &str {
+                "mark-only"
+            }
+            fn publish(&self, _: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError> {
+                Ok(b"MARK:OK".to_vec())
+            }
+        }
+        let env = envelope(MarkStatus::Ok, "ok");
+        let report = fan_out(&env, &[&MarkOnly, &CotPublisher::new()]);
+        assert_eq!(
+            report.dropped_fields,
+            vec![("mark-only".into(), vec![TrustField::Timestamps])]
+        );
+        let super::SinkOutcome::PublishedWithDowngrade { carried, .. } = &report.outcomes[0] else {
+            unreachable!()
+        };
+        assert!(!carried.contains(&TrustField::Timestamps));
+        assert!(
+            !super::drop_set(&env, DialectCapability::position_only(), true)
+                .contains(&TrustField::Timestamps)
+        );
+    }
+
+    #[test]
     fn diff_reports_dropped_fields_for_stripped_sink() {
         let env = envelope(MarkStatus::Degraded, "time-suspect");
         // MARK を運べる sink（CoT/NVG）→ 落ちない。
-        assert!(capability_drop_set(&env, CotPublisher::new().capability()).is_empty());
-        assert!(capability_drop_set(&env, NvgPublisher::new().capability()).is_empty());
+        assert!(
+            super::drop_set(
+                &env,
+                CotPublisher::new().capability(),
+                CotPublisher::new().carries_timestamps()
+            )
+            .is_empty()
+        );
+        assert!(
+            super::drop_set(
+                &env,
+                NvgPublisher::new().capability(),
+                NvgPublisher::new().carries_timestamps()
+            )
+            .is_empty()
+        );
         // MARK を運べない sink → status/reason_code/confidence/provenance が落ちる。
         let dropped = capability_drop_set(&env, DialectCapability::position_only());
         assert!(dropped.contains(&TrustField::MarkStatus), "{dropped:?}");
@@ -775,6 +879,26 @@ mod tests {
     // === A-5: per-publisher エラー隔離（regression review） ===
 
     /// 常に publish に失敗する仮想 sink（他 sink への配信継続を検証するための故障注入）。
+    #[test]
+    fn panicking_sink_leaves_other_outputs_available() {
+        struct Panicking;
+        impl NorthboundPublisher for Panicking {
+            fn dialect(&self) -> &str {
+                "panicking"
+            }
+            fn publish(&self, _: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError> {
+                panic!("test publisher");
+            }
+        }
+        let report = fan_out(
+            &envelope(MarkStatus::Ok, "ok"),
+            &[&CotPublisher::new(), &Panicking, &NvgPublisher::new()],
+        );
+        assert_eq!(report.failed_count(), 1);
+        assert_eq!(report.published_count(), 2);
+        assert!(report.outcome_for("panicking").unwrap().is_failed());
+    }
+
     #[derive(Debug, Clone, Default)]
     struct AlwaysFailingSink;
 

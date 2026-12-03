@@ -131,6 +131,11 @@ impl Observation {
         let mut notes = Vec::new();
         if let Some(sigma) = o.sigma_m {
             notes.push(QualityNote::neutral(format!("sigma_m:{sigma}")));
+        } else {
+            notes.push(QualityNote::degraded(
+                "missing sigma_m",
+                "field-missing:sigma",
+            ));
         }
         if o.observed_at_us.is_none() {
             notes.push(QualityNote::degraded(
@@ -231,12 +236,6 @@ pub(crate) enum StoredEnvelope {
     Profile(Envelope<ProfileObservation>),
 }
 impl StoredEnvelope {
-    pub fn normalize(&self) -> io::Result<EvidenceEnvelope> {
-        match self {
-            Self::Platform(e) => e.normalize(),
-            Self::Profile(e) => e.verified_profile(),
-        }
-    }
     pub const fn content_digest(&self) -> Option<&String> {
         match self {
             Self::Platform(e) => e.content_digest.as_ref(),
@@ -261,6 +260,32 @@ fn digest(e: &EvidenceEnvelope) -> io::Result<String> {
         .ok_or_else(|| invalid("missing core digest"))
 }
 
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RelayOptions {
+    relay: Option<bool>,
+    hops: Option<u32>,
+    max_hops: Option<u32>,
+}
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+pub(crate) struct Route {
+    pub hops: u32,
+    pub max_hops: Option<u32>,
+}
+
+impl RelayOptions {
+    fn outbound(&self, default_relay: bool) -> Option<Route> {
+        let hops = self.hops.unwrap_or(0);
+        (self.relay.unwrap_or(default_relay) && self.max_hops.is_none_or(|cap| hops < cap)).then(
+            || Route {
+                hops: hops.saturating_add(1),
+                max_hops: self.max_hops,
+            },
+        )
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
@@ -277,10 +302,13 @@ enum Request {
     Receive {
         envelope: Envelope,
         vc: Clock,
+        #[serde(flatten)]
+        options: RelayOptions,
     },
     IngestProfile {
         #[serde(with = "ProfileWire")]
         profile: VerticalProfile,
+        vc: Option<Clock>,
         source: String,
         received_at_ms: i64,
         #[serde(default = "one")]
@@ -289,6 +317,8 @@ enum Request {
     ReceiveProfile {
         envelope: Envelope<ProfileObservation>,
         vc: Clock,
+        #[serde(flatten)]
+        options: RelayOptions,
     },
     EncodeProfileSummary {
         envelope: Envelope<ProfileObservation>,
@@ -315,11 +345,20 @@ pub enum Link {
 pub struct NodeState {
     pub store: DurableStoreAndForward,
     start: Instant,
+    node_id: String,
+    default_relay: bool,
 }
 impl NodeState {
     #[must_use]
     pub fn new(store: DurableStoreAndForward) -> Self {
+        Self::configured(store, "local".into(), true)
+    }
+
+    #[must_use]
+    pub fn configured(store: DurableStoreAndForward, node_id: String, default_relay: bool) -> Self {
         Self {
+            node_id,
+            default_relay,
             store,
             start: Instant::now(),
         }
@@ -370,9 +409,14 @@ impl NodeState {
         let state = &self.store.state;
         match req {
             Request::Health => Ok(
-                json!({"ok":true,"status":"ready","version":env!("CARGO_PKG_VERSION"),"uptime_ms":self.start.elapsed().as_millis(),"link":state.link,"pending_len":state.pending.len(),"durable":self.store.durable(),"pid":std::process::id()}),
+                json!({"ok":true,"status":"ready","node_id":self.node_id,"default_relay":self.default_relay,"version":env!("CARGO_PKG_VERSION"),"uptime_ms":self.start.elapsed().as_millis(),"link":state.link,"pending_len":state.pending.len(),"durable":self.store.durable(),"pid":std::process::id()}),
             ),
-            Request::Stats => Ok(self.store.stats()),
+            Request::Stats => {
+                let mut response = self.store.stats();
+                response["node_id"] = json!(self.node_id);
+                response["default_relay"] = json!(self.default_relay);
+                Ok(response)
+            }
             Request::Compact => {
                 self.store.compact()?;
                 Ok(json!({"ok":true}))
@@ -388,6 +432,7 @@ impl NodeState {
             Request::Drain => self.store.drain(),
             Request::IngestProfile {
                 mut profile,
+                vc,
                 source,
                 received_at_ms,
                 confidence,
@@ -404,13 +449,18 @@ impl NodeState {
                 self.push(
                     StoredEnvelope::Profile(envelope),
                     &core,
-                    &self.next_clock(),
+                    &vc.unwrap_or_else(|| self.next_clock()),
+                    Some(Route::default()),
                     now,
                 )
             }
-            Request::ReceiveProfile { envelope, vc } => {
+            Request::ReceiveProfile {
+                envelope,
+                vc,
+                options,
+            } => {
                 let core = envelope.verified_profile()?;
-                self.push(StoredEnvelope::Profile(envelope), &core, &vc, now)
+                self.receive(StoredEnvelope::Profile(envelope), &core, &vc, &options, now)
             }
             Request::EncodeProfileSummary { envelope } => {
                 let bytes = encode_vertical_profile_summary(&envelope.verified_profile()?)
@@ -426,30 +476,67 @@ impl NodeState {
                     ProfileObservation::decode(&summary_hex, source, received_at_ms)?;
                 Ok(json!({"ok":true,"envelope":Envelope::sealed(observation, &core)?}))
             }
-            Request::Receive { mut envelope, vc } => {
+            Request::Receive {
+                mut envelope,
+                vc,
+                options,
+            } => {
                 let core = envelope.normalize()?;
                 envelope.mark = Some(WireMark::from_core(&core.claim.mark));
                 envelope.content_digest = Some(digest(&core)?);
-                self.push(StoredEnvelope::Platform(envelope), &core, &vc, now)
+                self.receive(
+                    StoredEnvelope::Platform(envelope),
+                    &core,
+                    &vc,
+                    &options,
+                    now,
+                )
             }
-            Request::Ingest { observation, vc } => {
-                let vc = vc.unwrap_or_else(|| self.next_clock());
-                let core = PlatformNormalizer
-                    .normalize(&RawObservation {
-                        source_id: observation.source_id().to_owned(),
-                        received_at: observation.received_at_ms,
-                        payload: serde_json::to_vec(&observation)?,
-                    })
-                    .map_err(|e| invalid(e.mark.reason_code))?;
-                let envelope = Envelope::sealed(observation, &core)?;
-                self.push(StoredEnvelope::Platform(envelope), &core, &vc, now)
-            }
+            Request::Ingest { observation, vc } => self.ingest(observation, vc, now),
         }
+    }
+
+    fn ingest(
+        &mut self,
+        observation: Observation,
+        vc: Option<Clock>,
+        now: i64,
+    ) -> io::Result<Value> {
+        let vc = vc.unwrap_or_else(|| self.next_clock());
+        let core = PlatformNormalizer
+            .normalize(&RawObservation {
+                source_id: observation.source_id().to_owned(),
+                received_at: observation.received_at_ms,
+                payload: serde_json::to_vec(&observation)?,
+            })
+            .map_err(|e| invalid(e.mark.reason_code))?;
+        let envelope = Envelope::sealed(observation, &core)?;
+        self.push(
+            StoredEnvelope::Platform(envelope),
+            &core,
+            &vc,
+            Some(Route::default()),
+            now,
+        )
+    }
+
+    fn receive(
+        &mut self,
+        envelope: StoredEnvelope,
+        core: &EvidenceEnvelope,
+        vc: &Clock,
+        options: &RelayOptions,
+        now: i64,
+    ) -> io::Result<Value> {
+        let route = options.outbound(self.default_relay);
+        let mut response = self.push(envelope, core, vc, route, now)?;
+        response["relayed"] = json!(response["ok"] == true && route.is_some());
+        Ok(response)
     }
 
     fn next_clock(&self) -> Clock {
         let mut clock = VectorClock(self.store.state.local_vc.clone());
-        clock.increment("local");
+        clock.increment(&self.node_id);
         clock.0
     }
 
@@ -458,6 +545,7 @@ impl NodeState {
         envelope: StoredEnvelope,
         core: &EvidenceEnvelope,
         vc: &Clock,
+        route: Option<Route>,
         now: i64,
     ) -> io::Result<Value> {
         let mark = match core.claim.mark.status {
@@ -472,12 +560,15 @@ impl NodeState {
             .transpose()?;
         let key = musubi_core::store_and_forward::replay_key(core);
         let outcome = self.store.push(
-            Item {
+            route.map(|route| Item {
+                route,
                 envelope,
                 vc: vc.clone(),
                 queued_ms: now,
-            },
+            }),
+            vc,
             key,
+            &digest,
         )?;
         let accepted = outcome != "rejected_duplicate";
         let mut result =

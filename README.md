@@ -71,6 +71,8 @@ cargo test --manifest-path adapters/demo-probe/Cargo.toml
 
 ## What is here
 
+The Rust workspace has 25 crates. The table groups related crates and lists the Python packages and adapter generator alongside them.
+
 | Component | what it is |
 |---|---|
 | `musubi-miniseed2` | An offline, dependency-free reader for big-endian miniSEED2 Steim-1/2 records. Retains raw blockettes and declared time metadata; returns instrument counts, not calibrated physical values. See [reader usage and limits](crates/miniseed2/README.md). |
@@ -81,7 +83,13 @@ cargo test --manifest-path adapters/demo-probe/Cargo.toml
 | `musubi-jsonl-log` | An offline reader for decoded JSONL exports. Retains unknown fields and untimed records alongside explicit boot-time indices; does not infer units or platform identity. See `crates/jsonl-log/README.md`. |
 | `musubi-conformance` | A harness that checks any adapter against the structural invariants, including a static scan for a write surface the adapter has not declared. Runnable against your own crate. |
 | `musubi-civil-reference-pack` | Seven synthetic sources -- an agricultural aircraft and ground vehicle, a camera, a multispectral head, an RTK base, a weather station, health telemetry -- and six consumer views, so you can exercise all of the above without any other data. |
-| `musubi-node` | Local JSON daemon for platform observations and `VerticalProfile` ingest and receive. Encodes and decodes 168-byte profile summaries and supports durable buffering and replay. |
+| `musubi-node` | Local JSON daemon for platform observations and `VerticalProfile` ingest and receive. Supports 168-byte summaries and durable replay. `--node-id` names the local clock. `--no-relay`, `relay`, `hops` and `max_hops` control forwarding. Missing platform `sigma_m` yields DEGRADED (`field-missing:sigma`). See the [node guide](crates/musubi-node/README.md). |
+| `musubi-adapter-template`, `musubi-adapter-mavlink`, `musubi-adapter-usv-json` | A starter and two read-only telemetry adapters. |
+| `musubi-recorded-readers`, `musubi-reference-readers` | Flight log readers keep complete records before a truncated tail, account for ArduPilot `FILE` records, and normalize sentinels, units and clock bases. |
+| `musubi-northbound`, `musubi-reference-fanout` | CoT and NVG projections preserve observation and receipt times, label replay shifts, distinguish absences from degraded observations, and isolate malformed input. An undeclared domain stays Unknown (CoT `a-u-X`). For uncorrected MSL altitude, CoT emits `hae="9999999.0"` and carries the source value in `m:alt_m` with `m:alt_ref="MSL-assumed"`. |
+| `musubi-reference-types`, `musubi-reference-scenario`, `musubi-reference-writers`, `musubi-reference-pipeline`, `musubi-reference-viewer` | Types, synthetic scenarios, log generation, offline analysis and a local report viewer. |
+| `musubi-integration-case`, `musubi-field-contracts`, `musubi-cable-sim`, `musubi-cable-ml-eval` | Integration cases, field contracts, simulation and offline evaluation. |
+| `python/musubi_bridges` | Tier-1 read-only MAVLink UDP, NMEA-0183 and ROS 2 WebSocket ingest. Start with `musubi-bridge`. See [Live ingest bridges](docs/live-bridges.md). |
 | `python/musubi_py` | Client and process manager for the local node. `sync_drain_to_peer` relays one drain to a peer and reports individual delivery outcomes. |
 | `python/musubi_mcp` | Six local stdio tools for read-only node queries and adapter development, with zero external Python runtime dependencies. See the [Musubi MCP Server guide](docs/mcp-server.md). |
 | `python/musubi_ocean` | Single-profile Argo and OceanGliders NetCDF-3 projections with quantity definitions and QC flags. |
@@ -89,8 +97,7 @@ cargo test --manifest-path adapters/demo-probe/Cargo.toml
 
 ## Read-only, by construction
 
-This preview does not send anything back to a device. That is not a policy note; it is a property
-of the code that you can check:
+The live bridges send no device instructions. Their `egress=0` count covers commands and sensor data sent back to the source. TCP acknowledgments, loopback WebSocket setup, subscriptions, Pong and Close frames, and requests to the local node are separate traffic. See the [bridge traffic table](docs/live-bridges.md#input-and-egress).
 
 - The tap trait has no send, connect or acknowledge method. An implementation cannot acquire
   one without changing the trait, which is a reviewable event.

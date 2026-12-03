@@ -534,7 +534,9 @@ fn usv_envelope_publishes_via_same_cot_publisher() {
     assert!(xml.contains("<point "), "{xml}");
     assert!(xml.contains("lat=\"35.4215\""), "{xml}");
     assert!(xml.contains("lon=\"139.6423\""), "{xml}");
-    assert!(xml.contains("hae=\"1.4\""), "{xml}");
+    assert!(xml.contains("hae=\"9999999.0\""), "{xml}");
+    assert!(xml.contains("m:alt_m=\"1.4\""), "{xml}");
+    assert!(xml.contains("m:alt_ref=\"MSL-assumed\""), "{xml}");
 }
 
 #[test]

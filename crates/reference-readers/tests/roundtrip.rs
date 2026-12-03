@@ -216,9 +216,23 @@ fn tlog_field_values_survive_writer_reader_round_trip() {
             })
             .unwrap_or_else(|| panic!("{key} at +{t_ms} ms"))
     };
-    assert_eq!(at(0, "SYS_STATUS.voltage_battery"), 12_400);
-    assert_eq!(at(0, "SYS_STATUS.battery_remaining"), 95);
-    assert_eq!(at(10_000, "SYS_STATUS.battery_remaining"), 94);
+    let quantity = |ms, key| {
+        obs.iter().filter(|o| o.t_ms == t0_ms + ms).find_map(|o| {
+            o.fields
+                .iter()
+                .find(|(k, _)| k == key)
+                .and_then(|(_, v)| v.as_f64())
+        })
+    };
+    assert_eq!(quantity(0, "SYS_STATUS.voltage_battery"), Some(12.4));
+    assert_eq!(
+        quantity(0, "SYS_STATUS.battery_remaining"),
+        Some(95.0 * 0.01)
+    );
+    assert_eq!(
+        quantity(10_000, "SYS_STATUS.battery_remaining"),
+        Some(94.0 * 0.01)
+    );
     assert_eq!(at(0, "GPS_RAW_INT.fix_type"), 3);
     assert!((14..=16).contains(&at(0, "GPS_RAW_INT.satellites_visible")));
     assert!((90..110).contains(&at(0, "GPS_RAW_INT.eph")));

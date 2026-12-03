@@ -1,5 +1,6 @@
 //! Offline recorded-input readers. Values retain source clocks, channels and unknown fields.
 //! This crate does not diagnose causes, promote clocks, or publish sealed COM envelopes.
+#![forbid(unsafe_code)]
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -17,6 +18,121 @@ pub use config::{ChannelId, ClockBasis, DigestRef, ReadProfile, SourceRole};
 pub mod bin;
 pub mod blackbox;
 pub mod edgetx;
+pub mod flight_log {
+    //! Resource limits and source metadata for binary flight-log reports.
+    use crate::{FieldValue, ReadError};
+
+    #[derive(Debug, Clone, Copy)]
+    pub struct FlightLogLimits {
+        pub max_file_bytes: usize,
+        /// Includes complete metadata and data records.
+        pub max_records: usize,
+        /// Budget for decoded field storage, charged once per retained field plus names and text.
+        pub max_field_bytes: usize,
+    }
+
+    impl Default for FlightLogLimits {
+        fn default() -> Self {
+            Self {
+                max_file_bytes: 16 * 1024 * 1024,
+                max_records: 100_000,
+                max_field_bytes: 256 * 1024 * 1024,
+            }
+        }
+    }
+
+    impl FlightLogLimits {
+        pub(crate) fn check_file(self, size: usize, format: &str) -> Result<(), ReadError> {
+            if size > self.max_file_bytes {
+                return Err(ReadError::Malformed {
+                    offset: self.max_file_bytes,
+                    what: format!(
+                        "{format} file size {size} exceeds max_file_bytes {}; increase the configured byte limit",
+                        self.max_file_bytes
+                    ),
+                });
+            }
+            Ok(())
+        }
+        pub(crate) fn charge_fields(
+            self,
+            used: &mut usize,
+            fields: &[(String, FieldValue)],
+            offset: usize,
+            kind: impl Into<u32>,
+        ) -> Result<(), ReadError> {
+            let kind = kind.into();
+            for (name, value) in fields {
+                let text_len = match value {
+                    FieldValue::Text(s) => s.capacity(),
+                    _ => 0,
+                };
+                *used = used
+                    .saturating_add(size_of::<(String, FieldValue)>())
+                    .saturating_add(name.capacity())
+                    .saturating_add(text_len);
+            }
+            if *used > self.max_field_bytes {
+                return Err(ReadError::Malformed {
+                    offset,
+                    what: format!(
+                        "record type {kind:#04x} exceeds max_field_bytes {}; increase the decoded-field budget",
+                        self.max_field_bytes
+                    ),
+                });
+            }
+            Ok(())
+        }
+        pub(crate) fn check_record(
+            self,
+            index: usize,
+            offset: usize,
+            kind: impl Into<u32>,
+        ) -> Result<(), ReadError> {
+            let kind = kind.into();
+            if index >= self.max_records {
+                return Err(ReadError::Malformed {
+                    offset,
+                    what: format!(
+                        "record type {kind:#04x} exceeds max_records {}; increase the configured record limit",
+                        self.max_records
+                    ),
+                });
+            }
+            Ok(())
+        }
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    pub struct TruncatedTail {
+        pub offset: usize,
+        pub trailing_bytes: usize,
+        /// DataFlash message ID or ULog message type, when the header is available.
+        pub record_type: Option<u8>,
+    }
+
+    /// Producer-reported version evidence, in file order.
+    #[derive(Debug, PartialEq)]
+    pub struct VersionEntry {
+        pub offset: usize,
+        pub key: String,
+        pub value: FieldValue,
+    }
+
+    pub(crate) fn describe_measurement(
+        fields: &mut Vec<(String, FieldValue)>,
+        key: &str,
+        unit: &str,
+        valid: bool,
+    ) {
+        fields.push((format!("{key}.unit"), FieldValue::Text(unit.into())));
+        fields.push((
+            format!("{key}.validity"),
+            FieldValue::Text(if valid { "present" } else { "unknown" }.into()),
+        ));
+    }
+}
+
 pub mod mavlog_json;
 pub mod mseed_waveform;
 pub mod telemetry_csv;

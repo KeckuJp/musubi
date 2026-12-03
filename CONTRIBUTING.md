@@ -48,8 +48,9 @@ is the reason, rather than inventing a technical objection.
   comparable.
 - **Firing a reserved MARK value from an adapter.** Those belong to the store-and-forward,
   fan-out and signature-verification paths.
-- **A write path.** No send, no command, no acknowledgement, no heartbeat back to a device.
-  This is the boundary the project exists to keep, and it is not negotiable in a pull request.
+- **A device write path.** Keep the tap read-only and device-command egress at zero. For
+  bridge changes, check the permitted connection and subscription traffic in the
+  [live ingest guide](docs/live-bridges.md#input-and-egress).
 - **A network or async-runtime dependency in `musubi-core`.** The cargo-deny policy refuses it,
   and the refusal is deliberate.
 - **`unsafe`.** Forbidden workspace-wide.

@@ -7,13 +7,13 @@ fn hash(text: &str) -> u64 {
     })
 }
 #[test]
-fn legacy_csv_bytes_are_unchanged() {
+fn normalized_csv_bytes_match_reference() {
     let out = run_pipeline(&generate(&pre_demo_default(42)));
     let k = Knowledge::repo_public();
     assert_eq!(
         (hash(&absences_csv(&out)), hash(&claims_csv(&out, &k))),
-        // Established independently from the previously published source tree.
-        // The public catalog/build labels differ from the original development fixture.
-        (7203645602732266339, 17980847890945523517)
+        // With the public catalog and build labels, normalization changes the evidence
+        // digest columns of two claims. The absence export is byte-identical.
+        (7203645602732266339, 14940780427281601774)
     );
 }

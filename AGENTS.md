@@ -28,9 +28,10 @@ per crate, so it answers a different question.
 
 ## Do not
 
-- **Do not add a write path.** No send, connect, acknowledge, heartbeat or command back to a
-  device, anywhere, including in a test helper. The tap trait has no such method by
-  construction; do not add one, and do not add a type that has one.
+- **Keep device ingest read-only.** The tap trait has no device write method. The Tier-1
+  bridges in `python/musubi_bridges/` keep command and sensor-data egress at zero. Exercise
+  `musubi-bridge` with synthetic inputs and check permitted transport traffic against the
+  [bridge guide](docs/live-bridges.md#input-and-egress).
 - **Do not drop an observation.** Input that cannot be handled is refused with an INVALID MARK
   carrying its source and a specific reason. A silent `None` is the one outcome that is never
   acceptable, because it is indistinguishable from nothing having arrived.
@@ -75,7 +76,9 @@ they keep honest.
 
 Exercise node changes with platform observations and `VerticalProfile` (canonical tag `0x04`).
 Cover profile ingest and receive, 168-byte summary encoding and decoding, WAL recovery,
-and mixed peer drains through `sync_drain_to_peer`. Install the Python packages from
+and mixed peer drains through `sync_drain_to_peer`. Test independent `--node-id` clocks,
+the `--no-relay` default and per-request `relay`, `hops` and `max_hops`. A platform
+observation missing `sigma_m` carries DEGRADED with `field-missing:sigma`. Install the Python packages from
 `python/pyproject.toml` with `pip install -e python/`. The ocean package supports Argo
 and OceanGliders NetCDF-3 projections.
 
@@ -83,3 +86,11 @@ The [Musubi MCP Server](docs/mcp-server.md) in `python/musubi_mcp/` exposes six 
 stdio tools with no external Python runtime dependencies. Keep node queries read-only.
 The scaffold tool writes a new adapter directory. Follow [Build an adapter with AI](docs/build-an-adapter-with-ai.md)
 when working with the generated adapter.
+
+## Recorded inputs and northbound exports
+
+For flight readers, test complete-prefix retention on a truncated tail, ArduPilot `FILE`
+accounting, missing-value sentinels, units and clock bases. Check CoT and NVG with both
+observation and receipt times, a synthetic replay shift, absence and degraded records, and
+a malformed record followed by a valid one. Keep undeclared domains Unknown (CoT `a-u-X`).
+An uncorrected MSL height uses `hae="9999999.0"` in CoT with explicit `m:alt_m` and `m:alt_ref`.

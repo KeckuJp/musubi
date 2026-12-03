@@ -418,7 +418,7 @@ class J1939Meaning(unittest.TestCase):
 
 
 class J1939ReviewCorrections(unittest.TestCase):
-    """Root review of 8064122: contested state, row accounting/bounds, transfer epoch, claim form."""
+    """Regression cases for contested state, row bounds, transfer epochs and claim form."""
     SPEED = bytes.fromhex("ffffff401fffffff")
 
     def statuses(self, rows):
@@ -471,7 +471,7 @@ class J1939ReviewCorrections(unittest.TestCase):
 
 
 class J1939BoundaryCorrections(unittest.TestCase):
-    """Root review of 6c7d85e: whole-interval NAME and the adopted 0..253 address range."""
+    """Check whole-interval NAME and the 0..253 address range."""
 
     def test_same_time_claim_at_announcement_withholds_transfer_name(self):
         broadcast = bam(10, 0x20, 0xfeb0, bytes.fromhex("b004") + bytes(17) + bytes([0xf6]))

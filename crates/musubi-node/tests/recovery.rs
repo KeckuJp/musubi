@@ -258,16 +258,24 @@ fn sealed_observation_round_trip_between_nodes() -> Result<(), Box<dyn std::erro
     let mut source = sender.open(None)?;
     let sent = ok(&mut source, &obs(1));
     let items = ok(&mut source, &json!({"op":"drain"}));
-    let item = &items["items"][0];
+    let item = items["items"][0].clone();
     let destination_dir = Dir::new()?;
     let mut dest = destination_dir.open(None)?;
-    let received = ok(
+    let mut received = ok(
         &mut dest,
         &json!({"op":"receive","envelope":item["envelope"],"vc":item["vc"]}),
     );
+    assert_eq!(
+        received
+            .as_object_mut()
+            .and_then(|obj| obj.remove("relayed")),
+        Some(json!(true))
+    );
     assert_eq!(sent, received);
     let out = ok(&mut dest, &json!({"op":"drain"}));
-    assert_eq!(items, out);
+    let mut expected = items;
+    expected["items"][0]["hops"] = 1.into();
+    assert_eq!(expected, out);
     let mut bad = item["envelope"].clone();
     bad["mark"]["status"] = "OK".into();
     assert_eq!(
@@ -340,5 +348,191 @@ fn mixed_recovery_summary_and_peer_verification() -> Result<(), Box<dyn std::err
         bad["profile"]["levels"] = invalid;
         assert_eq!(call(&mut peer, &bad)["mark"]["status"], "INVALID");
     }
+    Ok(())
+}
+
+#[test]
+fn distinct_node_clocks_and_restart() -> io::Result<()> {
+    for id in ["A", "B", "C"] {
+        let dir = Dir::new()?;
+        let start = || -> io::Result<NodeState> {
+            Ok(NodeState::configured(
+                dir.open(None)?.store,
+                id.into(),
+                true,
+            ))
+        };
+        let mut node = start()?;
+        for op in ["health", "stats"] {
+            let response = ok(&mut node, &json!({"op":op}));
+            assert_eq!(response["node_id"], id);
+            assert_eq!(response["default_relay"], true);
+        }
+        assert_eq!(ok(&mut node, &obs(1))["vc"], json!({id:1}));
+        drop(node);
+        let mut node = start()?;
+        assert_eq!(ok(&mut node, &cast())["vc"], json!({id:2}));
+        let mut explicit = cast();
+        explicit["profile"]["profile_id"] = "other".into();
+        explicit["vc"] = json!({"external":5});
+        assert_eq!(ok(&mut node, &explicit)["vc"], explicit["vc"]);
+        assert_eq!(node.store.stats()["local_vc"], json!({id:2,"external":5}));
+    }
+    Ok(())
+}
+
+#[test]
+fn local_receipts_survive_wal_and_snapshot() -> io::Result<()> {
+    let src_dir = Dir::new()?;
+    let mut src = src_dir.open(None)?;
+    ok(&mut src, &obs(1));
+    ok(&mut src, &cast());
+    let items = ok(&mut src, &json!({"op":"drain"}));
+    let dir = Dir::new()?;
+    let mut peer = dir.open(None)?;
+    let platform = json!({"op":"receive","envelope":items["items"][0]["envelope"],"vc":{"src":1},"relay":false});
+    let profile = json!({"op":"receive_profile","envelope":items["items"][1]["envelope"],"vc":{"src":2},"hops":1,"max_hops":1});
+    for req in [&platform, &profile] {
+        let response = ok(&mut peer, req);
+        assert_eq!(response["relayed"], false);
+        assert_eq!(response["outcome"], "accepted");
+    }
+    drop(peer);
+    for _ in 0..2 {
+        let mut peer = dir.open(None)?;
+        assert_eq!(peer.store.stats()["local_vc"], json!({"src":2}));
+        assert_eq!(ok(&mut peer, &json!({"op":"drain"}))["items"], json!([]));
+        for req in [&platform, &profile] {
+            let mut retry = req.clone();
+            retry["relay"] = true.into();
+            retry["max_hops"] = Value::Null;
+            assert_eq!(call(&mut peer, &retry)["outcome"], "rejected_duplicate");
+        }
+        ok(&mut peer, &json!({"op":"compact"}));
+    }
+    Ok(())
+}
+
+#[test]
+fn sigma_quality_reaches_sealed_mark() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut node = dir.open(None)?;
+    let mut observation = obs(1);
+    observation["time_confidence"] = 1.into();
+    assert_eq!(ok(&mut node, &observation)["mark"], "DEGRADED");
+    let batch = ok(&mut node, &json!({"op":"drain"}));
+    assert_eq!(
+        batch["items"][0]["envelope"]["mark"]["reason_code"],
+        "field-missing:sigma"
+    );
+    observation["observed_at_us"] = 2.into();
+    observation["sigma_m"] = (-0.1).into();
+    assert_eq!(call(&mut node, &observation)["mark"], "INVALID");
+    observation["sigma_m"] = "invalid-number".into();
+    for token in ["NaN", "Infinity", "-Infinity", "1e999"] {
+        let request = observation.to_string().replace("\"invalid-number\"", token);
+        assert_eq!(node.handle(request.as_bytes())["mark"], "INVALID");
+    }
+    observation["sigma_m"] = 2.5.into();
+    assert_eq!(ok(&mut node, &observation)["mark"], "OK");
+    let batch = ok(&mut node, &json!({"op":"drain"}));
+    assert!(
+        batch["items"][0]["envelope"]["mark"]["provenance"]
+            .as_array()
+            .is_some_and(|p| p.contains(&json!("sigma_m:2.5")))
+    );
+    Ok(())
+}
+
+#[test]
+fn local_receipts_age_replay_keys_without_changing_outbound_queue() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut peer = dir.open(None)?;
+    let origin = Dir::new()?;
+    let mut source = origin.open(None)?;
+    ok(&mut peer, &obs(0));
+    for i in 1..=4 {
+        ok(&mut source, &obs(i));
+        let item = &ok(&mut source, &json!({"op":"drain"}))["items"][0];
+        ok(
+            &mut peer,
+            &json!({"op":"receive","envelope":item["envelope"],"vc":{"source":i},"max_hops":0}),
+        );
+    }
+    ok(&mut peer, &obs(0));
+    let batch = ok(&mut peer, &json!({"op":"drain"}));
+    assert_eq!(batch["items"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        batch["items"][0]["content_digest"],
+        batch["items"][1]["content_digest"]
+    );
+    assert_eq!(batch["items"][1]["vc"], json!({"source":4,"local":2}));
+    Ok(())
+}
+
+#[test]
+fn recovered_legacy_seal_is_preserved_and_verified_by_receivers() -> io::Result<()> {
+    let dir = Dir::new()?;
+    drop(dir.open(None)?);
+    // Generated by the recovery test's synthetic obs(7) with the previous platform WAL format.
+    fs::write(
+        dir.0.join("wal.ndjson"),
+        include_bytes!("fixtures/legacy-platform.wal.ndjson"),
+    )?;
+    let mut source = dir.open(None)?;
+    assert_eq!(call(&mut source, &obs(7))["outcome"], "rejected_duplicate");
+    ok(&mut source, &json!({"op":"link","state":"up"}));
+    let item = &ok(&mut source, &json!({"op":"drain"}))["items"][0];
+    assert_eq!(item["envelope"]["mark"]["reason_code"], "time-suspect");
+    assert_eq!(
+        item["content_digest"],
+        "57b5c759ba26f96da36402f916ac9f2d6b509e657f44453a88df2d1bfe6b72fa"
+    );
+    assert_eq!(item["hops"], 0);
+    let peer_dir = Dir::new()?;
+    let mut peer = peer_dir.open(None)?;
+    let rejected = call(
+        &mut peer,
+        &json!({"op":"receive","envelope":item["envelope"],"vc":item["vc"]}),
+    );
+    assert_eq!(rejected["mark"], "INVALID");
+    assert_eq!(peer.store.stats()["local_vc"], json!({}));
+    Ok(())
+}
+
+#[test]
+fn capped_three_node_profile_relay() -> io::Result<()> {
+    let a_dir = Dir::new()?;
+    let b_dir = Dir::new()?;
+    let c_dir = Dir::new()?;
+    let mut a = NodeState::configured(a_dir.open(None)?.store, "A".into(), true);
+    let mut b = NodeState::configured(b_dir.open(None)?.store, "B".into(), false);
+    let mut c = NodeState::configured(c_dir.open(None)?.store, "C".into(), true);
+    ok(&mut a, &cast());
+    let item = &ok(&mut a, &json!({"op":"drain"}))["items"][0];
+    assert_eq!(
+        ok(
+            &mut b,
+            &json!({"op":"receive_profile","envelope":item["envelope"],"vc":item["vc"],
+        "relay":true,"hops":item["hops"],"max_hops":1})
+        )["relayed"],
+        true
+    );
+    assert_eq!(ok(&mut b, &obs(1))["vc"], json!({"A":1,"B":1}));
+    drop(b);
+    let mut b = NodeState::configured(b_dir.open(None)?.store, "B".into(), false);
+    let item = &ok(&mut b, &json!({"op":"drain"}))["items"][0];
+    assert_eq!(item["hops"], 1);
+    assert_eq!(item["max_hops"], 1);
+    assert_eq!(
+        ok(
+            &mut c,
+            &json!({"op":"receive_profile","envelope":item["envelope"],"vc":item["vc"],
+        "hops":item["hops"],"max_hops":item["max_hops"]})
+        )["relayed"],
+        false
+    );
+    assert_eq!(ok(&mut c, &json!({"op":"drain"}))["items"], json!([]));
+    assert_eq!(ok(&mut c, &obs(2))["vc"], json!({"A":1,"C":1}));
     Ok(())
 }

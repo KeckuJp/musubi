@@ -12,8 +12,9 @@ dependencies = []
 
 [project.scripts]
 musubi-mcp = "musubi_mcp.server:main"
+musubi-bridge = "musubi_bridges.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["musubi_py", "musubi_ocean", "musubi_mcp"]
+include = ["musubi_py", "musubi_ocean", "musubi_mcp", "musubi_bridges"]
 namespaces = false
