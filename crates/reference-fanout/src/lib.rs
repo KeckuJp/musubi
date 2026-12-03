@@ -23,8 +23,8 @@ pub mod csvsink;
 use std::collections::BTreeMap;
 
 use musubi_core::seal_digest;
-use musubi_northbound::NorthboundPublisher;
-use musubi_northbound::fanout::{FanOutReport, HumanLane, fan_out};
+use musubi_northbound::fanout::{FanOutReport, HumanLane, fan_out_with_context};
+use musubi_northbound::{AnnotationKind, NorthboundPublisher, PublishContext};
 use musubi_reference_pipeline::{AssetRun, PipelineOut, SourceRun};
 use musubi_reference_readers::{FieldValue, Observation};
 use musubi_reference_types::{
@@ -52,7 +52,7 @@ pub fn freshness_of(
     cadence_ms: i64,
 ) -> (i64, i64, bool) {
     let cadence = cadence_ms.max(1);
-    let age = (at_wall_ms - observed_at_wall_ms).max(0);
+    let age = at_wall_ms.saturating_sub(observed_at_wall_ms).max(0);
     (age, cadence, (age as f64) / (cadence as f64) > STALENESS_K)
 }
 
@@ -100,6 +100,8 @@ pub struct DemoStep {
     pub observed_at_wall_ms: i64,
     /// 期待 cadence（ms・NDJSON `freshness.expected_cadence_ms`）。
     pub expected_cadence_ms: i64,
+    /// Presentation offset requested for replay. Source times and identifiers stay stable.
+    pub display_offset_ms: Option<i64>,
     /// この step の時刻軸が source の自己申告か（boot 相対等）。
     pub self_asserted_time: bool,
     /// CoT `uid` / NVG `uri` になる marker 名（asset とは別 uid の absence／cause marker を含む）。
@@ -145,7 +147,7 @@ pub fn hex8(digest: &[u8; 32]) -> String {
     digest[..4].iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// family → COM の物理ドメイン（CoT battle dimension／APcontractB SIDC の写像元）。
+/// family → COM の物理ドメイン（CoT battle dimension／APP-6B SIDC の写像元）。
 ///
 /// # なぜ: northbound は affiliation を判定しない（常に unknown）。ここで宣言するのは
 /// **ドメインだけ**で、`Ugv` は地上、`FixedWing`／`Fpv` は空（`PlatformState.platform_domain`
@@ -226,7 +228,7 @@ enum Scale {
 
 /// 1 観測から位置を取り出す（表に無い形式・値域外・Null Island は `None`＝でっち上げない）。
 #[must_use]
-fn position_of(obs: &Observation) -> Option<Position> {
+fn position_of(obs: &Observation) -> Option<(Position, bool)> {
     let get = |name: &str| -> Option<&FieldValue> {
         obs.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v)
     };
@@ -250,7 +252,8 @@ fn position_of(obs: &Observation) -> Option<Position> {
                 Scale::E7Cm => v / 100.0,
                 Scale::DegM => v,
             });
-        return finite_position(la / div, lo / div, alt);
+        return finite_position(la / div, lo / div, alt)
+            .map(|p| (p, *alt_f == Some("GLOBAL_POSITION_INT.alt")));
     }
     // EdgeTX は 1 列に `"lat lon"`（空欄＝GPS 不在）。
     if let Some(FieldValue::Text(s)) = get("GPS") {
@@ -258,7 +261,7 @@ fn position_of(obs: &Observation) -> Option<Position> {
         if let (Some(la), Some(lo)) = (it.next(), it.next())
             && let (Ok(la), Ok(lo)) = (la.parse::<f64>(), lo.parse::<f64>())
         {
-            return finite_position(la, lo, None);
+            return finite_position(la, lo, None).map(|p| (p, false));
         }
     }
     None
@@ -295,7 +298,7 @@ pub fn recorded_positions(out: &PipelineOut) -> RecordedPositions<'_> {
         for (source_index, source) in asset.sources.iter().enumerate() {
             for (observation_index, observation) in source.obs.iter().enumerate() {
                 result.observations += 1;
-                if let Some(position) = position_of(observation) {
+                if let Some((position, _)) = position_of(observation) {
                     result.positions.push(RecordedPosition {
                         asset_id: &asset.asset_id,
                         source_index,
@@ -319,6 +322,7 @@ fn finite_position(lat_deg: f64, lon_deg: f64, alt_m: Option<f64>) -> Option<Pos
         || !lon_deg.is_finite()
         || !(-90.0..=90.0).contains(&lat_deg)
         || !(-180.0..=180.0).contains(&lon_deg)
+        || alt_m.is_some_and(|a| !(-12_000.0..=100_000.0).contains(&a))
         || (lat_deg == 0.0 && lon_deg == 0.0)
     {
         return None;
@@ -326,33 +330,93 @@ fn finite_position(lat_deg: f64, lon_deg: f64, alt_m: Option<f64>) -> Option<Pos
     Some(Position {
         lat_deg,
         lon_deg,
-        alt_m: alt_m.filter(|a| a.is_finite()),
+        alt_m,
     })
 }
 
-/// asset の中で `at_wall_ms` 以前の最後の位置つき観測（無ければ以後の最初）。
-///
-/// 返すのは (位置, その観測の wall ms, **その位置を出した source の index**)。source index を返すのは、
-/// 「どの記録から取った位置か」を来歴と clock_basis に正しく載せるため（別 source の clock 仮定を
-/// 貼り付けない）。
+/// Inclusive Unix millisecond range representable by the four-digit wire date.
 #[must_use]
-fn position_at(sources: &[SourceRun], at_wall_ms: i64) -> Option<(Position, i64, usize)> {
-    let mut before: Option<(Position, i64, usize)> = None;
-    let mut after: Option<(Position, i64, usize)> = None;
-    for (si, s) in sources.iter().enumerate() {
-        for o in &s.obs {
-            let Some(w) = o.wall_ms else { continue };
-            let Some(p) = position_of(o) else { continue };
-            if w <= at_wall_ms {
-                if before.as_ref().is_none_or(|(_, b, _)| w >= *b) {
-                    before = Some((p, w, si));
+pub fn valid_wall_ms(ms: i64) -> bool {
+    (0..=253_402_300_799_999).contains(&ms)
+}
+
+#[derive(Debug)]
+pub struct InputDiagnostic {
+    pub asset_id: String,
+    pub source: String,
+    pub observation_index: Option<usize>,
+    pub reason: &'static str,
+}
+
+#[derive(Debug, Default)]
+pub struct StepBuild {
+    pub steps: Vec<DemoStep>,
+    pub diagnostics: Vec<InputDiagnostic>,
+}
+
+struct Fix {
+    position: Position,
+    wall_ms: i64,
+    source_index: usize,
+    clock_basis: ClockBasis,
+    time_confidence: f32,
+    msl: bool,
+}
+
+// Stable sorting preserves source/record order for equal timestamps.
+fn indexed_fixes(asset: &AssetRun, diagnostics: &mut Vec<InputDiagnostic>) -> Vec<Fix> {
+    let mut fixes = Vec::new();
+    for (source_index, source) in asset.sources.iter().enumerate() {
+        for (index, obs) in source.obs.iter().enumerate() {
+            let position = position_of(obs);
+            let reason = if obs.wall_ms.is_some_and(|ms| !valid_wall_ms(ms)) {
+                "invalid-wall-time"
+            } else if position.is_none()
+                && obs.fields.iter().any(|(key, value)| {
+                    POSITION_FIELDS
+                        .iter()
+                        .any(|(lat, lon, _, _)| key == lat || key == lon)
+                        || (key == "GPS"
+                            && matches!(value, FieldValue::Text(s) if !s.trim().is_empty()))
+                })
+            {
+                "invalid-position"
+            } else if position.is_some() && obs.wall_ms.is_none() {
+                "no-wall-time"
+            } else if let (Some((position, msl)), Some(wall_ms)) = (position, obs.wall_ms) {
+                if (0.0..=1.0).contains(&obs.time_confidence) {
+                    fixes.push(Fix {
+                        msl,
+                        position,
+                        wall_ms,
+                        source_index,
+                        clock_basis: obs.clock_basis,
+                        time_confidence: obs.time_confidence,
+                    });
+                    continue;
                 }
-            } else if after.as_ref().is_none_or(|(_, a, _)| w < *a) {
-                after = Some((p, w, si));
-            }
+                "invalid-time-confidence"
+            } else {
+                continue;
+            };
+            diagnostics.push(InputDiagnostic {
+                asset_id: asset.asset_id.clone(),
+                source: source.file_name.clone(),
+                observation_index: Some(index),
+                reason,
+            });
         }
     }
-    before.or(after)
+    fixes.sort_by_key(|fix| fix.wall_ms);
+    fixes
+}
+
+fn position_at(fixes: &[Fix], at: i64) -> Option<&Fix> {
+    fixes.get(
+        fixes
+            .partition_point(|fix| fix.wall_ms <= at)
+            .saturating_sub(1),
+    )
 }
 
 /// `expectation_id`（`<id>@<profile version>` 形）に対応する期待 cadence（ms）。
@@ -401,17 +465,17 @@ pub fn build_steps(out: &PipelineOut) -> Vec<DemoStep> {
     build_steps_with(out, 0)
 }
 
-/// [`build_steps`] の時刻シフト版（`shift_ms` を全時刻に足す）。
-///
-/// # なぜ: CoT の `stale` は `time + TTL`（既定 15 s）なので、scenario 絶対時刻（8/31）の
-/// fixture をそのまま実 TAK client へ流すと **到着時点で stale 済み**になり、灰色化して数分で
-/// 消える（contract §3「時刻の罠」）。8/27 の内部デモは near-now へずらして流す。ずらすのは
-/// **build 時**なので、marker の ISO 文言・envelope の時刻・digest がすべて同じ時刻で整合する
-/// （出力バイト列を後から文字列置換しない）。既定は `0`＝golden は scenario 絶対時刻のまま。
+/// Request a display offset while preserving source clocks and sealed evidence.
 #[must_use]
 pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
-    let mut steps: Vec<DemoStep> = Vec::new();
-    let sh = |ms: i64| ms.saturating_add(shift_ms);
+    build_steps_for_display(out, (shift_ms != 0).then_some(shift_ms)).steps
+}
+
+/// Build replay steps and retain source and window diagnostics for the offline report.
+#[must_use]
+pub fn build_steps_for_display(out: &PipelineOut, display_offset_ms: Option<i64>) -> StepBuild {
+    let mut steps = Vec::new();
+    let mut diagnostics = Vec::new();
     for asset in &out.assets {
         let lineage = format!("lg-{}", asset.asset_id);
         // One resolution for every step this asset produces, so observation, absence and
@@ -424,11 +488,49 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
             .min()
             .unwrap_or(1_000);
         // --- 観測 ---
-        let mut t = out.t0_ms;
-        while t <= out.end_ms {
-            if let Some((pos, obs_ms, si)) = position_at(&asset.sources, t) {
-                let source = asset.sources.get(si);
-                let basis = source.map_or(ClockBasis::Unknown, |s| s.profile.default_clock_basis);
+        let fixes = indexed_fixes(asset, &mut diagnostics);
+        let diagnostic = |reason| InputDiagnostic {
+            asset_id: asset.asset_id.clone(),
+            source: String::new(),
+            observation_index: None,
+            reason,
+        };
+        // Bound work by the recording size when outlying dates leave a large empty gap.
+        // Keep ordinary replay cadence for up to one day or one grid point per input fix.
+        let grid_count = out
+            .end_ms
+            .checked_sub(out.t0_ms)
+            .filter(|span| *span >= 0)
+            .and_then(|span| usize::try_from(span / OBSERVATION_STRIDE_MS + 1).ok());
+        let grid: Vec<i64> = if fixes.is_empty() {
+            vec![]
+        } else if valid_wall_ms(out.t0_ms)
+            && valid_wall_ms(out.end_ms)
+            && let Some(count) = grid_count.filter(|n| *n <= fixes.len().max(2880))
+        {
+            (0..count)
+                .map(|i| out.t0_ms + i as i64 * OBSERVATION_STRIDE_MS)
+                .collect()
+        } else {
+            diagnostics.push(diagnostic(
+                "invalid-or-sparse-window:using-recorded-fix-times",
+            ));
+            let mut times: Vec<_> = fixes
+                .iter()
+                .map(|fix| fix.wall_ms)
+                .filter(|t| {
+                    (!valid_wall_ms(out.t0_ms) || *t >= out.t0_ms)
+                        && (!valid_wall_ms(out.end_ms) || *t <= out.end_ms)
+                })
+                .collect();
+            times.dedup();
+            times
+        };
+        for t in grid {
+            if let Some(fix) = position_at(&fixes, t) {
+                let obs_ms = fix.wall_ms;
+                let source = asset.sources.get(fix.source_index);
+                let basis = fix.clock_basis;
                 // # なぜ: 分母は「位置を出した source 自身の期待 cadence」であって asset 全体の最小では
                 // ない。別 source の速い cadence を借りると、2 Hz の GPS が 10 Hz 基準で stale 判定される。
                 let cadence_src = source.map_or(cadence, min_cadence_ms);
@@ -441,7 +543,7 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                 let (age_ms, _, stale) = freshness_of(t, obs_ms, cadence_src);
                 let last_seen = format!(
                     "last-observed:{}",
-                    musubi_reference_pipeline::timefmt::iso_utc_ms(sh(obs_ms))
+                    musubi_reference_pipeline::timefmt::iso_utc_ms(obs_ms)
                 );
                 let age_tok = format!("age-ms:{age_ms}");
                 // `position_at` は at-or-before が無いときだけ「以後の最初の fix」へ落ちる。その 1 件は
@@ -449,7 +551,9 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                 let from_later = obs_ms > t;
                 let basis_tok = basis.reason_token();
                 let mut reason = vec![
-                    if stale {
+                    if from_later {
+                        "observation-after-step"
+                    } else if stale {
                         "observation-stale"
                     } else {
                         "observation-fresh"
@@ -462,7 +566,7 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                     reason.push("position-from-later-fix");
                 }
                 let mark = Mark {
-                    status: if stale {
+                    status: if stale || from_later {
                         MarkStatus::Degraded
                     } else {
                         MarkStatus::Ok
@@ -475,30 +579,38 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                     asset.asset_id.clone(),
                     asset.family,
                     &asset_domain,
-                    sh(t),
-                    sh(obs_ms),
+                    t,
+                    obs_ms,
                     cadence_src,
                     self_asserted(basis),
                     asset.asset_id.clone(),
                     lineage.clone(),
                     0,
-                    if stale {
+                    if from_later {
+                        format!(
+                            "{} first position was recorded at {}, after this replay step",
+                            asset.asset_id,
+                            musubi_reference_pipeline::timefmt::iso_utc_ms(obs_ms)
+                        )
+                    } else if stale {
                         format!(
                             "{} last known position, {} s old at {} — the source stopped reporting",
                             asset.asset_id,
                             age_ms / 1000,
-                            musubi_reference_pipeline::timefmt::iso_utc_ms(sh(t)),
+                            musubi_reference_pipeline::timefmt::iso_utc_ms(t),
                         )
                     } else {
                         format!(
                             "{} position at {} (from {} record{})",
                             asset.asset_id,
-                            musubi_reference_pipeline::timefmt::iso_utc_ms(sh(t)),
+                            musubi_reference_pipeline::timefmt::iso_utc_ms(t),
                             asset.sources.len(),
                             if asset.sources.len() == 1 { "" } else { "s" }
                         )
                     },
-                    pos,
+                    fix,
+                    fix.time_confidence,
+                    display_offset_ms,
                     mark,
                     // # なぜ: file 由来の観測に実測 confidence は無い。0.6 は adapter 既定値の慣行値で
                     // （`confidence_basis = AdapterAssigned` と対）、実測値ではないことを北向きの
@@ -506,22 +618,22 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                     0.6,
                 ));
             }
-            t += OBSERVATION_STRIDE_MS;
         }
         // --- absence ---
         for row in out.noticed.iter().filter(|n| n.asset_id == asset.asset_id) {
             let Some(source) = asset.sources.get(row.source_index) else {
+                diagnostics.push(diagnostic("absence-without-source"));
                 continue;
             };
-            let Some((pos, _obs_ms, _si)) = position_at(&asset.sources, row.since_wall_ms) else {
+            if !valid_wall_ms(row.since_wall_ms) || !valid_wall_ms(row.by_wall_ms) {
+                diagnostics.push(diagnostic("invalid-absence-time"));
+                continue;
+            }
+            let Some(fix) = position_at(&fixes, row.since_wall_ms) else {
+                diagnostics.push(diagnostic("absence-without-qualified-position"));
                 continue;
             };
-            let mark = absence_mark(
-                &row.negative,
-                sh(row.since_wall_ms),
-                sh(row.by_wall_ms),
-                source,
-            );
+            let mark = absence_mark(&row.negative, row.since_wall_ms, row.by_wall_ms, source);
             // # なぜ: step の時刻は「Musubi が気づけた時刻」＝`expected_by`、観測時刻は「最後に
             // 来ていた時刻」＝`absent_since`。この 2 つを分けると NDJSON の
             // `freshness.age_ms = expected_by − absent_since` が不在の長さそのものになり、
@@ -531,40 +643,46 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                 asset.asset_id.clone(),
                 asset.family,
                 &asset_domain,
-                sh(row.by_wall_ms),
-                sh(row.since_wall_ms),
+                row.by_wall_ms,
+                row.since_wall_ms,
                 cadence_for_expectation(source, &row.negative.expectation_id),
                 self_asserted(row.negative.clock_basis),
                 // # なぜ: source role を uid に含める。同じ asset の 2 つの記録（FC log と GCS log）が
                 // 同じ channel の不在を同時刻に主張することがあり（plane-01 の gps_ekf）、uid が同じだと
-                // 受信側 C2 で後の marker が前を上書きして「2 つの独立した主張」が 1 つに畳まれる。
+                // 受信側で後の marker が前を上書きして「2 つの独立した主張」が 1 つに畳まれる。
                 format!(
                     "{}{}{}.{}@{}",
                     asset.asset_id,
                     UID_ABSENCE,
                     row.negative.subject.channel.as_str(),
                     source.profile.source_role.as_str(),
-                    sh(row.since_wall_ms)
+                    row.since_wall_ms
                 ),
-                format!("{lineage}-g{}", sh(row.since_wall_ms)),
+                format!("{lineage}-g{}", row.since_wall_ms),
                 // slot は後段の `assign_slots` が lineage group 単位で振り直す（ここは placeholder）。
                 0,
                 format!(
                     "{} channel {} absent since {} (expected by {}) — anchored on the last good position",
                     asset.asset_id,
                     row.negative.subject.channel.as_str(),
-                    musubi_reference_pipeline::timefmt::iso_utc_ms(sh(row.since_wall_ms)),
-                    musubi_reference_pipeline::timefmt::iso_utc_ms(sh(row.by_wall_ms)),
+                    musubi_reference_pipeline::timefmt::iso_utc_ms(row.since_wall_ms),
+                    musubi_reference_pipeline::timefmt::iso_utc_ms(row.by_wall_ms),
                 ),
-                pos,
+                fix,
+                row.negative.time_confidence_min,
+                display_offset_ms,
                 mark,
                 0.0,
             ));
         }
         // --- cause ---
         for claim in out.claims.iter().filter(|c| c.asset_id == asset.asset_id) {
-            let Some((pos, obs_ms, _si)) = position_at(&asset.sources, claim.window_start_ms)
-            else {
+            if !valid_wall_ms(claim.window_start_ms) {
+                diagnostics.push(diagnostic("invalid-cause-time"));
+                continue;
+            }
+            let Some(fix) = position_at(&fixes, claim.window_start_ms) else {
+                diagnostics.push(diagnostic("cause-without-qualified-position"));
                 continue;
             };
             let mark = cause_mark(&claim.claim);
@@ -573,25 +691,22 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
                 asset.asset_id.clone(),
                 asset.family,
                 &asset_domain,
-                sh(claim.window_start_ms),
-                sh(obs_ms),
+                claim.window_start_ms,
+                fix.wall_ms,
                 cadence,
                 claim.claim.input_confidence.time_confidence_min < 1.0,
-                format!(
-                    "{}{}{}",
-                    asset.asset_id,
-                    UID_CAUSE,
-                    sh(claim.window_start_ms)
-                ),
-                format!("{lineage}-g{}", sh(claim.window_start_ms)),
+                format!("{}{}{}", asset.asset_id, UID_CAUSE, claim.window_start_ms),
+                format!("{lineage}-g{}", claim.window_start_ms),
                 0,
                 format!(
                     "{} cause candidate for the window at {} — {} (candidate, not a verdict)",
                     asset.asset_id,
-                    musubi_reference_pipeline::timefmt::iso_utc_ms(sh(claim.window_start_ms)),
+                    musubi_reference_pipeline::timefmt::iso_utc_ms(claim.window_start_ms),
                     outcome_headline(&claim.claim.outcome),
                 ),
-                pos,
+                fix,
+                claim.claim.input_confidence.time_confidence_min,
+                display_offset_ms,
                 mark,
                 claim.claim.input_confidence.min_confidence,
             ));
@@ -609,7 +724,7 @@ pub fn build_steps_with(out: &PipelineOut, shift_ms: i64) -> Vec<DemoStep> {
     for (i, s) in steps.iter_mut().enumerate() {
         s.seq = i;
     }
-    steps
+    StepBuild { steps, diagnostics }
 }
 
 /// 同一 lineage group の中で `distinct_render_slot` を 0,1,2… と振る（**merge しない**の担保）。
@@ -645,7 +760,9 @@ fn step(
     lineage_group_id: String,
     distinct_render_slot: usize,
     headline: String,
-    position: Position,
+    fix: &Fix,
+    time_confidence: f32,
+    display_offset_ms: Option<i64>,
     mut mark: Mark,
     confidence: f32,
 ) -> DemoStep {
@@ -655,19 +772,43 @@ fn step(
     // nothing, so existing provenance is untouched.
     mark.provenance
         .extend(asset_domain.provenance.iter().cloned());
+    if fix.position.alt_m.is_some() {
+        mark.provenance.push(
+            if fix.msl {
+                "alt-ref:MSL-uncorrected"
+            } else {
+                "alt-ref:unknown"
+            }
+            .to_string(),
+        );
+    }
+    let receipt_only =
+        kind == StepKind::Observation && matches!(fix.clock_basis, ClockBasis::HostReceived);
+    mark.provenance.push(
+        if receipt_only {
+            "received-at-basis:recorded-receipt"
+        } else {
+            "received-at-basis:replay-step"
+        }
+        .to_owned(),
+    );
     let ps = PlatformState {
         // # なぜ: COM の platform_id に合成 marker 名（`ugv-01#absence:rc.gcs@…`）が入る。
         // northbound は CoT `uid`／NVG `uri` をここから引くので、marker の同一性をここに置かないと
         // absence／cause を asset とは別の marker として出せない（contract §3.2 の別 uid 案）。
         // 機体そのものの id は先頭の `<asset_id>` 部分＝`DemoStep.asset_id` が正本。
         platform_id: marker_id.clone(),
-        position: Some(position),
+        position: Some(fix.position.clone()),
         mode: None,
         timestamps: Timestamps {
             // contract: observed_at は epoch **µs**、received_at は epoch **ms**（単位が違う）。
-            observed_at: Some(observed_at_wall_ms.saturating_mul(1000)),
-            received_at: at_wall_ms,
-            time_confidence: if self_asserted_time { 0.5 } else { 1.0 },
+            observed_at: (!receipt_only).then_some(observed_at_wall_ms * 1000),
+            received_at: if receipt_only {
+                fix.wall_ms
+            } else {
+                at_wall_ms
+            },
+            time_confidence,
         },
         // Resolved once per asset by `asset_platform_domain`: the family, unless it
         // establishes nothing and the profile declared one. Configured, never observed.
@@ -693,6 +834,7 @@ fn step(
     });
     DemoStep {
         seq: 0,
+        display_offset_ms,
         kind,
         asset_id,
         family,
@@ -864,7 +1006,16 @@ pub fn run(steps: &[DemoStep], _t0_ms: i64) -> FanOutRun {
     for s in steps {
         let csv = csvsink::EventCsvPublisher::new(s);
         let publishers: [&dyn NorthboundPublisher; SINK_COUNT] = [&cot, &nvg, &csv, &legacy];
-        let report = fan_out(&s.envelope, &publishers);
+        let context = PublishContext {
+            display_offset_ms: s.display_offset_ms,
+            annotation: match s.kind {
+                StepKind::Observation => None,
+                StepKind::Absence => Some(AnnotationKind::Absence),
+                StepKind::Cause => Some(AnnotationKind::Cause),
+            },
+            ..Default::default()
+        };
+        let report = fan_out_with_context(&s.envelope, &publishers, &context);
         published += report.published_count();
         withheld += report.withheld_count();
         failed += report.failed_count();

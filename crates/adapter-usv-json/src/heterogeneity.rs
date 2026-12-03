@@ -1,18 +1,5 @@
-//! Heterogeneity walking-skeleton（異種 2 機種 → 1 Musubi → 1 C2 の North Star タイル）。
-//!
-//! 1 本の test で:
-//! - UAV-MAVLink（`adapter-mavlink::MavlinkNormalizer` の hand-rolled MAVLink2 = **wrap**）と
-//! - USV-JSON（本 crate `UsvNormalizer` の非 MAVLink テキスト JSON = **integrate**）
-//! を **両方 normalize** し、**同一の `CotPublisher`** で **両方 CoT XML** にして、双方が
-//! 有効な CoT（uid/lat/lon/point）になることを assert する。
-//!
-//! これが heterogeneous-input contract「一度つなぐだけで複数の C2 が安全に扱える」の機種非依存性の実装根拠
-//! （2 機種が同一 COM PlatformState・同一 MARK/digest/CoT パイプラインに収束）。2nd C2 への
-//! ファンアウトは S3（本 test は 1 C2 方言 = CoT で 2 機種収束を示すタイル）。
-//!
-//! 注: adapter-mavlink の `GOLDEN_FRAME` は `pub(crate)`（他 crate から不可視）なので、ここでは
-//! MAVLINK SPEC golden_example の 40 バイトフレームを **独立に再構成**して UAV source に使う
-//! （wire を実際に通すのが目的＝bytes を写経して MAVLink デコーダを通過させる）。
+//! The MAVLink and USV JSON adapters produce platform observations for the same CoT publisher.
+//! The synthetic MAVLink example is reconstructed here to exercise its wire decoder.
 
 use super::UsvNormalizer;
 use musubi_adapter_mavlink::MavlinkNormalizer;
@@ -61,8 +48,8 @@ fn attr_f64(xml: &str, key: &str) -> f64 {
 }
 
 #[test]
-fn two_heterogeneous_sources_converge_to_one_c2_dialect() {
-    // 異種2機種 → 1 Musubi → 1 C2（CoT）。両 source を **別経路で parse**（wrap / integrate）し、
+fn two_sources_use_the_same_cot_publisher() {
+    // 異なる入力を同じ CoT 形式へ変換する。両 source を **別経路で parse**（wrap / integrate）し、
     // **同一 CotPublisher** で CoT XML 化する。
 
     // --- UAV: MAVLink バイナリ wire を wrap 経路（標準デコーダ）で normalize ---

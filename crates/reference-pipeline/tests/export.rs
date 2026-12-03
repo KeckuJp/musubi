@@ -447,13 +447,13 @@ fn every_gap_row_locates_its_end_and_joins_the_next_observation_by_full_digest()
     let (closed, open, unresolved) = check_gap_end_rows(&out, &a);
     let (_, other) = abstention_variant();
     let second = Table::of(&absences_csv(&other));
-    let (c2, o2, u2) = check_gap_end_rows(&other, &second);
+    let (other_closed, other_open, other_unresolved) = check_gap_end_rows(&other, &second);
     assert!(
-        closed + c2 > 0 && open + o2 > 0 && unresolved + u2 > 0,
+        closed + other_closed > 0 && open + other_open > 0 && unresolved + other_unresolved > 0,
         "the two seeds must show a closed, an open and a clock-unresolved end (closed {}, open {}, unresolved {})",
-        closed + c2,
-        open + o2,
-        unresolved + u2
+        closed + other_closed,
+        open + other_open,
+        unresolved + other_unresolved
     );
     let repeated = DigestRef([3; 32]);
     for row in out.noticed.iter_mut().take(2) {

@@ -25,12 +25,7 @@
 //! validator でもない。「宣言した形以外を通さない」ための fail-closed な必要条件であり、
 //! 「これを通れば TAK／NVG 実装が受理する」ことは意味しない（実受理は external validation・contract）。
 
-// 本 module は `mod wire_policy;`（非 pub）なので clippy::redundant_pub_crate は
-// 「`pub(crate)` は冗長・`pub` で足りる」と言う。しかし `pub fn` にすると
-// `scripts/fitness/no_write_surface.sh` の northbound allow-list（`pub[[:space:]]+fn` を grep）に
-// 引っかかり、crate 外へ出ないはずの共有プリミティブ 10 件を公開 API として allow-list へ
-// 登録することになる——それは「新しい公開 API を必ずレビューする」という §5#1 の fitness gate の
-// 意図を薄める。ここは可視性を最小に保つ方を優先し、この nursery lint だけを module 単位で許可する。
+// These helpers are shared only within the crate.
 #![allow(clippy::redundant_pub_crate)]
 
 /// wire に出してよい実体参照（`xml_escape_attr` が生成する 4 つだけ）。
@@ -87,6 +82,11 @@ pub(crate) fn is_disallowed_codepoint(c: char) -> bool {
         | 0x2060 | 0x2066..=0x2069 | 0xFEFF)
 }
 
+pub(crate) const fn is_noncharacter(c: char) -> bool {
+    let cp = c as u32;
+    matches!(cp, 0xfdd0..=0xfdef) || cp & 0xffff >= 0xfffe
+}
+
 /// `CONF:` の値が `fmt_conf` の出す固定 2 桁小数か（科学表記・NaN・負値を通さない）。
 pub(crate) fn is_two_decimal(s: &str) -> bool {
     let Some((int, frac)) = s.split_once('.') else {
@@ -125,7 +125,10 @@ pub(crate) fn inspect_wire_field(value: &str, max_chars: usize) -> Result<(), Fi
             max: max_chars,
         });
     }
-    if let Some(c) = value.chars().find(|&c| is_disallowed_codepoint(c)) {
+    if let Some(c) = value
+        .chars()
+        .find(|&c| is_disallowed_codepoint(c) || is_noncharacter(c))
+    {
         return Err(FieldFault::DisallowedCodepoint {
             codepoint: u32::from(c),
         });
@@ -221,20 +224,109 @@ pub(crate) fn first_undeclared_entity(xml: &str) -> Option<String> {
 
 /// 要素 `name` の開始タグ（`<name ...>`）を切り出す。
 pub(crate) fn open_tag<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
-    let open = format!("<{name}");
-    let start = xml.find(&open)?;
-    let rest = &xml[start..];
-    let end = rest.find('>')?;
-    Some(&rest[..=end])
+    let prefix = format!("<{name}");
+    let mut tags = xml.match_indices(&prefix).filter(|(i, _)| {
+        let tail = &xml[*i + prefix.len()..];
+        tail.starts_with(['>', '/']) || tail.starts_with(|c: char| c.is_ascii_whitespace())
+    });
+    let (start, _) = tags.next()?;
+    if tags.next().is_some() {
+        return None;
+    }
+    let tail = &xml[start..];
+    let tag = &tail[..=tail.find('>')?];
+    (!tag[1..].contains('<')).then_some(tag)
+}
+
+/// Check the full sequence of element names, including closes and empty elements.
+pub(crate) fn has_element_sequence(xml: &str, expected: &[&str]) -> bool {
+    let xml = xml.strip_prefix(XML_DECL).unwrap_or(xml).trim();
+    if !xml.starts_with('<') || !xml.ends_with('>') {
+        return false;
+    }
+    let mut expected = expected.iter();
+    for (at, _) in xml.match_indices('<') {
+        let tail = &xml[at + 1..];
+        let Some((tag, _)) = tail.split_once('>') else {
+            return false;
+        };
+        let tag = tag.trim_end();
+        let Some(wanted) = expected.next() else {
+            return false;
+        };
+        let name = tag.trim_end_matches('/').split_ascii_whitespace().next();
+        if name != Some(wanted.trim_end_matches('/')) || tag.ends_with('/') != wanted.ends_with('/')
+        {
+            return false;
+        }
+    }
+    expected.next().is_none()
 }
 
 /// 開始タグ内の `key="..."` の値。
 pub(crate) fn attr<'a>(scope: &'a str, key: &str) -> Option<&'a str> {
-    let needle = format!("{key}=\"");
-    let start = scope.find(&needle)? + needle.len();
-    let rest = &scope[start..];
-    let end = rest.find('"')?;
-    Some(&rest[..end])
+    let (_, mut rest) = scope.split_once(char::is_whitespace)?;
+    let mut value = None;
+    while !rest.is_empty() {
+        rest = rest.trim_start();
+        if rest.starts_with(['/', '>']) {
+            break;
+        }
+        let (name, tail) = rest.split_once("=\"")?;
+        let (field, tail) = tail.split_once('"')?;
+        if name == key {
+            if value.is_some() {
+                return None;
+            }
+            value = Some(field);
+        }
+        if !tail.starts_with(char::is_whitespace) && !tail.starts_with(['/', '>']) {
+            return None;
+        }
+        rest = tail;
+    }
+    value
+}
+
+pub(crate) fn valid_xy(point: &str, lat: &str, lon: &str) -> bool {
+    let number = |name| attr(point, name).and_then(|raw| raw.parse::<f64>().ok());
+    let Some((lat, lon)) = number(lat).zip(number(lon)) else {
+        return false;
+    };
+    (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) && (lat != 0.0 || lon != 0.0)
+}
+
+pub(crate) fn valid_utc(raw: &str) -> bool {
+    if raw.len() != 24
+        || !raw
+            .bytes()
+            .zip(b"0000-00-00T00:00:00.000Z")
+            .all(|(b, &template)| {
+                if template == b'0' {
+                    b.is_ascii_digit()
+                } else {
+                    b == template
+                }
+            })
+    {
+        return false;
+    }
+    let number = |range: std::ops::Range<usize>| raw[range].parse::<u32>().unwrap_or(0);
+    let year = number(0..4);
+    let days = match number(5..7) {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
+            29
+        }
+        2 => 28,
+        _ => 0,
+    };
+    year >= 1970
+        && (1..=days).contains(&number(8..10))
+        && number(11..13) <= 23
+        && number(14..16) <= 59
+        && number(17..19) <= 59
 }
 
 #[cfg(test)]
@@ -247,6 +339,19 @@ mod tests {
         inspect_wire_field, is_disallowed_codepoint, is_two_decimal, prohibited_markup,
         sanitize_reason,
     };
+
+    #[test]
+    fn attribute_lookup_requires_a_unique_whole_name() {
+        assert_eq!(
+            super::attr(r#"<point prefix="0" m:x="1" y="2"/>"#, "x"),
+            None
+        );
+        assert_eq!(
+            super::attr(r#"<point prefix="0" x="1" y="2"/>"#, "x"),
+            Some("1")
+        );
+        assert_eq!(super::attr(r#"<point x="1" x="2"/>"#, "x"), None);
+    }
 
     #[test]
     fn sanitize_reason_never_emits_a_semicolon() {

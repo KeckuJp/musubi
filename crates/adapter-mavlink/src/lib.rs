@@ -251,7 +251,7 @@ fn decode_global_position_int_payload(
 /// フィールドは存在しない**＝これは adapter が割り当てた値（adapter-assigned）であって、上流から
 /// propagate した実測確度ではない。O-8②（confidence を生成でなく運ぶ／誤った自信を新たに
 /// 付けない）に従い、この値を使う Claim の provenance には必ず [`CONFIDENCE_ORIGIN_NOTE`] を
-/// 積み、下流 C2 が実測値と区別できるようにする（定数 confidence を黙って発明しない）。
+/// 積み、受信側 が実測値と区別できるようにする（定数 confidence を黙って発明しない）。
 const ADAPTER_ASSIGNED_CONFIDENCE: f32 = 0.6;
 
 /// contract: adapter 既定 confidence の由来 marker（controlled-vocabulary token・`;`/`|` 不使用）。
@@ -389,7 +389,13 @@ impl Default for MavlinkNormalizer {
 impl MavlinkNormalizer {
     #[must_use]
     pub fn new() -> Self {
-        Self::with_platform_domain(musubi_types::PlatformDomain::Air)
+        Self::with_domain(musubi_types::PlatformDomain::Unknown)
+    }
+
+    /// Construct a normalizer with a declared source domain.
+    #[must_use]
+    pub const fn with_domain(platform_domain: musubi_types::PlatformDomain) -> Self {
+        Self { platform_domain }
     }
 
     /// Declare the domain of this source from operator/manifest configuration.
@@ -398,7 +404,7 @@ impl MavlinkNormalizer {
     /// It is covered by the existing COM digest and grants no control authority.
     #[must_use]
     pub const fn with_platform_domain(platform_domain: musubi_types::PlatformDomain) -> Self {
-        Self { platform_domain }
+        Self::with_domain(platform_domain)
     }
 
     /// フレームを decode し、mapped / unmapped を**別 outcome**で返す（contract）。
@@ -476,6 +482,25 @@ impl MavlinkNormalizer {
 
         // 位置を COM へ（lat/lon degE7→deg・alt mm→m MSL）。
         // heading/velocity は narrow spine（contract）では PlatformState に枠が無いため S0 は載せない。
+        // GLOBAL_POSITION_INT uses degrees times 10^7 and millimetres above MSL.
+        // Reject an uninitialized fix or a position outside the terrestrial track profile.
+        if (msg.lat == 0 && msg.lon == 0)
+            || !(-900_000_000..=900_000_000).contains(&msg.lat)
+            || !(-1_800_000_000..=1_800_000_000).contains(&msg.lon)
+            || !(-12_000_000..=100_000_000).contains(&msg.alt)
+        {
+            return Err(musubi_core::NormalizeError {
+                source_id: raw.source_id.clone(),
+                mark: Mark {
+                    status: MarkStatus::Invalid,
+                    reason_code: "invalid-position".into(),
+                    provenance: vec![format!(
+                        "mavlink-ident:sys{}-comp{}",
+                        header.sysid, header.compid
+                    )],
+                },
+            });
+        }
         let position = Position {
             lat_deg: deg_e7_to_deg(msg.lat),
             lon_deg: deg_e7_to_deg(msg.lon),
@@ -506,20 +531,18 @@ impl MavlinkNormalizer {
             mode: None,
             timestamps,
             // contract(b): domain comes from source configuration, not the GPI msgid.
-            // new()/default() retain the original Air profile for compatibility.
             platform_domain: self.platform_domain,
         };
 
         // S1: MARK は core が品質シグナルから決定論で導出する（X-MARK・語彙を core に一元化）。
         // adapter は「観測の品質の事実」を notes に積むだけ（status の写像は core::derive_mark）。
         let mut notes = vec![
-            // alt は MSL(AMSL)。CoT hae は本来 WGS-84 楕円体高(HAE)＝S0/S1 は未補正で載せるため
-            // 来歴に明示 surface する（黙って HAE と偽らない・geoid 補正は後続 increment）。中立注釈。
+            // Preserve the wire datum for downstream serializers.
             QualityNote::neutral("alt-ref:MSL-uncorrected"),
             // time_boot_ms が絶対時刻でないこと自体の来歴（時刻 DEGRADED の根拠を可視化）。
             QualityNote::neutral("time-boot-ms-not-absolute"),
             // contract: confidence は上流 wire に存在しない＝adapter 既定値であることを必ず明示
-            // （O-8②「confidence を生成でなく運ぶ」・下流 C2 が実測値と区別できる）。中立注釈。
+            // （O-8②「confidence を生成でなく運ぶ」・受信側 が実測値と区別できる）。中立注釈。
             QualityNote::neutral(CONFIDENCE_ORIGIN_NOTE),
             // contract: 送信元 identity の来歴（compid を含む・demux の監査トレース）。中立注釈。
             QualityNote::neutral(format!(
@@ -554,7 +577,7 @@ impl MavlinkNormalizer {
             confidence: ADAPTER_ASSIGNED_CONFIDENCE,
             mark,
             // contract: adapter が割り当てた既定値の由来を型でも明示（provenance の
-            // CONFIDENCE_ORIGIN_NOTE と対・下流 C2 が実測値と区別できる）。
+            // CONFIDENCE_ORIGIN_NOTE と対・受信側 が実測値と区別できる）。
             confidence_basis: Some(musubi_types::ConfidenceBasis::AdapterAssigned),
         };
 
@@ -994,7 +1017,7 @@ mod ec002 {
     fn adapter_assigned_confidence_carries_origin_marker() {
         // contract / O-8②: MAVLink wire に confidence フィールドは存在しない。Claim.confidence
         // は adapter 既定値なので、provenance に confidence:adapter-assigned が**必ず**
-        // 載る（恒等 property: 上流由来でない confidence には origin marker が伴う＝下流 C2 が
+        // 載る（恒等 property: 上流由来でない confidence には origin marker が伴う＝受信側 が
         // 実測値と区別できる・fabrication=0 oracle の最小形）。adapter-usv-json / adapter-template
         // と同じ marker 文字列に統一（contract フォローアップ）。
         let env = MavlinkNormalizer::new()
@@ -1333,17 +1356,11 @@ mod ec002_end_to_end {
         let pos = ps.position.as_ref().expect("position present");
         assert!((attr_f64(&xml, "lat") - pos.lat_deg).abs() <= 1e-6, "{xml}");
         assert!((attr_f64(&xml, "lon") - pos.lon_deg).abs() <= 1e-6, "{xml}");
-        assert!(
-            (attr_f64(&xml, "hae") - pos.alt_m.expect("alt present")).abs() <= 1e-6,
-            "{xml}"
-        );
-        // 既知 golden 値（十進固定小数・指数表記でない）。
+        assert_eq!(attr_f64(&xml, "hae"), 9_999_999.0);
+        assert!(xml.contains("alt_ref=MSL-uncorrected"), "{xml}");
+        assert!(xml.contains("alt_msl_m=488"), "{xml}");
         assert!(xml.contains("lat=\"47.397742\""), "{xml}");
         assert!(xml.contains("lon=\"8.545594\""), "{xml}");
-        assert!(xml.contains("hae=\"488.0\""), "{xml}");
-        // 注: X-NOWRITE の実強制は scripts/fitness/no_write_surface.sh（型に command/dispatch
-        //     経路が無いことを CI で機械検証）。e2e の !contains("command") は tautological
-        //     なので oracle として置かない（verify 指摘）。
     }
 
     /// テスト用: CoT XML から数値属性を抜く（round-trip 検証用・最小）。

@@ -16,7 +16,7 @@
 //! - MARK/Evidence は **S1 を書き直さず再利用**する。`musubi_core::{ObservationQuality,
 //!   QualityNote, derive_mark, seal_digest}` と `musubi_northbound::CotPublisher` を **そのまま**
 //!   呼ぶ＝USV 由来の異種 source が UAV-MAVLink と **同一 canonical node / 同一 COM PlatformState /
-//!   同一 MARK・digest・CoT パイプライン**に収束する（heterogeneous-input contract「一度つなぐだけで複数 C2」）。
+//!   同一 MARK・digest・CoT パイプライン**に収束する。
 //!
 //! §5 ガードレール:
 //! - read-only tap（[`ReadOnlyUsvTap`]・[`UsvManifest`] が egress_bytes=0・heartbeat 無し・

@@ -411,7 +411,7 @@ fn one_bit_meta_tamper_is_detected() {
 #[test]
 fn envelope_publishes_via_same_cot_publisher() {
     // The template's helper hands the sealed envelope to the shared CotPublisher and gets
-    // schema-valid CoT — proving connect-once → C2 without writing a serializer.
+    // schema-valid CoT through the shared publisher.
     let env = MyDeviceNormalizer::new()
         .normalize(&raw("my-device-01", GOLDEN_WIRE))
         .expect("normalizes");

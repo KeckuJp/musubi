@@ -1,9 +1,6 @@
 #![forbid(unsafe_code)]
-use crate::protocol::{Clock, Link, StoredEnvelope, hex, invalid};
-use musubi_core::{
-    store_and_forward::{LinkState, StoreAndForwardBuffer},
-    vector_clock::VectorClock,
-};
+use crate::protocol::{Clock, Link, Route, StoredEnvelope, hex, invalid};
+use musubi_core::vector_clock::{CausalRelation, VectorClock};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -24,12 +21,33 @@ pub struct Config {
 pub(crate) struct Item {
     pub envelope: StoredEnvelope,
     pub vc: Clock,
+    #[serde(default)]
+    pub route: Route,
     pub queued_ms: i64,
 }
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum ReplayEntry {
+    Receipt { key: [u8; 32], digest: String },
+    LegacyKey([u8; 32]),
+}
+
+impl ReplayEntry {
+    fn matches(&self, candidate: &[u8; 32], digest: &str) -> bool {
+        match self {
+            Self::Receipt {
+                key,
+                digest: stored,
+            } => key == candidate || stored == digest,
+            Self::LegacyKey(key) => key == candidate,
+        }
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 pub(crate) struct State {
     pub pending: VecDeque<Item>,
-    recent: VecDeque<[u8; 32]>,
+    recent: VecDeque<ReplayEntry>,
     pub link: Link,
     pub local_vc: Clock,
     duplicates_rejected: u64,
@@ -40,6 +58,7 @@ pub(crate) struct State {
 #[derive(Serialize, Deserialize)]
 pub(crate) enum Event {
     Push(Box<Item>, [u8; 32]),
+    LocalReceipt(Clock, [u8; 32], String),
     Duplicate,
     Link(Link),
     Drain,
@@ -221,16 +240,20 @@ impl DurableStoreAndForward {
         let s = &mut self.state;
         match event {
             Event::Push(item, key) => {
-                merge(&mut s.local_vc, &item.vc);
+                s.remember(
+                    &item.vc,
+                    key,
+                    item.envelope.content_digest().cloned(),
+                    self.config.replay_window_cap,
+                );
                 if s.pending.len() == self.config.capacity {
                     s.pending.pop_front();
                     s.evicted_total += 1;
                 }
-                if s.recent.len() == self.config.replay_window_cap {
-                    s.recent.pop_front();
-                }
-                s.recent.push_back(key);
                 s.pending.push_back(*item);
+            }
+            Event::LocalReceipt(vc, key, digest) => {
+                s.remember(&vc, key, Some(digest), self.config.replay_window_cap);
             }
             Event::Duplicate => s.duplicates_rejected += 1,
             Event::Link(link) => s.link = link,
@@ -245,11 +268,26 @@ impl DurableStoreAndForward {
             }
         }
     }
-    pub(crate) fn push(&mut self, mut item: Item, key: [u8; 32]) -> io::Result<&'static str> {
-        if self.state.recent.contains(&key) {
+    pub(crate) fn push(
+        &mut self,
+        item: Option<Item>,
+        vc: &Clock,
+        key: [u8; 32],
+        digest: &str,
+    ) -> io::Result<&'static str> {
+        if self
+            .state
+            .recent
+            .iter()
+            .any(|entry| entry.matches(&key, digest))
+        {
             self.commit(Event::Duplicate)?;
             return Ok("rejected_duplicate");
         }
+        let Some(mut item) = item else {
+            self.commit(Event::LocalReceipt(vc.clone(), key, digest.to_owned()))?;
+            return Ok("accepted");
+        };
         // Keep residence timestamps monotonic across wall-clock corrections for FIFO expiry.
         if let Some(last) = self.state.pending.back() {
             item.queued_ms = item.queued_ms.max(last.queued_ms);
@@ -281,36 +319,49 @@ impl DurableStoreAndForward {
         if self.state.link == Link::Down || self.state.pending.is_empty() {
             return Ok(json!({"ok":true,"items":[]}));
         }
-        // The durable queue has already applied the core replay key/window. A window
-        // of one admits this FIFO subsequence: eviction and expiry remove prefixes only.
-        let mut core = StoreAndForwardBuffer::with_capacity(LinkState::Up, self.config.capacity, 1);
-        let mut wires =
-            std::collections::HashMap::<(String, Clock), VecDeque<&StoredEnvelope>>::new();
-        for item in &self.state.pending {
-            let e = item.envelope.normalize()?;
-            let id = item
-                .envelope
-                .content_digest()
-                .ok_or_else(|| invalid("unsealed pending item"))?;
-            wires
-                .entry((id.clone(), item.vc.clone()))
-                .or_default()
-                .push_back(&item.envelope);
-            if core.push(e, VectorClock(item.vc.clone())).is_duplicate() {
-                return Err(invalid("inconsistent durable replay window"));
+        // Admission already checked replay history. Receive-only events can age a key
+        // out of that window between two adjacent outbound items with the same key.
+        let clocks: Vec<_> = self
+            .state
+            .pending
+            .iter()
+            .map(|i| VectorClock(i.vc.clone()))
+            .collect();
+        let mut predecessors = vec![0usize; clocks.len()];
+        let mut isolated = vec![clocks.len() > 1; clocks.len()];
+        for (i, clock) in clocks.iter().enumerate() {
+            for (j, other) in clocks[..i].iter().enumerate() {
+                match clock.relation(other) {
+                    CausalRelation::HappensAfter => predecessors[i] += 1,
+                    CausalRelation::HappensBefore => predecessors[j] += 1,
+                    CausalRelation::Equal => (),
+                    CausalRelation::Concurrent => continue,
+                }
+                isolated[i] = false;
+                isolated[j] = false;
             }
         }
-        let mut items = vec![];
-        for item in core.drain() {
-            let digest = hex(&item
-                .envelope()
-                .content_digest
-                .ok_or_else(|| invalid("missing core digest"))?);
-            let envelope = wires
-                .get_mut(&(digest.clone(), item.buffered.vc.0.clone()))
-                .and_then(VecDeque::pop_front)
-                .ok_or_else(|| invalid("missing wire envelope"))?;
-            items.push(json!({"envelope":envelope,"vc":item.buffered.vc.0,"content_digest":digest,"order_unknown":item.order_unknown}));
+        let mut items = Vec::with_capacity(clocks.len());
+        while items.len() < clocks.len() {
+            // Earliest arrival among items whose predecessors have all been emitted.
+            let i = predecessors
+                .iter()
+                .position(|&n| n == 0)
+                .ok_or_else(|| invalid("clock cycle"))?;
+            predecessors[i] = usize::MAX;
+            let item = &self.state.pending[i];
+            let mut wire = json!({"envelope":item.envelope,"vc":item.vc,"content_digest":item.envelope.content_digest(),"order_unknown":isolated[i],"hops":item.route.hops});
+            if let Some(cap) = item.route.max_hops {
+                wire["max_hops"] = cap.into();
+            }
+            items.push(wire);
+            for (j, count) in predecessors.iter_mut().enumerate() {
+                if *count != usize::MAX
+                    && clocks[i].relation(&clocks[j]) == CausalRelation::HappensBefore
+                {
+                    *count -= 1;
+                }
+            }
         }
         self.commit(Event::Drain)?;
         Ok(json!({"ok":true,"items":items}))
@@ -344,6 +395,22 @@ impl DurableStoreAndForward {
         d.wal.sync_all()?;
         self.failed = false;
         Ok(())
+    }
+}
+
+impl State {
+    fn remember(&mut self, vc: &Clock, key: [u8; 32], digest: Option<String>, cap: usize) {
+        merge(&mut self.local_vc, vc);
+        if self.recent.len() == cap {
+            self.recent.pop_front();
+        }
+        self.recent
+            .push_back(
+                digest.map_or(ReplayEntry::LegacyKey(key), |digest| ReplayEntry::Receipt {
+                    key,
+                    digest,
+                }),
+            );
     }
 }
 

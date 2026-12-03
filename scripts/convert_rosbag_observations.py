@@ -1002,7 +1002,7 @@ def gear_quantities(record):
     return {"vehicle_report_stamp_us": json_time({"header": {"stamp": record["stamp"], "frame_id": ""}}, "ros-battery-json"),
             "vehicle_gear_code": code, "vehicle_gear_name": GEAR_NAMES[code] if code < len(GEAR_NAMES) else None,
             "vehicle_gear_disposition": "NONE_REPORTED_NOT_GEAR_SELECTION" if code == 0 else
-                "DEFINED_GEAR_REPORTED_NOT_VERIFIED_ENGAGEMENT" if code < len(GEAR_NAMES) else "UNKNOWN_ENUM_RETAINED"}
+                "DEFINED_GEAR_REPORTED_PHYSICAL_GEAR_UNVERIFIED" if code < len(GEAR_NAMES) else "UNKNOWN_ENUM_RETAINED"}
 
 
 def transform_relation(topic):
@@ -2926,7 +2926,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tf-relation", action="store_true", help="add recorded TF topic and static/time-varying kind only for exact tf2_ros listener topics")
     parser.add_argument("--imu-reported-covariance", action="store_true", help="fixed ROS2 IMU row-major covariance values; unknown/absent remain unqualified")
-    parser.add_argument("--autoware-gear", action="store_true", help="fixed Autoware GearReport saved schema and enum; no physical engagement inference")
+    parser.add_argument("--autoware-gear", action="store_true", help="fixed Autoware GearReport saved schema and enum; physical gear unverified")
     parser.add_argument("input", type=Path)
     parser.add_argument("output_directory", type=Path)
     parser.add_argument("--ros1-noetic", action="store_true", help="saved uncompressed ROSbag1: fixed BatteryState/Imu, retain original Header.seq")

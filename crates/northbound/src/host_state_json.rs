@@ -20,6 +20,10 @@ impl EvidenceNdjsonPublisher {
 }
 
 impl NorthboundPublisher for EvidenceNdjsonPublisher {
+    fn carries_timestamps(&self) -> bool {
+        true
+    }
+
     fn dialect(&self) -> &str {
         "evidence-ndjson"
     }
@@ -38,6 +42,11 @@ impl NorthboundPublisher for EvidenceNdjsonPublisher {
         push_string(&mut output, &envelope.claim.claim_id);
         output.push_str(",\"confidence\":");
         push_f32(&mut output, envelope.claim.confidence);
+        output.push_str(",\"confidence_basis\":");
+        push_string(
+            &mut output,
+            crate::fmt_basis(envelope.claim.confidence_basis.as_ref()),
+        );
         output.push_str(",\"mark\":");
         push_mark(&mut output, &envelope.claim.mark);
         output.push_str("},\"classification\":");
@@ -60,6 +69,10 @@ impl MaintenanceHostStateNdjsonPublisher {
 }
 
 impl NorthboundPublisher for MaintenanceHostStateNdjsonPublisher {
+    fn carries_timestamps(&self) -> bool {
+        true
+    }
+
     fn dialect(&self) -> &str {
         "maintenance-host-state-ndjson"
     }
@@ -82,6 +95,11 @@ impl NorthboundPublisher for MaintenanceHostStateNdjsonPublisher {
         push_mark(&mut output, &envelope.claim.mark);
         output.push_str(",\"confidence\":");
         push_f32(&mut output, envelope.claim.confidence);
+        output.push_str(",\"confidence_basis\":");
+        push_string(
+            &mut output,
+            crate::fmt_basis(envelope.claim.confidence_basis.as_ref()),
+        );
         output.push_str("}\n");
         Ok(output.into_bytes())
     }
@@ -304,5 +322,72 @@ fn push_f32(output: &mut String, value: f32) {
         output.push_str(&value.to_string());
     } else {
         output.push_str("null");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_host_outputs_keep_basis_and_escape_free_text_on_one_line() {
+        use musubi_types::{Claim, ConfidenceBasis, MarkStatus, Timestamps};
+
+        let label = "<&>'\"\\\0\n";
+        let mut envelope = EvidenceEnvelope {
+            observation: ComObject::HostStateObservation(Box::new(HostStateObservation {
+                source_contract_id: label.into(),
+                host_id: label.into(),
+                sequence: 7,
+                timestamps: Timestamps {
+                    observed_at: None,
+                    received_at: 0,
+                    time_confidence: 0.2,
+                },
+                host: Default::default(),
+                network: BTreeMap::new(),
+            })),
+            claim: Claim {
+                claim_id: label.into(),
+                confidence: 0.5,
+                confidence_basis: None,
+                mark: Mark {
+                    status: MarkStatus::Degraded,
+                    reason_code: label.into(),
+                    provenance: vec![label.into()],
+                },
+            },
+            classification: None,
+            content_digest: None,
+            signature: None,
+            signer_id: None,
+            signed_at: None,
+            revocation_proof: None,
+            trust_annotations: None,
+        };
+
+        for (basis, token) in [
+            (None, "unspecified"),
+            (Some(ConfidenceBasis::AdapterAssigned), "adapter-assigned"),
+            (
+                Some(ConfidenceBasis::Measured {
+                    calibration_id: Some("local-registry-entry".into()),
+                }),
+                "measured",
+            ),
+        ] {
+            envelope.claim.confidence_basis = basis;
+            envelope = musubi_core::seal_digest(envelope);
+            for sink in [
+                &EvidenceNdjsonPublisher as &dyn NorthboundPublisher,
+                &MaintenanceHostStateNdjsonPublisher,
+            ] {
+                let json = String::from_utf8(sink.publish(&envelope).unwrap()).unwrap();
+                assert_eq!(json.lines().count(), 1);
+                assert!(json.contains(r#"<&>'\"\\\u0000\n"#));
+                assert!(json.contains(&format!(r#""confidence_basis":"{token}""#)));
+                assert!(!json.contains("local-registry-entry"));
+            }
+        }
     }
 }

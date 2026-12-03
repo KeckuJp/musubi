@@ -30,7 +30,7 @@ pub const DIALECT_CSV: &str = "generic-csv";
 pub const DIALECT_LEGACY: &str = "legacy-position-csv";
 
 /// [`EventCsvPublisher`] の列（`export.rs` と同じ「unknown を落とさない」方針）。
-pub const CSV_HEADER: &str = "seq,kind,asset_id,marker_id,at_utc,at_unix_ms,lat_deg,lon_deg,alt_m,mark_status,mark_reason_code,confidence,confidence_basis,provenance,evidence_digest8,headline";
+pub const CSV_HEADER: &str = "seq,kind,asset_id,marker_id,at_utc,at_unix_ms,lat_deg,lon_deg,alt_m,mark_status,mark_reason_code,confidence,confidence_basis,provenance,evidence_digest8,headline,observed_at_ms,observed_at_sub_ms_us,received_at_ms,time_confidence,synthetic_shift,display_offset_ms";
 /// [`LegacyPositionCsvPublisher`] の列（**MARK 列が無い**のがこの sink の性質）。
 pub const LEGACY_HEADER: &str = "marker_id,at_utc,lat_deg,lon_deg";
 
@@ -101,6 +101,10 @@ impl NorthboundPublisher for EventCsvPublisher<'_> {
         DIALECT_CSV
     }
 
+    fn carries_timestamps(&self) -> bool {
+        true
+    }
+
     fn capability(&self) -> DialectCapability {
         DialectCapability {
             carries_position: true,
@@ -108,6 +112,22 @@ impl NorthboundPublisher for EventCsvPublisher<'_> {
             // MARK は専用列に入る（注釈欄への埋め込みではない）。
             mark_via_native_annotation: false,
         }
+    }
+
+    fn publish_with_context(
+        &self,
+        envelope: &EvidenceEnvelope,
+        context: &musubi_northbound::PublishContext,
+    ) -> Result<Vec<u8>, PublishError> {
+        if context.delivered_at_ms.is_some()
+            || context.display_offset_ms != self.step.display_offset_ms
+        {
+            return Err(PublishError {
+                dialect: DIALECT_CSV.to_owned(),
+                reason: "inconsistent CSV presentation context".to_owned(),
+            });
+        }
+        self.publish(envelope)
     }
 
     fn publish(&self, envelope: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError> {
@@ -153,6 +173,21 @@ impl NorthboundPublisher for EventCsvPublisher<'_> {
             cell(&mark.provenance.join("|")),
             digest_cell(self.step),
             cell(&self.step.headline),
+            ps.timestamps
+                .observed_at
+                .map(|us| us.div_euclid(1000).to_string())
+                .unwrap_or_default(),
+            ps.timestamps
+                .observed_at
+                .map(|us| us.rem_euclid(1000).to_string())
+                .unwrap_or_default(),
+            ps.timestamps.received_at.to_string(),
+            ps.timestamps.time_confidence.to_string(),
+            self.step.display_offset_ms.is_some().to_string(),
+            self.step
+                .display_offset_ms
+                .map(|ms| ms.to_string())
+                .unwrap_or_default(),
         ]
         .join(",");
         Ok(format!("{row}\n").into_bytes())
@@ -178,6 +213,22 @@ impl NorthboundPublisher for LegacyPositionCsvPublisher {
     fn capability(&self) -> DialectCapability {
         // 位置だけ・MARK 欄なし。`fan_out` はこの宣言を見て非 OK envelope を WITHHELD にする。
         DialectCapability::position_only()
+    }
+
+    fn publish_with_context(
+        &self,
+        envelope: &EvidenceEnvelope,
+        context: &musubi_northbound::PublishContext,
+    ) -> Result<Vec<u8>, PublishError> {
+        if context.annotation.is_some() || context.delivered_at_ms.is_some() {
+            return Err(PublishError {
+                dialect: DIALECT_LEGACY.to_owned(),
+                reason: "legacy position CSV cannot represent annotations or delivery metadata"
+                    .to_owned(),
+            });
+        }
+        // The legacy table always uses the unshifted recording clock.
+        self.publish(envelope)
     }
 
     fn publish(&self, envelope: &EvidenceEnvelope) -> Result<Vec<u8>, PublishError> {

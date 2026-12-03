@@ -1,4 +1,6 @@
 """One request per connection. A lost drain response has an unknown delivery outcome."""
+from __future__ import annotations
+
 import ipaddress
 import json
 import os
@@ -7,6 +9,12 @@ import socket
 import subprocess
 import tempfile
 import time
+
+
+def _relay_fields(relay, hops, max_hops):
+    return {name: value for name, value in
+            (("relay", relay), ("hops", hops), ("max_hops", max_hops))
+            if value is not None}
 
 
 class MusubiNodeClient:
@@ -47,15 +55,20 @@ class MusubiNodeClient:
     def ingest(self, **observation):
         return self.request("ingest", **observation)
 
-    def receive(self, envelope, vc):
-        return self.request("receive", envelope=envelope, vc=vc)
+    def receive(self, envelope, vc, *, relay: bool | None = None,
+                hops: int | None = None, max_hops: int | None = None):
+        return self.request("receive", envelope=envelope, vc=vc,
+                            **_relay_fields(relay, hops, max_hops))
 
-    def ingest_profile(self, profile, *, source, received_at_ms, confidence=1.0):
+    def ingest_profile(self, profile, *, source, received_at_ms, confidence=1.0, vc=None):
+        clock = {} if vc is None else {"vc": vc}
         return self.request("ingest_profile", profile=profile, source=source,
-                            received_at_ms=received_at_ms, confidence=confidence)
+                            received_at_ms=received_at_ms, confidence=confidence, **clock)
 
-    def receive_profile(self, envelope, vc):
-        return self.request("receive_profile", envelope=envelope, vc=vc)
+    def receive_profile(self, envelope, vc, *, relay: bool | None = None,
+                        hops: int | None = None, max_hops: int | None = None):
+        return self.request("receive_profile", envelope=envelope, vc=vc,
+                            **_relay_fields(relay, hops, max_hops))
 
     def encode_profile_summary(self, envelope):
         return self.request("encode_profile_summary", envelope=envelope)
@@ -77,7 +90,8 @@ class MusubiNodeClient:
         return self.request("compact")
 
 
-def sync_drain_to_peer(source_client, target_client) -> dict:
+def sync_drain_to_peer(source_client, target_client, *, relay: bool | None = None,
+                       hops: int | None = None, max_hops: int | None = None) -> dict:
     """Relay one causal drain. Failed results retain the item for reconciliation.
 
     A transport failure after drain may leave peer acceptance unknown. Only
@@ -92,9 +106,14 @@ def sync_drain_to_peer(source_client, target_client) -> dict:
         envelope = item["envelope"]
         receive = (target_client.receive_profile if "vertical_profile" in envelope["observation"]
                    else target_client.receive)
+        # Zero is the protocol default. Keep ordinary first transfers compatible
+        # with peers that accept only an envelope and clock.
+        incoming_hops = (item.get("hops") or None) if hops is None else hops
+        fields = _relay_fields(relay, incoming_hops,
+                               item.get("max_hops") if max_hops is None else max_hops)
         try:
-            result = receive(envelope, item["vc"])
-        except (OSError, ValueError) as exc:
+            result = receive(envelope, item["vc"], **fields)
+        except (OSError, TypeError, ValueError) as exc:
             result = {"ok": False, "outcome": "unknown", "error": str(exc)}
         else:
             if result["ok"]:
@@ -110,7 +129,8 @@ def sync_drain_to_peer(source_client, target_client) -> dict:
 class MusubiNodeProcess:
     """Starts a local child. The context yields its ready-to-use client."""
     def __init__(self, binary=None, *, unix=None, listen=None, state_dir=None,
-                 capacity=None, replay_window_cap=None, retention_ms=None):
+                 capacity=None, replay_window_cap=None, retention_ms=None,
+                 node_id: str | None = None, default_relay: bool | None = None):
         self.client = MusubiNodeClient(unix, listen=listen)
         self.command = [os.fspath(binary or os.environ.get("MUSUBI_NODE_BIN", "musubi-node"))]
         if listen is None:
@@ -119,7 +139,9 @@ class MusubiNodeProcess:
             host, port = self.client.listen
             addr = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
             self.command.extend(["--listen", addr])
-        for flag, value in [("state-dir", state_dir), ("capacity", capacity),
+        if default_relay is False:
+            self.command.append("--no-relay")
+        for flag, value in [("node-id", node_id), ("state-dir", state_dir), ("capacity", capacity),
                             ("replay-window-cap", replay_window_cap), ("retention-ms", retention_ms)]:
             if value is not None:
                 self.command.extend(["--" + flag, str(value)])

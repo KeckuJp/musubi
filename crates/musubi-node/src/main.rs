@@ -26,6 +26,12 @@ struct Args {
     listen: Option<SocketAddr>,
     #[arg(long)]
     state_dir: Option<PathBuf>,
+    /// Vector clock component for locally originated observations.
+    #[arg(long, default_value = "local", value_parser = parse_node_id, allow_hyphen_values = true)]
+    node_id: String,
+    /// Keep received observations out of the outbound queue by default.
+    #[arg(long)]
+    no_relay: bool,
     #[arg(long,default_value_t=DEFAULT_CAPACITY)]
     capacity: usize,
     #[arg(long,default_value_t=DEFAULT_REPLAY_WINDOW)]
@@ -33,6 +39,20 @@ struct Args {
     #[arg(long)]
     retention_ms: Option<u64>,
 }
+fn parse_node_id(id: &str) -> Result<String, String> {
+    if id.is_empty()
+        || id.len() > 128
+        || id
+            .chars()
+            .any(|c| c == ';' || c.is_control() || c.is_whitespace())
+    {
+        return Err(
+            "node ID must be 1–128 bytes without semicolons, controls or whitespace".into(),
+        );
+    }
+    Ok(id.to_owned())
+}
+
 fn serve(mut stream: impl Read + Write, state: &Mutex<NodeState>) -> io::Result<()> {
     let mut line = vec![];
     BufReader::new((&mut stream).take(1_048_577)).read_until(b'\n', &mut line)?;
@@ -80,7 +100,7 @@ fn main() -> io::Result<()> {
             retention_ms: args.retention_ms,
         },
     )?;
-    let state = NodeState::new(store);
+    let state = NodeState::configured(store, args.node_id, !args.no_relay);
     let state = Arc::new(Mutex::new(state));
     let timeout = Some(Duration::from_secs(30));
     macro_rules! accept {
@@ -106,4 +126,25 @@ fn main() -> io::Result<()> {
         accept!(listener);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_validates_utf8_node_id() {
+        let limit = "é".repeat(64);
+        for invalid in [
+            "",
+            ";",
+            "two words",
+            "n\u{0001}",
+            "n\u{2003}",
+            &format!("{limit}a"),
+        ] {
+            assert!(Args::try_parse_from(["node", "--node-id", invalid]).is_err());
+        }
+        assert!(Args::try_parse_from(["node", "--node-id", &limit]).is_ok());
+    }
 }

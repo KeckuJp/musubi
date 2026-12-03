@@ -85,7 +85,7 @@ fn raw_centi_and_already_float_values_scale_once_at_common_output() {
         }
     }
     let row = report.observations.last().unwrap();
-    assert_eq!(value(row, "TEST.V"), FieldValue::I64(1234));
+    assert_eq!(value(row, "TEST.V"), FieldValue::F64(12.34));
     assert_eq!(
         value(row, "TEST.V.reported_unit_value"),
         FieldValue::F64(12.34)

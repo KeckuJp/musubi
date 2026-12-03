@@ -1,7 +1,6 @@
 """Independent saved-PCAP interval contract; authored bytes, no steering run.
 
-Written against base 6436325 and the frozen API contract, before implementation
-handoff. Supply the actual common reader explicitly; otherwise integration skips.
+Set the common reader path to exercise the integration cases.
 """
 import csv
 import hashlib

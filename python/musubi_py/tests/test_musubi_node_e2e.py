@@ -63,6 +63,8 @@ class NodeTest(unittest.TestCase):
                 obs = self.obs(3)
                 obs["lat_deg"] = value
                 self.assertEqual(c.ingest(**obs)["mark"], "INVALID")
+            for value in [-1, float("nan"), float("inf"), float("-inf")]:
+                self.assertEqual(c.ingest(**self.obs(3, sigma_m=value))["mark"], "INVALID")
             envelope = items[0]["envelope"]
             envelope["observation"]["lat_deg"] = 20
             self.assertEqual(c.receive(envelope, {})["mark"], "INVALID")
@@ -75,6 +77,23 @@ class NodeTest(unittest.TestCase):
         with MusubiNodeProcess(listen=endpoint) as c:
             self.assertFalse(c.health()["durable"])
             self.assertTrue(c.ingest(**self.obs(4))["ok"])
+
+    def test_three_node_hop_cap_and_overrides(self):
+        path = self.node.client.unix.with_name
+        with MusubiNodeProcess(unix=path("a"), node_id="A") as a, \
+                MusubiNodeProcess(unix=path("b"), node_id="B", default_relay=False) as b, \
+                MusubiNodeProcess(unix=path("c"), node_id="C") as c:
+            self.assertFalse(b.health()["default_relay"])
+            a.ingest(**self.obs(1))
+            first = sync_drain_to_peer(a, b, relay=True, max_hops=1)
+            self.assertTrue(first["results"][0]["relayed"])
+            second = sync_drain_to_peer(b, c)
+            self.assertFalse(second["results"][0]["relayed"])
+            self.assertEqual(c.drain()["items"], [])
+            self.assertEqual(c.ingest(**self.obs(2))["vc"], {"A": 1, "C": 1})
+            third = sync_drain_to_peer(c, b)
+            self.assertFalse(third["results"][0]["relayed"])
+            self.assertEqual(b.ingest(**self.obs(3))["vc"], {"A": 1, "B": 1, "C": 1})
 
     def test_profile_summary_and_mixed_peer_sync(self):
         peer_socket = self.node.client.unix.with_name("peer")
@@ -101,6 +120,27 @@ class NodeTest(unittest.TestCase):
 
 
 class RelayTest(unittest.TestCase):
+    def test_propagates_route_fields_and_retains_unsupported_items(self):
+        from unittest.mock import Mock
+        from musubi_py import MusubiNodeClient
+
+        src = Mock()
+        peer = MusubiNodeClient()
+        peer.request = Mock(return_value={"ok": True})
+        envelope = {"observation": {"vertical_profile": {}}}
+        item = {"envelope": envelope, "vc": {"A": 1}, "hops": 1, "max_hops": 2}
+        src.drain.return_value = {"ok": True, "items": [item]}
+        sync_drain_to_peer(src, peer, relay=False)
+        peer.request.assert_called_once_with("receive_profile", envelope=envelope,
+                                             vc={"A": 1}, relay=False, hops=1, max_hops=2)
+        peer.receive_profile = lambda envelope, vc: {"ok": True}
+        result = sync_drain_to_peer(src, peer)
+        self.assertEqual(result["results"][0]["item"], item)
+        self.assertEqual(result["results"][0]["outcome"], "unknown")
+        item.pop("max_hops")
+        item["hops"] = 0
+        self.assertEqual(sync_drain_to_peer(src, peer)["accepted"], 1)
+
     def test_rejected_and_uncertain_delivery_preserve_items(self):
         from unittest.mock import Mock
 

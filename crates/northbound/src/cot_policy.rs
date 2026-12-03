@@ -7,23 +7,11 @@
 //! file-output consumers）が **同じ関数**を呼ぶ
 //! （policy を 2 箇所へ写経しない＝drift させない）。
 //!
-//! # allow-list の定義（the bounded output policy）
-//!
-//! allow-list は「product が出すと宣言した型集合」＝[`cot_type`](crate::cot_type) が返しうる
-//! `a-u` / `a-u-A` / `a-u-S` / `a-u-G` の 4 つ。**lab（学習器具）の 4 型は product output の
-//! 適合基準ではない**ので持ち込まない。結果として allow-list は全て affiliation `u` であり、
-//! **contract(b)（affiliation 非断定）はここでも二重に固定される**——`a-f-*` / `a-h-*` は
-//! 「宣言外」として送出前に拒否される（allow-list は断定の入口を塞ぐ側にしか働かない）。
-//!
-//! # remarks の wire 文法と escape 由来の境界破壊（serializer policy で閉じる穴）
-//!
-//! `<remarks>` は `MARK:…;CONF:…;PROV:…;BASIS:…` の **`;` 区切り 4 フィールド**（contract）。
-//! ところが [`xml_escape_attr`](crate) は `&` → `&amp;` のように **`;` で終わる実体参照**を作るため、
-//! `reason_code` / `provenance` に `& < > "` が入ると **wire 上のフィールド境界が壊れる**。
-//! 既存の conformance `C-MARK-REASON` / `C-PROVENANCE` は `;` の直接混入しか見ておらず、この
-//! escape 由来の `;` は素通りする。よって remarks 側は escape に頼らず **実体参照の存在自体を拒否**
-//! し、トップレベル `;` がちょうど 3 個であることを強制する。
-//!
+//! Platform types carry an unknown affiliation and an explicit domain, including
+//! `a-u-X` for an undeclared domain. Derived annotations use a map marker.
+//! Remarks use four ordered fields. Provenance tokens percent-encode reserved
+//! delimiters and unsafe code points before XML serialization.
+
 //! # honest scope（over-claim 禁止）
 //!
 //! これは hand-rolled な **wire 検査**（zero-dep・AGENTS.md §3）であって XML parser でも XSD
@@ -37,7 +25,8 @@ use crate::wire_policy::{
 };
 
 /// product が出すと宣言した `CoT` event type の全集合（serializer policy 裁定 A）。
-pub const DECLARED_COT_TYPES: [&str; 4] = ["a-u", "a-u-A", "a-u-S", "a-u-G"];
+pub const DECLARED_COT_TYPES: [&str; 5] =
+    ["a-u-X", "a-u-A", "a-u-S", "a-u-G", crate::ANNOTATION_TYPE];
 /// `<detail>` 直下に出すと宣言した子要素名（現行は `<remarks>` のみ）。
 pub const DECLARED_DETAIL_TAGS: [&str; 1] = ["remarks"];
 /// `<remarks>` の 4 フィールド固定 prefix（順序も固定・contract のワイヤ文法契約）。
@@ -67,36 +56,61 @@ pub const MAX_REMARKS_WIRE_CHARS: usize = 1_024;
 pub enum CotPolicyViolation {
     /// wire bytes が UTF-8 でない（宣言 encoding と不一致）。
     NotUtf8,
+    InvalidGeometryOrTime,
     /// event 全体が [`MAX_EVENT_BYTES`] を超える。
-    EventTooLarge { bytes: usize },
+    EventTooLarge {
+        bytes: usize,
+    },
     /// `<event>` 要素が無い。
     NoEventElement,
     /// `<event>` の必須属性が無い。
     MissingAttr(&'static str),
     /// [`DECLARED_COT_TYPES`] に無い type（command-shaped `t-*`・非 atom・affiliation 断定を含む）。
-    UndeclaredType { found: String },
+    UndeclaredType {
+        found: String,
+    },
     /// comment / DOCTYPE / CDATA / 2 つ目以降の processing instruction。
-    ProhibitedMarkup { found: &'static str },
+    ProhibitedMarkup {
+        found: &'static str,
+    },
     /// [`DECLARED_ENTITIES`] 以外の実体参照（数値参照・任意 entity・remarks 内の実体参照）。
-    UndeclaredEntity { found: String },
+    UndeclaredEntity {
+        found: String,
+    },
     /// `<detail>` 要素が無い。
     NoDetailElement,
     /// `<detail>` 直下に `<remarks>` が無い。
     NoRemarksElement,
     /// [`DECLARED_DETAIL_TAGS`] に無い detail 子要素。
-    UndeclaredDetailTag { found: String },
+    UndeclaredDetailTag {
+        found: String,
+    },
     /// `<detail>` 直下の子要素数がちょうど 1 でない。
-    DetailChildCount { found: usize },
+    DetailChildCount {
+        found: usize,
+    },
     /// remarks のトップレベル `;` 区切りフィールド数が 4 でない。
-    RemarksFieldCount { found: usize },
+    RemarksFieldCount {
+        found: usize,
+    },
     /// remarks のフィールド prefix／順序が [`DECLARED_REMARKS_PREFIXES`] と違う。
-    RemarksPrefix { index: usize, found: String },
+    RemarksPrefix {
+        index: usize,
+        found: String,
+    },
     /// [`DECLARED_BASIS_TOKENS`] に無い BASIS token。
-    UndeclaredBasis { found: String },
+    UndeclaredBasis {
+        found: String,
+    },
     /// `CONF:` が固定 2 桁小数でない（科学表記・NaN・負値）。
-    MalformedConfidence { found: String },
+    MalformedConfidence {
+        found: String,
+    },
     /// 外部由来 field に危険符号点（C0/C1・DEL・bidi・zero-width・BOM）。
-    DisallowedCodepoint { field: &'static str, codepoint: u32 },
+    DisallowedCodepoint {
+        field: &'static str,
+        codepoint: u32,
+    },
     /// 外部由来 field が上限文字数を超える（黙って切り詰めない）。
     FieldTooLong {
         field: &'static str,
@@ -110,6 +124,7 @@ pub enum CotPolicyViolation {
 impl fmt::Display for CotPolicyViolation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidGeometryOrTime => write!(f, "invalid-geometry-or-time"),
             Self::NotUtf8 => write!(f, "not-utf8"),
             Self::EventTooLarge { bytes } => {
                 write!(f, "event-too-large:{bytes}:max={MAX_EVENT_BYTES}")
@@ -184,10 +199,33 @@ pub fn check_cot_event_bytes(bytes: &[u8]) -> Result<(), CotPolicyViolation> {
     let detail = detail_inner(xml).ok_or(CotPolicyViolation::NoDetailElement)?;
     check_detail_children(detail)?;
 
+    let point = open_tag(xml, "point").ok_or(CotPolicyViolation::InvalidGeometryOrTime)?;
+    let geometry_ok = wire_policy::valid_xy(point, "lat", "lon")
+        && attr(point, "hae")
+            .and_then(|raw| raw.parse::<f64>().ok())
+            .is_some_and(|v| v == crate::CE_LE_UNKNOWN || (-12_000.0..=100_000.0).contains(&v));
+    let times_ok = ["time", "start", "stale"]
+        .iter()
+        .all(|name| attr(event, name).is_some_and(wire_policy::valid_utc))
+        && attr(event, "stale") > attr(event, "start");
+    if !geometry_ok || !times_ok {
+        return Err(CotPolicyViolation::InvalidGeometryOrTime);
+    }
     // (4) remarks の 4 フィールド文法と、そこへ入る外部由来文字列。
     let remarks = element_text(detail, "remarks").ok_or(CotPolicyViolation::NoRemarksElement)?;
     check_wire_field("remarks", remarks, MAX_REMARKS_WIRE_CHARS)?;
-    check_remarks_grammar(remarks)
+    check_remarks_grammar(remarks)?;
+    if !wire_policy::has_element_sequence(
+        xml,
+        &[
+            "event", "point/", "detail", "remarks", "/remarks", "/detail", "/event",
+        ],
+    ) {
+        return Err(CotPolicyViolation::ProhibitedMarkup {
+            found: "element-sequence",
+        });
+    }
+    Ok(())
 }
 
 /// 宣言していない markup（comment／DOCTYPE／CDATA／2 つ目以降の PI／未宣言実体参照）を弾く。
@@ -205,10 +243,10 @@ fn check_markup_floor(xml: &str) -> Result<(), CotPolicyViolation> {
 
 /// `<detail>` の内側（開始タグ直後〜`</detail>` 直前）。
 fn detail_inner(xml: &str) -> Option<&str> {
-    let start = xml.find("<detail")?;
-    let head_end = xml[start..].find('>')? + start + 1;
-    let end = xml[head_end..].find("</detail>")? + head_end;
-    Some(&xml[head_end..end])
+    let opening = open_tag(xml, "detail")?;
+    let (_, rest) = xml.split_once(opening)?;
+    let (inner, tail) = rest.split_once("</detail>")?;
+    (!tail.contains("</detail>")).then_some(inner)
 }
 
 /// `<detail>` 直下に現れてよい tag が [`DECLARED_DETAIL_TAGS`] だけで、かつ 1 個であること。
@@ -313,7 +351,7 @@ mod tests {
     fn declared_baseline() -> String {
         [
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
-            "<event version=\"2.0\" uid=\"my-device-01\" type=\"a-u\" how=\"m-g\" ",
+            "<event version=\"2.0\" uid=\"my-device-01\" type=\"a-u-X\" how=\"m-g\" ",
             "time=\"1970-01-01T00:00:00.000Z\" start=\"1970-01-01T00:00:00.000Z\" ",
             "stale=\"1970-01-01T00:00:15.000Z\">\n  ",
             "<point lat=\"35.6586\" lon=\"139.7454\" hae=\"12.0\" ce=\"9999999.0\" le=\"9999999.0\"/>\n  ",
@@ -329,6 +367,16 @@ mod tests {
     }
 
     #[test]
+    fn mandatory_opening_tags_have_exact_names_and_occur_once() {
+        let xml = declared_baseline();
+        for name in ["event", "point", "detail"] {
+            let open = format!("<{name}");
+            assert!(check(&xml.replace(&open, &format!("<{name}Extra"))).is_err());
+            assert!(check(&xml.replace(&open, &format!("<{name}/><{name}"))).is_err());
+        }
+    }
+
+    #[test]
     fn declared_baseline_passes() {
         assert_eq!(check(&declared_baseline()), Ok(()));
     }
@@ -336,7 +384,7 @@ mod tests {
     #[test]
     fn command_shaped_type_is_refused() {
         // §5 原則 1 の接地点: tasking/command 形の type は product が宣言していない。
-        let xml = declared_baseline().replace("type=\"a-u\"", "type=\"t-x-c-c\"");
+        let xml = declared_baseline().replace("type=\"a-u-X\"", "type=\"t-x-c-c\"");
         assert_eq!(
             check(&xml),
             Err(CotPolicyViolation::UndeclaredType {
@@ -347,7 +395,7 @@ mod tests {
 
     #[test]
     fn non_atom_type_is_refused() {
-        let xml = declared_baseline().replace("type=\"a-u\"", "type=\"b-m-p-s-p-loc\"");
+        let xml = declared_baseline().replace("type=\"a-u-X\"", "type=\"b-m-p-s-p-loc\"");
         assert!(matches!(
             check(&xml),
             Err(CotPolicyViolation::UndeclaredType { .. })
@@ -359,7 +407,7 @@ mod tests {
         // serializer policy 裁定 A の pin: lab の 4 型は **学習器具専用の安全制御**であって product output の
         // 適合基準ではない。product 側 allow-list に入っていないことを固定する。
         for lab in ["a-f-A-M-F", "a-u-A-M-F", "a-h-G-U-C", "a-f-G-U-C"] {
-            let xml = declared_baseline().replace("type=\"a-u\"", &format!("type=\"{lab}\""));
+            let xml = declared_baseline().replace("type=\"a-u-X\"", &format!("type=\"{lab}\""));
             assert!(
                 matches!(check(&xml), Err(CotPolicyViolation::UndeclaredType { .. })),
                 "lab type {lab} must not be a product type"
@@ -371,14 +419,17 @@ mod tests {
     fn affiliation_asserting_types_are_refused() {
         // contract(b): allow-list は affiliation 断定の入口を塞ぐ側にしか働かない。
         for asserted in ["a-f-G", "a-h-A", "a-n-S", "a-f", "a-h"] {
-            let xml = declared_baseline().replace("type=\"a-u\"", &format!("type=\"{asserted}\""));
+            let xml =
+                declared_baseline().replace("type=\"a-u-X\"", &format!("type=\"{asserted}\""));
             assert!(
                 matches!(check(&xml), Err(CotPolicyViolation::UndeclaredType { .. })),
                 "affiliation-asserting type {asserted} must be refused"
             );
         }
         assert!(
-            DECLARED_COT_TYPES.iter().all(|t| t.starts_with("a-u")),
+            DECLARED_COT_TYPES
+                .iter()
+                .all(|t| t.starts_with("a-u") || *t == crate::ANNOTATION_TYPE),
             "every declared type must keep affiliation unknown: {DECLARED_COT_TYPES:?}"
         );
     }
@@ -619,11 +670,11 @@ mod tests {
             Err(CotPolicyViolation::MissingAttr("type"))
         );
         assert_eq!(
-            check_cot_event_bytes(b"<event type=\"a-u\"/>"),
+            check_cot_event_bytes(b"<event type=\"a-u-X\"/>"),
             Err(CotPolicyViolation::MissingAttr("uid"))
         );
         assert_eq!(
-            check_cot_event_bytes(b"<event type=\"a-u\" uid=\"a\"/>"),
+            check_cot_event_bytes(b"<event type=\"a-u-X\" uid=\"a\"/>"),
             Err(CotPolicyViolation::NoDetailElement)
         );
     }

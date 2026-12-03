@@ -82,7 +82,7 @@ class RcoutContract(unittest.TestCase):
                     self.assertEqual(fields["source_document_sha256"],
                                      "sha256:" + hashlib.sha256(native).hexdigest())
                     for channel in range(1, 15):
-                        name = f"rcout_c{channel}_reported_s"
+                        name = f"rcout_channel{channel}_reported_s"
                         expected = records[index * 2]["data"][f"C{channel}"] / 1e6
                         self.assertAlmostEqual(fields[name], expected, places=12)
                         self.assertIn("s_reported", common["profile_units"][name])
@@ -90,7 +90,7 @@ class RcoutContract(unittest.TestCase):
                     self.assertEqual(retained, records[index * 2])
                     self.assertIn("NOT_PHYSICAL_SERVO_POSITION", fields["rcout_value_basis"])
                     self.assertIn("NOT_ALL_CHANNELS_VALID", fields["rcout_channel_basis"])
-                self.assertEqual(observations[0]["fields"]["rcout_c1_reported_s"], 0)
+                self.assertEqual(observations[0]["fields"]["rcout_channel1_reported_s"], 0)
 
     def test_bad_declaration_shape_values_and_reset_are_not_zero_filled(self):
         module = self.module

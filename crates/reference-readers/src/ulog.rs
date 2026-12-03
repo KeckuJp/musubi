@@ -1,5 +1,6 @@
-use musubi_reference_types::{ChannelId, FamilyProfile};
+use musubi_reference_types::{ChannelId, ClockBasis, FamilyProfile};
 
+use crate::flight_log::{FlightLogLimits, TruncatedTail, VersionEntry, describe_measurement};
 use crate::{FieldValue, Observation, ProfileReader, ReadError, observation};
 
 /// PX4 `.ulg` reader。
@@ -16,6 +17,10 @@ pub struct UnsupportedRecord {
 
 #[derive(Debug)]
 pub struct ReadReport {
+    pub truncated_tail: Option<TruncatedTail>,
+    pub firmware_versions: Vec<VersionEntry>,
+    /// Complete non-observation messages, including I/M/P/C, in file order.
+    pub metadata_records: Vec<UnsupportedRecord>,
     /// D observations belong to this explicitly selected uORB instance.
     pub selected_multi_id: u8,
     pub observations: Vec<Observation>,
@@ -26,10 +31,21 @@ pub struct ReadReport {
 
 const MAGIC: [u8; 7] = [0x55, 0x4C, 0x6F, 0x67, 0x01, 0x12, 0x35];
 
-fn text_field(bytes: &[u8], offset: usize) -> Result<&str, ReadError> {
+fn info_parts(p: &[u8], offset: usize) -> Result<(&str, &[u8]), ReadError> {
+    let (key, value) = p
+        .split_first()
+        .and_then(|(&n, rest)| rest.split_at_checked(usize::from(n)))
+        .ok_or_else(|| ReadError::Malformed {
+            offset,
+            what: "ULog I: incomplete info key".into(),
+        })?;
+    Ok((text_field(key, offset, b'I')?, value))
+}
+
+fn text_field(bytes: &[u8], offset: usize, kind: u8) -> Result<&str, ReadError> {
     std::str::from_utf8(bytes).map_err(|_| ReadError::Malformed {
         offset,
-        what: "invalid UTF-8 in ULog text; refusing replacement".into(),
+        what: format!("ULog type {kind:#04x}: invalid UTF-8 before the end of text"),
     })
 }
 
@@ -69,13 +85,58 @@ fn decode_scalar(ty: &str, b: &[u8]) -> FieldValue {
     }
 }
 
+/// PX4 BatteryStatus.msg declares -1 for missing current, 0 for missing voltage,
+/// and [0,1] for remaining capacity. Signed current is meaningful otherwise.
+fn normalize_battery(
+    field: &Field,
+    key: &str,
+    value: &mut FieldValue,
+    fields: &mut Vec<(String, FieldValue)>,
+) {
+    let (unit, alias) = match (field.name.as_str(), field.ty.as_str()) {
+        ("current_a", "float") => ("A", Some("battery_current_a")),
+        ("current_average_a", "float") => ("A", None),
+        ("remaining", "float") => ("1", Some("battery_remaining_fraction")),
+        ("voltage_v", "float") => ("V", Some("battery_voltage_v")),
+        ("temperature", "float") => ("degC", Some("battery_temperature_k")),
+        ("discharged_mah", "float") => ("mAh", None),
+        ("time_remaining_s", "float") => ("s", None),
+        ("scale", "float") | ("cell_count", "uint8_t") => ("1", None),
+        _ => return,
+    };
+    let number = value.as_f64().filter(|&n| match field.name.as_str() {
+        "current_a" | "current_average_a" => n != -1.0,
+        "remaining" => (0.0..=1.0).contains(&n),
+        "voltage_v" | "cell_count" => n > 0.0,
+        "discharged_mah" | "time_remaining_s" => n >= 0.0,
+        "scale" => n >= 1.0,
+        _ => true,
+    });
+    if number.is_none() {
+        *value = FieldValue::Blank;
+    }
+    describe_measurement(fields, key, unit, number.is_some());
+    if let Some(alias) = alias {
+        let (unit, number) = if alias == "battery_temperature_k" {
+            ("K", number.map(|n| n + 273.15))
+        } else {
+            (unit, number)
+        };
+        fields.push((
+            alias.into(),
+            number.map_or(FieldValue::Blank, FieldValue::F64),
+        ));
+        describe_measurement(fields, alias, unit, number.is_some());
+    }
+}
+
 fn parse_format(def: &str) -> Option<(String, Vec<Field>)> {
     let (name, rest) = def.split_once(':')?;
     let mut fields = Vec::new();
     for item in rest.split(';').filter(|s| !s.is_empty()) {
         let (ty, fname) = item.trim().split_once(' ')?;
         let (ty, count) = match ty.split_once('[') {
-            Some((t, n)) => (t.to_string(), n.trim_end_matches(']').parse().ok()?),
+            Some((t, n)) => (t.to_string(), n.strip_suffix(']')?.parse().ok()?),
             None => (ty.to_string(), 1),
         };
         fields.push(Field {
@@ -88,20 +149,25 @@ fn parse_format(def: &str) -> Option<(String, Vec<Field>)> {
     Some((name.to_string(), fields))
 }
 
-fn flatten_fields(fields: &[Field], formats: &[(String, Vec<Field>)]) -> Option<Vec<Field>> {
+type Formats = std::collections::BTreeMap<String, Vec<Field>>;
+
+fn flatten_fields(fields: &[Field], formats: &Formats) -> Option<Vec<Field>> {
     fn expand(
         fields: &[Field],
-        formats: &[(String, Vec<Field>)],
+        formats: &Formats,
         prefix: &str,
         depth: usize,
         remaining: &mut usize,
         out: &mut Vec<Field>,
     ) -> Option<()> {
-        if depth > 8 {
+        if depth > 8 || fields.is_empty() {
             return None;
         }
         for field in fields {
             if field.count == 0 || field.count > 4096 {
+                return None;
+            }
+            if prefix.len() + field.name.len() > 1024 {
                 return None;
             }
             let name = format!("{prefix}{}", field.name);
@@ -113,7 +179,7 @@ fn flatten_fields(fields: &[Field], formats: &[(String, Vec<Field>)]) -> Option<
                 flat.top_level = depth == 0;
                 out.push(flat);
             } else {
-                let nested = &formats.iter().find(|(name, _)| name == &field.ty)?.1;
+                let nested = formats.get(&field.ty)?;
                 for index in 0..field.count {
                     let child = if field.count == 1 {
                         format!("{name}.")
@@ -151,11 +217,16 @@ impl ProfileReader for Px4UlgReader {
     }
     fn read(&self, profile: &FamilyProfile, bytes: &[u8]) -> Result<Vec<Observation>, ReadError> {
         let report = self.read_report(profile, bytes)?;
-        if !report.unsupported_records.is_empty() {
+        if let Some(record) = report
+            .unsupported_records
+            .iter()
+            .find(|r| r.reason != "unselected instance")
+        {
             return Err(ReadError::UnsupportedFormat {
-                format:
-                    "ULog contains unsupported records; use read_report or a qualified exporter"
-                        .into(),
+                format: format!(
+                    "ULog D at byte {}: {}; inspect read_report",
+                    record.offset, record.reason
+                ),
             });
         }
         Ok(report.observations)
@@ -163,7 +234,7 @@ impl ProfileReader for Px4UlgReader {
 }
 
 impl Px4UlgReader {
-    /// Partial results require explicit report handling; `read` refuses hidden omissions.
+    /// Includes metadata, skipped subscriptions and any incomplete tail.
     pub fn read_report(
         &self,
         profile: &FamilyProfile,
@@ -180,10 +251,44 @@ impl Px4UlgReader {
         bytes: &[u8],
         selected_multi_id: u8,
     ) -> Result<ReadReport, ReadError> {
+        self.read_instance_report_with_limits(
+            profile,
+            bytes,
+            selected_multi_id,
+            FlightLogLimits::default(),
+        )
+    }
+
+    pub fn read_report_with_limits(
+        &self,
+        profile: &FamilyProfile,
+        bytes: &[u8],
+        limits: FlightLogLimits,
+    ) -> Result<ReadReport, ReadError> {
+        self.read_instance_report_with_limits(profile, bytes, 0, limits)
+    }
+
+    pub fn read_instance_report_with_limits(
+        &self,
+        profile: &FamilyProfile,
+        bytes: &[u8],
+        selected_multi_id: u8,
+        limits: FlightLogLimits,
+    ) -> Result<ReadReport, ReadError> {
+        limits.check_file(bytes.len(), "ULog")?;
+        let mut profile = profile.clone();
+        profile.default_clock_basis = ClockBasis::BootRelative;
+        let profile = &profile;
         if profile.format != "px4_ulog" {
             return Err(ReadError::Profile("expected px4_ulog profile".into()));
         }
-        if bytes.len() < 16 || bytes[..7] != MAGIC {
+        if bytes.len() < 16 {
+            return Err(ReadError::Malformed {
+                offset: bytes.len(),
+                what: "ULog header: expected 16 bytes before the first message".into(),
+            });
+        }
+        if bytes[..7] != MAGIC {
             return Err(ReadError::Malformed {
                 offset: 0,
                 what: "not a ULog file (bad magic)".into(),
@@ -191,48 +296,69 @@ impl Px4UlgReader {
         }
         if bytes[7] != 1 {
             return Err(ReadError::UnsupportedFormat {
-                format: "ULog version other than 1".into(),
+                format: format!(
+                    "ULog header at byte 7: unsupported version {}; use a version-compatible reader",
+                    bytes[7]
+                ),
             });
         }
-        let mut formats: Vec<(String, Vec<Field>)> = Vec::new();
-        let mut subs: Vec<Option<(String, Vec<Field>)>> = vec![None; 65_536];
+        let mut formats = Formats::new();
+        let mut subs: Vec<Option<String>> = vec![None; 65_536];
+        let mut unselected = vec![false; 65_536];
+        let mut firmware_versions = Vec::new();
+        let mut metadata_records = Vec::new();
+        let mut count = 0;
+        let mut field_bytes = 0;
         let mut last_timestamp = vec![None; 65_536];
         let mut out = Vec::new();
         let mut unsupported_records = Vec::new();
         let mut data_records = 0;
         let mut decoded_data_records = 0;
         let mut off = 16usize;
+        let nonpadding_end = bytes.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
         while off + 3 <= bytes.len() {
+            if off >= nonpadding_end {
+                break;
+            }
             let size = usize::from(u16::from_le_bytes([bytes[off], bytes[off + 1]]));
             let ty = bytes[off + 2];
             let start = off + 3;
             let end = start + size;
             if end > bytes.len() {
-                return Err(ReadError::Malformed {
-                    offset: off,
-                    what: format!("message '{}' exceeds file", ty as char),
-                });
+                break;
             }
+            limits.check_record(count, off, ty)?;
+            count += 1;
             let p = &bytes[start..end];
             match ty {
                 b'B' => {
                     if p.len() < 40 {
                         return Err(ReadError::Malformed {
                             offset: off,
-                            what: "short flag-bits message".into(),
+                            what: "ULog B: short flag-bits message".into(),
                         });
                     }
                     if p[8..16].iter().any(|v| *v != 0) || p[16..40].iter().any(|v| *v != 0) {
                         return Err(ReadError::UnsupportedFormat {
-                            format: "ULog incompatibility flags or appended segments".into(),
+                            format: format!(
+                                "ULog B at byte {off}: incompatibility flags or appended segments require a compatible reader"
+                            ),
                         });
                     }
                 }
                 b'F' => {
-                    let def = text_field(p, off)?;
-                    if let Some(f) = parse_format(def) {
-                        formats.push(f);
-                    }
+                    let def = text_field(p, off, ty)?;
+                    let (name, definition) = parse_format(def)
+                        .filter(|(name, fields)| {
+                            !name.is_empty() && name.len() <= 255 && !fields.is_empty()
+                        })
+                        .ok_or_else(|| ReadError::Malformed {
+                            offset: off,
+                            what:
+                                "ULog F: invalid format definition or topic name exceeds 255 bytes"
+                                    .into(),
+                        })?;
+                    formats.entry(name).or_insert(definition);
                 }
                 b'A' => {
                     if p.len() < 3 {
@@ -244,25 +370,21 @@ impl Px4UlgReader {
                     let multi_id = p[0];
                     let msg_id = usize::from(u16::from_le_bytes([p[1], p[2]]));
                     last_timestamp[msg_id] = None;
-                    let name = text_field(&p[3..], off)?.to_owned();
-                    if multi_id == selected_multi_id
-                        && let Some(f) = formats.iter().find(|(n, _)| *n == name)
-                    {
-                        subs[msg_id] = Some(f.clone());
-                    } else {
-                        // Never reuse an earlier binding when an ID is reintroduced unsupported.
-                        subs[msg_id] = None;
-                    }
+                    let name = text_field(&p[3..], off, ty)?.to_owned();
+                    unselected[msg_id] = multi_id != selected_multi_id;
+                    subs[msg_id] = (multi_id == selected_multi_id && formats.contains_key(&name))
+                        .then_some(name);
                 }
                 b'R' => {
                     if p.len() != 2 {
                         return Err(ReadError::Malformed {
                             offset: off,
-                            what: "invalid remove-subscription message".into(),
+                            what: "ULog R: invalid remove-subscription message".into(),
                         });
                     }
                     let msg_id = usize::from(u16::from_le_bytes([p[0], p[1]]));
                     subs[msg_id] = None;
+                    unselected[msg_id] = false;
                     last_timestamp[msg_id] = None;
                 }
                 b'D' => {
@@ -274,10 +396,17 @@ impl Px4UlgReader {
                         });
                     }
                     let msg_id = usize::from(u16::from_le_bytes([p[0], p[1]]));
-                    let Some((topic, definition)) = &subs[msg_id] else {
+                    let Some((topic, definition)) = subs[msg_id]
+                        .as_ref()
+                        .and_then(|name| formats.get_key_value(name))
+                    else {
                         unsupported_records.push(UnsupportedRecord {
                             offset: off,
-                            reason: "unresolved or unselected-instance subscription",
+                            reason: if unselected[msg_id] {
+                                "unselected instance"
+                            } else {
+                                "unresolved subscription"
+                            },
                             bytes: bytes[off..end].to_vec(),
                         });
                         off = end;
@@ -317,7 +446,7 @@ impl Px4UlgReader {
                             else {
                                 return Err(ReadError::Malformed {
                                     offset: off,
-                                    what: "truncated ULog padding field".into(),
+                                    what: "ULog D: truncated padding field".into(),
                                 });
                             };
                             pos = end;
@@ -329,12 +458,22 @@ impl Px4UlgReader {
                             else {
                                 return Err(ReadError::Malformed {
                                     offset: off,
-                                    what: "truncated ULog char field".into(),
+                                    what: "ULog D: truncated char field".into(),
                                 });
                             };
                             vals.push((
                                 format!("{topic}.{}", f.name),
-                                FieldValue::Text(text_field(&body[pos..end], off)?.to_owned()),
+                                FieldValue::Text(
+                                    text_field(
+                                        body[pos..end]
+                                            .split(|b| *b == 0)
+                                            .next()
+                                            .unwrap_or_default(),
+                                        off,
+                                        ty,
+                                    )?
+                                    .to_owned(),
+                                ),
                             ));
                             pos += f.count;
                             continue;
@@ -343,7 +482,7 @@ impl Px4UlgReader {
                             if pos + n > body.len() {
                                 return Err(ReadError::Malformed {
                                     offset: off,
-                                    what: "truncated ULog scalar field".into(),
+                                    what: "ULog D: truncated scalar field".into(),
                                 });
                             }
                             if f.ty == "uint64_t"
@@ -355,13 +494,14 @@ impl Px4UlgReader {
                             {
                                 return Err(ReadError::Malformed {
                                     offset: off,
-                                    what: "ULog uint64 exceeds common signed integer range".into(),
+                                    what: "ULog D: uint64 exceeds common signed integer range"
+                                        .into(),
                                 });
                             }
                             if f.ty == "bool" && body[pos] > 1 {
                                 return Err(ReadError::Malformed {
                                     offset: off,
-                                    what: "ULog bool must be zero or one".into(),
+                                    what: "ULog D: bool must be zero or one".into(),
                                 });
                             }
                             let key = if f.count == 1 {
@@ -369,7 +509,11 @@ impl Px4UlgReader {
                             } else {
                                 format!("{topic}.{}[{i}]", f.name)
                             };
-                            vals.push((key, decode_scalar(&f.ty, &body[pos..pos + n])));
+                            let mut value = decode_scalar(&f.ty, &body[pos..pos + n]);
+                            if topic == "battery_status" && f.count == 1 {
+                                normalize_battery(f, &key, &mut value, &mut vals);
+                            }
+                            vals.push((key, value));
                             pos += n;
                         }
                     }
@@ -392,7 +536,7 @@ impl Px4UlgReader {
                     {
                         return Err(ReadError::Malformed {
                             offset: off,
-                            what: "ULog field collision or trailing data".into(),
+                            what: "ULog D: field collision or trailing data".into(),
                         });
                     }
                     if fields.iter().filter(|f| f.name == "timestamp").count() != 1
@@ -402,7 +546,7 @@ impl Px4UlgReader {
                     {
                         return Err(ReadError::Malformed {
                             offset: off,
-                            what: "ULog data requires one uint64 timestamp".into(),
+                            what: "ULog D requires one uint64 timestamp".into(),
                         });
                     }
                     let t_us = vals
@@ -414,12 +558,12 @@ impl Px4UlgReader {
                         })
                         .ok_or_else(|| ReadError::Malformed {
                             offset: off,
-                            what: "missing ULog timestamp value".into(),
+                            what: "ULog D: missing timestamp value".into(),
                         })?;
                     if last_timestamp[msg_id].is_some_and(|previous| t_us < previous) {
                         return Err(ReadError::Malformed {
                             offset: off,
-                            what: "decreasing subscription timestamp".into(),
+                            what: "ULog D: decreasing subscription timestamp".into(),
                         });
                     }
                     last_timestamp[msg_id] = Some(t_us);
@@ -442,6 +586,7 @@ impl Px4UlgReader {
                     } else {
                         None
                     };
+                    limits.charge_fields(&mut field_bytes, &vals, off, ty)?;
                     let mut o = observation(profile, t_us / 1000, channel, vals.clone(), stale);
                     o.t_boot_us = Some(t_us.max(0) as u64);
                     o.anchor_unix_us = anchor;
@@ -458,6 +603,7 @@ impl Px4UlgReader {
                             })
                             .cloned()
                             .collect();
+                        limits.charge_fields(&mut field_bytes, &link, off, ty)?;
                         let mut l =
                             observation(profile, t_us / 1000, ChannelId::LinkStats, link, stale);
                         l.t_boot_us = Some(t_us.max(0) as u64);
@@ -471,13 +617,27 @@ impl Px4UlgReader {
                             what: "short L message".into(),
                         });
                     }
+                    // Keep the declared wire field for profiles that label ASCII codes.
                     let level = p[0];
+                    let severity = match level {
+                        b'0' => "EMERG",
+                        b'1' => "ALERT",
+                        b'2' => "CRIT",
+                        b'3' => "ERR",
+                        b'4' => "WARNING",
+                        b'5' => "NOTICE",
+                        b'6' => "INFO",
+                        b'7' => "DEBUG",
+                        _ => "UNKNOWN",
+                    };
                     let t_us = u64::from_le_bytes(p[1..9].try_into().unwrap_or([0; 8]));
-                    let text = text_field(&p[9..], off)?.to_owned();
+                    let text = text_field(&p[9..], off, ty)?.to_owned();
                     let fields = vec![
                         ("log.level".to_string(), FieldValue::I64(i64::from(level))),
+                        ("log.severity".into(), FieldValue::Text(severity.into())),
                         ("log.message".to_string(), FieldValue::Text(text)),
                     ];
+                    limits.charge_fields(&mut field_bytes, &fields, off, ty)?;
                     let mut o = observation(
                         profile,
                         (t_us / 1000) as i64,
@@ -492,7 +652,7 @@ impl Px4UlgReader {
                     if p.len() != 2 {
                         return Err(ReadError::Malformed {
                             offset: off,
-                            what: "ULog dropout requires exactly two bytes".into(),
+                            what: "ULog O: dropout requires exactly two bytes".into(),
                         });
                     }
                     let dur = u16::from_le_bytes([p[0], p[1]]);
@@ -501,6 +661,7 @@ impl Px4UlgReader {
                         "dropout.duration_ms".to_string(),
                         FieldValue::I64(i64::from(dur)),
                     )];
+                    limits.charge_fields(&mut field_bytes, &fields, off, ty)?;
                     out.push(observation(
                         profile,
                         last_t,
@@ -510,17 +671,59 @@ impl Px4UlgReader {
                     ));
                 }
                 // I／M／P／Q／C／S は構造・metadata（観測にしない）。
-                _ => {}
+                _ => {
+                    if ty == b'I' {
+                        let (key, value) = info_parts(p, off)?;
+                        if let Some((encoding, name)) = key.split_once(' ')
+                            && matches!(name, "ver_sw" | "ver_sw_release" | "ver_sw_branch")
+                        {
+                            let value = if encoding.starts_with("char[")
+                                && encoding.ends_with(']')
+                                && encoding[5..encoding.len() - 1].parse::<usize>()
+                                    == Ok(value.len())
+                            {
+                                FieldValue::Text(
+                                    text_field(
+                                        value.split(|b| *b == 0).next().unwrap_or_default(),
+                                        off,
+                                        ty,
+                                    )?
+                                    .to_owned(),
+                                )
+                            } else if encoding == "uint32_t" && value.len() == 4 {
+                                decode_scalar(encoding, value)
+                            } else {
+                                return Err(ReadError::Malformed {
+                                    offset: off,
+                                    what: "ULog I: inconsistent firmware info encoding or size"
+                                        .into(),
+                                });
+                            };
+                            firmware_versions.push(VersionEntry {
+                                offset: off,
+                                key: name.into(),
+                                value,
+                            });
+                        }
+                    }
+                    metadata_records.push(UnsupportedRecord {
+                        offset: off,
+                        reason: "ULog metadata or unhandled message",
+                        bytes: bytes[off..end].to_vec(),
+                    });
+                }
             }
             off = end;
         }
-        if off != bytes.len() {
-            return Err(ReadError::Malformed {
-                offset: off,
-                what: "truncated ULog message header".into(),
-            });
-        }
+        let truncated_tail = (off < bytes.len()).then(|| TruncatedTail {
+            offset: off,
+            trailing_bytes: bytes.len() - off,
+            record_type: bytes.get(off + 2).copied(),
+        });
         Ok(ReadReport {
+            truncated_tail,
+            firmware_versions,
+            metadata_records,
             selected_multi_id,
             observations: out,
             unsupported_records,
@@ -610,6 +813,163 @@ pub fn qualify_reported_air_domain(profile: &FamilyProfile, report: &ReadReport)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn report_keeps_versions_metadata_clock_unknowns_and_every_partial_data_tail() {
+        let mut profile = crate::profile::parse_profile(
+            include_str!("../../../profiles/public/px4_ulg.toml"),
+            "synthetic",
+        )
+        .unwrap();
+        profile.default_clock_basis = ClockBasis::HostReceived;
+        let mut bytes = MAGIC.to_vec();
+        bytes.extend([1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        fn append(output: &mut Vec<u8>, kind: u8, payload: &[u8]) {
+            output.extend((payload.len() as u16).to_le_bytes());
+            output.push(kind);
+            output.extend(payload);
+        }
+        let key = b"char[5] ver_sw";
+        let mut info = vec![key.len() as u8];
+        info.extend(key);
+        info.extend(b"1.2.3");
+        append(&mut bytes, b'I', &info);
+        append(&mut bytes, b'P', b"\x09int32_t X\x01\0\0\0");
+        append(&mut bytes, b'M', b"\0\x09char[1] Xx");
+        append(&mut bytes, b'C', b"6\0\0\0\0\0\0\0\0\0\0tag");
+        append(&mut bytes,b'F',b"battery_status:uint64_t timestamp;float current_a;float remaining;float temperature;char[3] label;");
+        append(&mut bytes, b'A', b"\0\0\0battery_status");
+        for (i, current, remaining, temp) in [(1, -1.0f32, -1.0f32, f32::NAN), (2, -2.0, 0.0, 25.0)]
+        {
+            let mut data = vec![0, 0];
+            data.extend((i * 1000u64).to_le_bytes());
+            for value in [current, remaining, temp] {
+                data.extend(value.to_le_bytes());
+            }
+            data.extend([b'A', 0, 255]);
+            append(&mut bytes, b'D', &data);
+        }
+        let report = Px4UlgReader.read_report(&profile, &bytes).unwrap();
+        assert_eq!(
+            report
+                .metadata_records
+                .iter()
+                .map(|r| r.bytes[2])
+                .collect::<Vec<_>>(),
+            b"IPMC"
+        );
+        assert_eq!(
+            report.firmware_versions[0].value,
+            FieldValue::Text("1.2.3".into())
+        );
+        let rows = report.observations;
+        for key in ["current_a", "remaining", "temperature"] {
+            assert_eq!(
+                crate::field(&rows[0], &format!("battery_status.{key}")),
+                Some(&FieldValue::Blank)
+            );
+            assert_eq!(
+                crate::field(&rows[0], &format!("battery_status.{key}.validity")),
+                Some(&FieldValue::Text("unknown".into()))
+            );
+        }
+        assert_eq!(
+            crate::field(&rows[1], "battery_status.current_a"),
+            Some(&FieldValue::F64(-2.0))
+        );
+        assert_eq!(
+            crate::field(&rows[1], "battery_status.temperature"),
+            Some(&FieldValue::F64(25.0))
+        );
+        assert_eq!(
+            crate::field(&rows[1], "battery_status.temperature.unit"),
+            Some(&FieldValue::Text("degC".into()))
+        );
+        assert_eq!(
+            crate::field(&rows[1], "battery_status.label"),
+            Some(&FieldValue::Text("A".into()))
+        );
+        assert!(
+            rows.iter()
+                .all(|o| o.clock_basis == ClockBasis::BootRelative && o.wall_ms.is_none())
+        );
+        assert_eq!(
+            crate::field(&rows[1], "battery_temperature_k"),
+            Some(&FieldValue::F64(298.15))
+        );
+        let mut out_of_range = bytes.clone();
+        let len = out_of_range.len();
+        out_of_range[len - 11..len - 7].copy_from_slice(&1.5_f32.to_le_bytes());
+        let out = Px4UlgReader.read_report(&profile, &out_of_range).unwrap();
+        assert_eq!(
+            crate::field(&out.observations[1], "battery_remaining_fraction"),
+            Some(&FieldValue::Blank)
+        );
+        let mut logged = bytes.clone();
+        append(&mut logged, b'L', b"6\0\0\0\0\0\0\0\0hello");
+        let extra = Px4UlgReader.read(&profile, &logged).unwrap();
+        assert_eq!(
+            crate::field(extra.last().unwrap(), "log.severity"),
+            Some(&FieldValue::Text("INFO".into()))
+        );
+        for index in (16..bytes.len()).step_by(3) {
+            let mut mutated = bytes.clone();
+            mutated[index] ^= 0xff;
+            if let Ok(report) = Px4UlgReader.read_report(&profile, &mutated) {
+                assert!(report.decoded_data_records <= report.data_records);
+                assert!(
+                    report
+                        .truncated_tail
+                        .is_none_or(|t| t.offset + t.trailing_bytes == mutated.len())
+                );
+            }
+        }
+        let frame = &bytes[bytes.len() - 28..];
+        assert_eq!(frame[2], b'D');
+        for cut in 1..frame.len() {
+            let partial = [&bytes[..], &frame[..cut]].concat();
+            let report = Px4UlgReader.read_report(&profile, &partial).unwrap();
+            assert_eq!(report.observations, rows);
+            assert_eq!(
+                report.truncated_tail.unwrap(),
+                TruncatedTail {
+                    offset: bytes.len(),
+                    trailing_bytes: cut,
+                    record_type: (cut >= 3).then_some(b'D')
+                }
+            );
+        }
+        for limits in [
+            FlightLogLimits {
+                max_records: 0,
+                ..Default::default()
+            },
+            FlightLogLimits {
+                max_file_bytes: 16,
+                ..Default::default()
+            },
+        ] {
+            assert!(
+                Px4UlgReader
+                    .read_report_with_limits(&profile, &bytes, limits)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("byte 16")
+            );
+        }
+        let error = Px4UlgReader
+            .read_report_with_limits(
+                &profile,
+                &bytes,
+                FlightLogLimits {
+                    max_field_bytes: 1,
+                    ..Default::default()
+                },
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("0x44") && error.contains("max_field_bytes"));
+    }
 
     #[test]
     fn nonfinite_bits_boolean_and_dropout_boundaries() {
@@ -872,7 +1232,7 @@ mod tests {
             assert!(absent.observations.is_empty());
             assert_eq!(absent.unsupported_records.len(), 2);
             assert_eq!(absent.decoded_data_records, 0);
-            assert!(Px4UlgReader.read(&profile, &bytes).is_err());
+            assert_eq!(Px4UlgReader.read(&profile, &bytes).unwrap().len(), 1);
         }
     }
 
@@ -1011,7 +1371,7 @@ time = "timestamp"
         assert_eq!((report.data_records, report.decoded_data_records), (2, 1));
         assert_eq!(report.observations, observations);
         assert_eq!(report.unsupported_records.len(), 1);
-        assert!(Px4UlgReader.read(&profile, &mixed).is_err());
+        assert_eq!(Px4UlgReader.read(&profile, &mixed).unwrap(), observations);
         let padded_format =
             b"sample:uint64_t timestamp;char[4] first;char[2] second;uint8_t[2] _padding0;";
         assert_eq!(
@@ -1046,7 +1406,10 @@ time = "timestamp"
         for tail in [vec![0], vec![0, 0]] {
             let mut truncated = valid.clone();
             truncated.extend(tail);
-            assert!(Px4UlgReader.read(&profile, &truncated).is_err());
+            assert_eq!(
+                Px4UlgReader.read(&profile, &truncated).unwrap(),
+                observations
+            );
         }
     }
 
@@ -1119,12 +1482,17 @@ time = "timestamp"
             obs[1].stale,
             "dropout is a log-side gap, not a good observation"
         );
-        // 途中で切れた message は Malformed。
         b.extend_from_slice(&[9, 0, b'D', 0]);
-        assert!(matches!(
-            Px4UlgReader.read(&p, &b),
-            Err(ReadError::Malformed { .. })
-        ));
+        let report = Px4UlgReader.read_report(&p, &b).unwrap();
+        assert_eq!(report.observations, obs);
+        assert_eq!(
+            report.truncated_tail.unwrap(),
+            TruncatedTail {
+                offset: b.len() - 4,
+                trailing_bytes: 4,
+                record_type: Some(b'D')
+            }
+        );
     }
 
     #[test]

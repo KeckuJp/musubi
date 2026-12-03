@@ -96,13 +96,9 @@ pub const NVG_NS: &str = "https://tide.act.nato.int/schemas/2012/10/nvg";
 /// NVG version 属性文字列（2.0.2 はデータモデル改定だが version 文字列は 2.0.0 が実装標準）。
 pub const NVG_VERSION: &str = "2.0.0";
 
-/// product が出すと宣言した `point@symbol`（APcontractB SIDC）の全集合。
-///
-/// `app6b_symbol` が `PlatformDomain` 4 変種から生成しうる 4 つだけ。**全て affiliation `U`
-/// （Unknown）**であり、contract(b)（Musubi は敵味方を判定しない）がここでも二重に固定される——
-/// `SF*`（friend）／`SH*`（hostile）は「宣言外」として送出前に拒否される。
-/// 過不足は `nvg_symbol_allow_list_matches_serializer` が機械確認する。
-pub const DECLARED_NVG_SYMBOLS: [&str; 4] = [
+/// Platform symbols use unknown affiliation. Annotations have their own symbol.
+pub const DECLARED_NVG_SYMBOLS: [&str; 5] = [
+    crate::ANNOTATION_SYMBOL,
     "app6b:SU-P------*****",
     "app6b:SUAP------*****",
     "app6b:SUSP------*****",
@@ -167,8 +163,11 @@ pub const MAX_MODIFIERS_WIRE_CHARS: usize = 1_024;
 pub enum NvgPolicyViolation {
     /// wire bytes が UTF-8 でない（宣言 encoding と不一致）。
     NotUtf8,
+    InvalidGeometryOrTime,
     /// document 全体が [`MAX_DOCUMENT_BYTES`] を超える。
-    DocumentTooLarge { bytes: usize },
+    DocumentTooLarge {
+        bytes: usize,
+    },
     /// `<nvg>` 要素が無い。
     NoNvgElement,
     /// `<point>` 要素が無い。
@@ -176,37 +175,72 @@ pub enum NvgPolicyViolation {
     /// 必須属性が無い。
     MissingAttr(&'static str),
     /// 宣言外の namespace（[`NVG_NS`] 以外）。
-    UndeclaredNamespace { found: String },
+    UndeclaredNamespace {
+        found: String,
+    },
     /// 宣言外の version（[`NVG_VERSION`] 以外）。
-    UndeclaredVersion { found: String },
+    UndeclaredVersion {
+        found: String,
+    },
     /// [`DECLARED_NVG_SYMBOLS`] に無い symbol（affiliation 断定を含む）。
-    UndeclaredSymbol { found: String },
+    UndeclaredSymbol {
+        found: String,
+    },
     /// comment / DOCTYPE / CDATA / 2 つ目以降の processing instruction。
-    ProhibitedMarkup { found: &'static str },
+    ProhibitedMarkup {
+        found: &'static str,
+    },
     /// [`DECLARED_ENTITIES`] 以外の実体参照（数値参照・任意 entity）。
-    UndeclaredEntity { found: String },
+    UndeclaredEntity {
+        found: String,
+    },
     /// 外部由来 field（`label` / `modifiers`）の中に実体参照が現れた＝境界が割れうる。
-    EscapedFieldContent { field: &'static str, found: String },
+    EscapedFieldContent {
+        field: &'static str,
+        found: String,
+    },
     /// [`DECLARED_POINT_TAGS`] に無い `<point>` 子要素。
-    UndeclaredPointTag { found: String },
+    UndeclaredPointTag {
+        found: String,
+    },
     /// `<point>` 直下の子要素数がちょうど 1 でない。
-    PointChildCount { found: usize },
+    PointChildCount {
+        found: usize,
+    },
     /// `label` が `{uri} [{mark_summary}]` の形をしていない（serializer policy）。
-    LabelShape { found: String },
+    LabelShape {
+        found: String,
+    },
     /// `label` の `[…]` に宣言外の MARK status が入っている（serializer policy）。
-    UndeclaredMarkStatus { found: String },
+    UndeclaredMarkStatus {
+        found: String,
+    },
     /// `uri`（＝`platform_id`）が `[` / `]` を含み、`label` の境界が曖昧になる（serializer policy）。
-    UriBreaksLabelBoundary { found: String },
+    UriBreaksLabelBoundary {
+        found: String,
+    },
     /// `modifiers` のトップレベル `;` 区切りフィールド数が 4 でない（serializer policy の核）。
-    ModifiersFieldCount { found: usize },
+    ModifiersFieldCount {
+        found: usize,
+    },
     /// `modifiers` のフィールド prefix／順序が [`DECLARED_MODIFIER_PREFIXES`] と違う。
-    ModifiersPrefix { index: usize, found: String },
+    ModifiersPrefix {
+        index: usize,
+        found: String,
+    },
     /// [`DECLARED_BASIS_TOKENS`] に無い BASIS token。
-    UndeclaredBasis { found: String },
+    UndeclaredBasis {
+        found: String,
+    },
     /// `CONF:` が固定 2 桁小数でない（科学表記・NaN・負値）。
-    MalformedConfidence { found: String },
+    MalformedConfidence {
+        found: String,
+    },
     /// 外部由来 field に危険符号点（C0/C1・DEL・bidi・zero-width・BOM）。
-    DisallowedCodepoint { field: &'static str, codepoint: u32 },
+    DisallowedCodepoint {
+        field: &'static str,
+        codepoint: u32,
+    },
     /// 外部由来 field が上限文字数を超える（黙って切り詰めない）。
     FieldTooLong {
         field: &'static str,
@@ -220,6 +254,7 @@ pub enum NvgPolicyViolation {
 impl fmt::Display for NvgPolicyViolation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidGeometryOrTime => write!(f, "invalid-geometry-or-time"),
             Self::NotUtf8 => write!(f, "not-utf8"),
             Self::DocumentTooLarge { bytes } => {
                 write!(f, "document-too-large:{bytes}:max={MAX_DOCUMENT_BYTES}")
@@ -314,6 +349,17 @@ pub fn check_nvg_document_bytes(bytes: &[u8]) -> Result<(), NvgPolicyViolation> 
 
     let point = open_tag(xml, "point").ok_or(NvgPolicyViolation::NoPointElement)?;
 
+    let altitude_ok = attr(point, "z").is_none_or(|raw| {
+        raw.parse::<f64>()
+            .is_ok_and(|v| (-12_000.0..=100_000.0).contains(&v))
+    });
+    let when = open_tag(xml, "TimeStamp").and_then(|stamp| attr(stamp, "when"));
+    if !wire_policy::valid_xy(point, "y", "x")
+        || !altitude_ok
+        || !when.is_some_and(wire_policy::valid_utc)
+    {
+        return Err(NvgPolicyViolation::InvalidGeometryOrTime);
+    }
     // (2) 外部由来文字列（uri ← platform_id）の charset／長さ。
     let uri = attr(point, "uri").ok_or(NvgPolicyViolation::MissingAttr("uri"))?;
     check_wire_field("uri", uri, MAX_URI_WIRE_CHARS)?;
@@ -340,7 +386,13 @@ pub fn check_nvg_document_bytes(bytes: &[u8]) -> Result<(), NvgPolicyViolation> 
 
     // (6) point 直下は宣言した tag（TimeStamp）ちょうど 1 つだけ。
     let inner = point_inner(xml).ok_or(NvgPolicyViolation::NoPointElement)?;
-    check_point_children(inner)
+    check_point_children(inner)?;
+    if !wire_policy::has_element_sequence(xml, &["nvg", "point", "TimeStamp/", "/point", "/nvg"]) {
+        return Err(NvgPolicyViolation::ProhibitedMarkup {
+            found: "element-sequence",
+        });
+    }
+    Ok(())
 }
 
 /// `label` の `{uri} [{mark_summary}]` 文法を検査する（serializer policy）。
@@ -439,10 +491,10 @@ fn check_modifiers_grammar(modifiers: &str) -> Result<(), NvgPolicyViolation> {
 
 /// `<point>` の内側（開始タグ直後〜`</point>` 直前）。
 fn point_inner(xml: &str) -> Option<&str> {
-    let start = xml.find("<point")?;
-    let head_end = xml[start..].find('>')? + start + 1;
-    let end = xml[head_end..].find("</point>")? + head_end;
-    Some(&xml[head_end..end])
+    let opening = open_tag(xml, "point")?;
+    let (_, rest) = xml.split_once(opening)?;
+    let (inner, tail) = rest.split_once("</point>")?;
+    (!tail.contains("</point>")).then_some(inner)
 }
 
 /// `<point>` 直下に現れてよい tag が [`DECLARED_POINT_TAGS`] だけで、かつ 1 個であること。
@@ -518,6 +570,16 @@ mod tests {
 
     fn check(xml: &str) -> Result<(), NvgPolicyViolation> {
         check_nvg_document_bytes(xml.as_bytes())
+    }
+
+    #[test]
+    fn mandatory_opening_tags_have_exact_names_and_occur_once() {
+        let xml = declared_baseline();
+        for name in ["nvg", "point", "TimeStamp"] {
+            let open = format!("<{name}");
+            assert!(check(&xml.replace(&open, &format!("<{name}Extra"))).is_err());
+            assert!(check(&xml.replace(&open, &format!("<{name}/><{name}"))).is_err());
+        }
     }
 
     #[test]
@@ -852,7 +914,10 @@ mod tests {
     fn declared_symbol_allow_list_is_all_unknown_affiliation() {
         // contract(b) を allow-list の形でも固定（friend/hostile を持ち込ませない）。
         for symbol in DECLARED_NVG_SYMBOLS {
-            assert!(symbol.starts_with("app6b:SU"), "{symbol}");
+            assert!(
+                symbol == crate::ANNOTATION_SYMBOL || symbol.starts_with("app6b:SU"),
+                "{symbol}"
+            );
         }
         assert_eq!(DECLARED_MODIFIER_PREFIXES.len(), 4);
     }

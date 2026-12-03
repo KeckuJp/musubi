@@ -41,73 +41,73 @@
       "unit": "source_C1_to_C14_numbers_not_actuator_identity_RCOU_presence_requires_only_some_non_GPIO_channels_not_all14_valid_or_active_zero_is_reported_zero_without_an_activity_or_validity_claim_missing_channels_are_malformed_not_zero",
       "basis": "declared"
     },
-    "rcout_c1_reported_s": {
-      "meaning": "rcout_c1_reported_s",
+    "rcout_channel1_reported_s": {
+      "meaning": "rcout_channel1_reported_s",
       "unit": "s_reported_channel1_output_converted_once_from_LogStructure_Y_microseconds_not_a_physical_servo_angle",
       "basis": "declared"
     },
-    "rcout_c2_reported_s": {
-      "meaning": "rcout_c2_reported_s",
+    "rcout_channel2_reported_s": {
+      "meaning": "rcout_channel2_reported_s",
       "unit": "s_reported_channel2_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c3_reported_s": {
-      "meaning": "rcout_c3_reported_s",
+    "rcout_channel3_reported_s": {
+      "meaning": "rcout_channel3_reported_s",
       "unit": "s_reported_channel3_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c4_reported_s": {
-      "meaning": "rcout_c4_reported_s",
+    "rcout_channel4_reported_s": {
+      "meaning": "rcout_channel4_reported_s",
       "unit": "s_reported_channel4_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c5_reported_s": {
-      "meaning": "rcout_c5_reported_s",
+    "rcout_channel5_reported_s": {
+      "meaning": "rcout_channel5_reported_s",
       "unit": "s_reported_channel5_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c6_reported_s": {
-      "meaning": "rcout_c6_reported_s",
+    "rcout_channel6_reported_s": {
+      "meaning": "rcout_channel6_reported_s",
       "unit": "s_reported_channel6_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c7_reported_s": {
-      "meaning": "rcout_c7_reported_s",
+    "rcout_channel7_reported_s": {
+      "meaning": "rcout_channel7_reported_s",
       "unit": "s_reported_channel7_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c8_reported_s": {
-      "meaning": "rcout_c8_reported_s",
+    "rcout_channel8_reported_s": {
+      "meaning": "rcout_channel8_reported_s",
       "unit": "s_reported_channel8_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c9_reported_s": {
-      "meaning": "rcout_c9_reported_s",
+    "rcout_channel9_reported_s": {
+      "meaning": "rcout_channel9_reported_s",
       "unit": "s_reported_channel9_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c10_reported_s": {
-      "meaning": "rcout_c10_reported_s",
+    "rcout_channel10_reported_s": {
+      "meaning": "rcout_channel10_reported_s",
       "unit": "s_reported_channel10_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c11_reported_s": {
-      "meaning": "rcout_c11_reported_s",
+    "rcout_channel11_reported_s": {
+      "meaning": "rcout_channel11_reported_s",
       "unit": "s_reported_channel11_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c12_reported_s": {
-      "meaning": "rcout_c12_reported_s",
+    "rcout_channel12_reported_s": {
+      "meaning": "rcout_channel12_reported_s",
       "unit": "s_reported_channel12_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c13_reported_s": {
-      "meaning": "rcout_c13_reported_s",
+    "rcout_channel13_reported_s": {
+      "meaning": "rcout_channel13_reported_s",
       "unit": "s_reported_channel13_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     },
-    "rcout_c14_reported_s": {
-      "meaning": "rcout_c14_reported_s",
+    "rcout_channel14_reported_s": {
+      "meaning": "rcout_channel14_reported_s",
       "unit": "s_reported_channel14_output_same_declared_Y_microseconds_conversion_and_value_basis",
       "basis": "declared"
     }

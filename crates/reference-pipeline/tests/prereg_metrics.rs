@@ -38,7 +38,10 @@ fn seed_42_corpus_yields_the_primary_metric_and_the_corpus_table() {
     assert_eq!(c.c6_fpv_incidents, 2, "rc_link_loss ＋ camera_stop");
     assert_eq!(c.c5_gnss_value_degradation, 1);
     assert_eq!(c.c5_video_presence_only, 1);
-    assert_eq!(c.c2_s_layer + c.c3_indistinguishable, c.c1_incidents);
+    assert_eq!(
+        c.distinguishable_channel_complete + c.c3_indistinguishable,
+        c.c1_incidents
+    );
     assert!(c.c7_clean_asset_hours > 0.0 && c.c7_clean_asset_hours < m.asset_hours);
 }
 

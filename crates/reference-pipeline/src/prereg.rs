@@ -330,7 +330,7 @@ pub fn report_text(
     let _ = writeln!(
         s,
         "C-2   distinguishable AND channel-complete (= layer S)      {}",
-        c.c2_s_layer
+        c.distinguishable_channel_complete
     );
     let _ = writeln!(
         s,

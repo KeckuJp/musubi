@@ -41,13 +41,13 @@ MAX_CHUNKS = 16
 MAX_ENTRY_BYTES = 896
 # "Device Addresses" - the names the pinned document gives. An address it does not list is retained as
 # its own number rather than being attached to a neighbouring role.
-DEVICE_ROLES = {0x00: "BROADCAST", 0x0E: "CLOUD", 0x10: "USB_DEVICE", 0x12: "BLUETOOTH_OR_WIFI_MODULE",
-                0x13: "WIFI_RECEIVER", 0x14: "VIDEO_RECEIVER", 0x80: "OSD_OR_CORE_PNP_PRO",
-                0xC0: "VOLTAGE_OR_CURRENT_SENSOR", 0xC2: "GPS", 0xC4: "BLACKBOX",
-                0xC8: "FLIGHT_CONTROLLER", 0xCC: "RACE_TAG", 0xCE: "VTX", 0xEA: "REMOTE_CONTROL",
-                0xEB: "REPEATER_RECEIVER", 0xEC: "RC_RECEIVER", 0xED: "REPEATER_TRANSMITTER_MODULE",
-                0xEE: "RC_TRANSMITTER_MODULE"}
-DEVICE_ROLES.update({address: "ESC_%d" % (address - 0x8F) for address in range(0x90, 0x98)})
+DEVICE_ROLES = {0: "BROADCAST", 14: "CLOUD", 16: "USB_DEVICE", 18: "BLUETOOTH_OR_WIFI_MODULE",
+                19: "WIFI_RECEIVER", 20: "VIDEO_RECEIVER", 128: "OSD_OR_CORE_PNP_PRO",
+                192: "VOLTAGE_OR_CURRENT_SENSOR", 194: "GPS", 196: "BLACKBOX",
+                200: "FLIGHT_CONTROLLER", 204: "RACE_TAG", 206: "VTX", 234: "REMOTE_CONTROL",
+                235: "REPEATER_RECEIVER", 236: "RC_RECEIVER", 237: "REPEATER_TRANSMITTER_MODULE",
+                238: "RC_TRANSMITTER_MODULE"}
+DEVICE_ROLES.update({address: "ESC_%d" % (address - 143) for address in range(144, 152)})
 ROLE_UNLISTED = "ADDRESS_NOT_LISTED_BY_THE_PINNED_SPECIFICATION"
 # "Parameter Type Definitions & Hidden Bit": bit 7 is the hidden flag, bits 6-0 are the data_type.
 HIDDEN_BIT = 0x80

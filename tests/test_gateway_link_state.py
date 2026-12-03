@@ -165,7 +165,7 @@ class GatewayLinkStateTests(unittest.TestCase):
 
 
 class GatewayLinkStateStrictnessTests(unittest.TestCase):
-    """The five faults found in review of 6cae897; each is refused, not resolved silently."""
+    """Regression cases for rejecting malformed gateway link-state records."""
 
     def test_duplicate_object_keys_and_non_json_constants_are_refused(self):
         for raw in (b'[{"ifindex": 2, "ifindex": 3, "ifname": "eth0"}]',
