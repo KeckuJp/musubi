@@ -19,6 +19,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_PROFILE = ROOT / "profiles/declared/tlog-state/gcs-recorded-profile.toml"
 COMMON_PROFILE = ROOT / "profiles/declared/declared-expectation-checks/profile.toml"
+UNKNOWN_MSGID = 3  # Absent from the pinned XML files and encodable in both wire versions.
 COLUMNS = (
     "record_time_us", "reported_xtrack_m", "declared_reference_m", "source_input_sha256",
     "source_profile_sha256", "source_selected_index", "source_observation_digest",
@@ -115,7 +116,7 @@ class TlogNavComparisonContractTests(unittest.TestCase):
             self.assertRegex(row["source_observation_digest"], r"^sha256:[0-9a-f]{64}$")
             self.assertEqual(row["source_raw_frame_hex"], wire.hex())
             self.assertEqual((row["reported_system_id"], row["reported_component_id"]), ("9", "10"))
-            self.assertEqual(row["reported_message_id"], "200" if value is None else "62")
+            self.assertEqual(row["reported_message_id"], str(UNKNOWN_MSGID) if value is None else "62")
             self.assertEqual(row["source_selected_records"], str(len(frames)))
             self.assertEqual(row["source_unselected_records"], str(unselected))
             self.assertTrue(all(row[column] for column in SUBJECTS))
@@ -157,7 +158,7 @@ class TlogNavComparisonContractTests(unittest.TestCase):
         for v2 in (False, True):
             with self.subTest(v2=v2), tempfile.TemporaryDirectory() as work:
                 values = [-1.75, -0.75, 0.25, 1.25, 2.25, 3.25, 4.25, None]
-                frames = [frame(value, v2=v2, message=200 if value is None else 62)
+                frames = [frame(value, v2=v2, message=UNKNOWN_MSGID if value is None else 62)
                           for value in values]
                 times = [1_234_567, 1_234_567, 1_234_568, 1_234_569,
                          1_234_570, 1_234_571, 1_234_572, 1_234_573]

@@ -13,7 +13,7 @@
 //!   CRC_EXTRA を知らないので検証しない（記録は残す）。署名付き frame（incompat bit0）は 13 byte 署名を読み飛ばすだけで
 //!   検証しない（署名検証は sign crate の領分・honest scope）。
 //! - CRC 検証の**可否**だけでなく、その layout を**どの dialect file が定義したか**（`defining_dialect`）と
-//!   その定義 pin を観測へ載せる。msgid は wire 上 dialect を伴わないため、common 継承と vendor 定義（193 のみ）は
+//!   その定義 pin を観測へ載せる。msgid は wire 上 dialect を伴わないため、common 継承と vendor 定義は
 //!   msgid だけでは区別できない。未対応 msgid には dialect 名を与えない（`DIALECT_UNQUALIFIED`）。
 
 use crate::flight_log::FlightLogLimits;
@@ -82,91 +82,349 @@ pub const DIALECT_DEFINITION_PIN: &str = "mavlink/mavlink@3203f89c510337c0088244
 pub const DIALECT_UNQUALIFIED: &str =
     "UNQUALIFIED_MSGID_NOT_IN_THE_PINNED_TABLE_NO_DIALECT_CLAIMED";
 
-/// 対応 msgid → それを定義している dialect file。
-///
-/// `crc_extra` と**同じ定義域**であること（対応 message はすべて provenance を持ち、
-/// 未対応 msgid はどちらも `None`）を test が保証する。
-/// 出典は `DIALECT_DEFINITION_PIN` の `<message id=…>` 行のみで、
-/// msgid の数値域からの推測ではない（HEARTBEAT は common ではなく `minimal.xml`、
-/// GLOBAL_POSITION_INT と AUTOPILOT_VERSION は `standard.xml`、
-/// EKF_STATUS_REPORT 193 だけが `ardupilotmega.xml`）。
+/// Generated from the four XML files at `DIALECT_DEFINITION_PIN`, sorted by message ID.
+/// Each row gives the defining file, CRC_EXTRA, and payload length before `<extensions/>`.
+#[expect(
+    clippy::match_same_arms,
+    reason = "One generated row per XML message ID"
+)]
+const fn pinned_message(msgid: u32) -> Option<(DefiningDialect, u8, u8)> {
+    use DefiningDialect::{ArduPilotMega, Common, Minimal, Standard};
+    Some(match msgid {
+        0 => (Minimal, 50, 9),              // HEARTBEAT
+        1 => (Common, 124, 31),             // SYS_STATUS
+        2 => (Common, 137, 12),             // SYSTEM_TIME
+        4 => (Common, 237, 14),             // PING
+        5 => (Common, 217, 28),             // CHANGE_OPERATOR_CONTROL
+        6 => (Common, 104, 3),              // CHANGE_OPERATOR_CONTROL_ACK
+        7 => (Common, 119, 32),             // AUTH_KEY
+        8 => (Common, 117, 36),             // LINK_NODE_STATUS
+        11 => (Common, 89, 6),              // SET_MODE
+        20 => (Common, 214, 20),            // PARAM_REQUEST_READ
+        21 => (Common, 159, 2),             // PARAM_REQUEST_LIST
+        22 => (Common, 220, 25),            // PARAM_VALUE
+        23 => (Common, 168, 23),            // PARAM_SET
+        24 => (Common, 24, 30),             // GPS_RAW_INT
+        25 => (Common, 23, 101),            // GPS_STATUS
+        26 => (Common, 170, 22),            // SCALED_IMU
+        27 => (Common, 144, 26),            // RAW_IMU
+        28 => (Common, 67, 16),             // RAW_PRESSURE
+        29 => (Common, 115, 14),            // SCALED_PRESSURE
+        30 => (Common, 39, 28),             // ATTITUDE
+        31 => (Common, 246, 32),            // ATTITUDE_QUATERNION
+        32 => (Common, 185, 28),            // LOCAL_POSITION_NED
+        33 => (Standard, 104, 28),          // GLOBAL_POSITION_INT
+        34 => (Common, 237, 22),            // RC_CHANNELS_SCALED
+        35 => (Common, 244, 22),            // RC_CHANNELS_RAW
+        36 => (Common, 222, 21),            // SERVO_OUTPUT_RAW
+        37 => (Common, 212, 6),             // MISSION_REQUEST_PARTIAL_LIST
+        38 => (Common, 9, 6),               // MISSION_WRITE_PARTIAL_LIST
+        39 => (Common, 254, 37),            // MISSION_ITEM
+        40 => (Common, 230, 4),             // MISSION_REQUEST
+        41 => (Common, 28, 4),              // MISSION_SET_CURRENT
+        42 => (Common, 28, 2),              // MISSION_CURRENT
+        43 => (Common, 132, 2),             // MISSION_REQUEST_LIST
+        44 => (Common, 221, 4),             // MISSION_COUNT
+        45 => (Common, 232, 2),             // MISSION_CLEAR_ALL
+        46 => (Common, 11, 2),              // MISSION_ITEM_REACHED
+        47 => (Common, 153, 3),             // MISSION_ACK
+        48 => (Common, 41, 13),             // SET_GPS_GLOBAL_ORIGIN
+        49 => (Common, 39, 12),             // GPS_GLOBAL_ORIGIN
+        50 => (Common, 78, 37),             // PARAM_MAP_RC
+        51 => (Common, 196, 4),             // MISSION_REQUEST_INT
+        54 => (Common, 15, 27),             // SAFETY_SET_ALLOWED_AREA
+        55 => (Common, 3, 25),              // SAFETY_ALLOWED_AREA
+        61 => (Common, 167, 72),            // ATTITUDE_QUATERNION_COV
+        62 => (Common, 183, 26),            // NAV_CONTROLLER_OUTPUT
+        63 => (Common, 119, 181),           // GLOBAL_POSITION_INT_COV
+        64 => (Common, 191, 225),           // LOCAL_POSITION_NED_COV
+        65 => (Common, 118, 42),            // RC_CHANNELS
+        66 => (Common, 148, 6),             // REQUEST_DATA_STREAM
+        67 => (Common, 21, 4),              // DATA_STREAM
+        69 => (Common, 243, 11),            // MANUAL_CONTROL
+        70 => (Common, 124, 18),            // RC_CHANNELS_OVERRIDE
+        73 => (Common, 38, 37),             // MISSION_ITEM_INT
+        74 => (Common, 20, 20),             // VFR_HUD
+        75 => (Common, 158, 35),            // COMMAND_INT
+        76 => (Common, 152, 33),            // COMMAND_LONG
+        77 => (Common, 143, 3),             // COMMAND_ACK
+        80 => (Common, 14, 4),              // COMMAND_CANCEL
+        81 => (Common, 106, 22),            // MANUAL_SETPOINT
+        82 => (Common, 49, 39),             // SET_ATTITUDE_TARGET
+        83 => (Common, 22, 37),             // ATTITUDE_TARGET
+        84 => (Common, 143, 53),            // SET_POSITION_TARGET_LOCAL_NED
+        85 => (Common, 140, 51),            // POSITION_TARGET_LOCAL_NED
+        86 => (Common, 5, 53),              // SET_POSITION_TARGET_GLOBAL_INT
+        87 => (Common, 150, 51),            // POSITION_TARGET_GLOBAL_INT
+        89 => (Common, 231, 28),            // LOCAL_POSITION_NED_SYSTEM_GLOBAL_OFFSET
+        90 => (Common, 183, 56),            // HIL_STATE
+        91 => (Common, 63, 42),             // HIL_CONTROLS
+        92 => (Common, 54, 33),             // HIL_RC_INPUTS_RAW
+        93 => (Common, 47, 81),             // HIL_ACTUATOR_CONTROLS
+        100 => (Common, 175, 26),           // OPTICAL_FLOW
+        101 => (Common, 102, 32),           // GLOBAL_VISION_POSITION_ESTIMATE
+        102 => (Common, 158, 32),           // VISION_POSITION_ESTIMATE
+        103 => (Common, 208, 20),           // VISION_SPEED_ESTIMATE
+        104 => (Common, 56, 32),            // VICON_POSITION_ESTIMATE
+        105 => (Common, 93, 62),            // HIGHRES_IMU
+        106 => (Common, 138, 44),           // OPTICAL_FLOW_RAD
+        107 => (Common, 108, 64),           // HIL_SENSOR
+        108 => (Common, 32, 84),            // SIM_STATE
+        109 => (Common, 185, 9),            // RADIO_STATUS
+        110 => (Common, 84, 254),           // FILE_TRANSFER_PROTOCOL
+        111 => (Common, 34, 16),            // TIMESYNC
+        112 => (Common, 174, 12),           // CAMERA_TRIGGER
+        113 => (Common, 124, 36),           // HIL_GPS
+        114 => (Common, 237, 44),           // HIL_OPTICAL_FLOW
+        115 => (Common, 4, 64),             // HIL_STATE_QUATERNION
+        116 => (Common, 76, 22),            // SCALED_IMU2
+        117 => (Common, 128, 6),            // LOG_REQUEST_LIST
+        118 => (Common, 56, 14),            // LOG_ENTRY
+        119 => (Common, 116, 12),           // LOG_REQUEST_DATA
+        120 => (Common, 134, 97),           // LOG_DATA
+        121 => (Common, 237, 2),            // LOG_ERASE
+        122 => (Common, 203, 2),            // LOG_REQUEST_END
+        123 => (Common, 250, 113),          // GPS_INJECT_DATA
+        124 => (Common, 87, 35),            // GPS2_RAW
+        125 => (Common, 203, 6),            // POWER_STATUS
+        126 => (Common, 220, 79),           // SERIAL_CONTROL
+        127 => (Common, 25, 35),            // GPS_RTK
+        128 => (Common, 226, 35),           // GPS2_RTK
+        129 => (Common, 46, 22),            // SCALED_IMU3
+        130 => (Common, 29, 13),            // DATA_TRANSMISSION_HANDSHAKE
+        131 => (Common, 223, 255),          // ENCAPSULATED_DATA
+        132 => (Common, 85, 14),            // DISTANCE_SENSOR
+        133 => (Common, 6, 18),             // TERRAIN_REQUEST
+        134 => (Common, 229, 43),           // TERRAIN_DATA
+        135 => (Common, 203, 8),            // TERRAIN_CHECK
+        136 => (Common, 1, 22),             // TERRAIN_REPORT
+        137 => (Common, 195, 14),           // SCALED_PRESSURE2
+        138 => (Common, 109, 36),           // ATT_POS_MOCAP
+        139 => (Common, 168, 43),           // SET_ACTUATOR_CONTROL_TARGET
+        140 => (Common, 181, 41),           // ACTUATOR_CONTROL_TARGET
+        141 => (Common, 47, 32),            // ALTITUDE
+        142 => (Common, 72, 243),           // RESOURCE_REQUEST
+        143 => (Common, 131, 14),           // SCALED_PRESSURE3
+        144 => (Common, 127, 93),           // FOLLOW_TARGET
+        146 => (Common, 103, 100),          // CONTROL_SYSTEM_STATE
+        147 => (Common, 154, 36),           // BATTERY_STATUS
+        148 => (Standard, 178, 60),         // AUTOPILOT_VERSION
+        149 => (Common, 200, 30),           // LANDING_TARGET
+        150 => (ArduPilotMega, 134, 42),    // SENSOR_OFFSETS
+        151 => (ArduPilotMega, 219, 8),     // SET_MAG_OFFSETS
+        152 => (ArduPilotMega, 208, 4),     // MEMINFO
+        153 => (ArduPilotMega, 188, 12),    // AP_ADC
+        154 => (ArduPilotMega, 84, 15),     // DIGICAM_CONFIGURE
+        155 => (ArduPilotMega, 22, 13),     // DIGICAM_CONTROL
+        156 => (ArduPilotMega, 19, 6),      // MOUNT_CONFIGURE
+        157 => (ArduPilotMega, 21, 15),     // MOUNT_CONTROL
+        158 => (ArduPilotMega, 134, 14),    // MOUNT_STATUS
+        160 => (ArduPilotMega, 78, 12),     // FENCE_POINT
+        161 => (ArduPilotMega, 68, 3),      // FENCE_FETCH_POINT
+        162 => (Common, 189, 8),            // FENCE_STATUS
+        163 => (ArduPilotMega, 127, 28),    // AHRS
+        164 => (ArduPilotMega, 154, 44),    // SIMSTATE
+        165 => (ArduPilotMega, 21, 3),      // HWSTATUS
+        166 => (ArduPilotMega, 21, 9),      // RADIO
+        167 => (ArduPilotMega, 144, 22),    // LIMITS_STATUS
+        168 => (ArduPilotMega, 1, 12),      // WIND
+        169 => (ArduPilotMega, 234, 18),    // DATA16
+        170 => (ArduPilotMega, 73, 34),     // DATA32
+        171 => (ArduPilotMega, 181, 66),    // DATA64
+        172 => (ArduPilotMega, 22, 98),     // DATA96
+        173 => (ArduPilotMega, 83, 8),      // RANGEFINDER
+        174 => (ArduPilotMega, 167, 48),    // AIRSPEED_AUTOCAL
+        175 => (ArduPilotMega, 138, 19),    // RALLY_POINT
+        176 => (ArduPilotMega, 234, 3),     // RALLY_FETCH_POINT
+        177 => (ArduPilotMega, 240, 20),    // COMPASSMOT_STATUS
+        178 => (ArduPilotMega, 47, 24),     // AHRS2
+        179 => (ArduPilotMega, 189, 29),    // CAMERA_STATUS
+        180 => (ArduPilotMega, 52, 45),     // CAMERA_FEEDBACK
+        181 => (ArduPilotMega, 174, 4),     // BATTERY2
+        182 => (ArduPilotMega, 229, 40),    // AHRS3
+        183 => (ArduPilotMega, 85, 2),      // AUTOPILOT_VERSION_REQUEST
+        184 => (ArduPilotMega, 159, 206),   // REMOTE_LOG_DATA_BLOCK
+        185 => (ArduPilotMega, 186, 7),     // REMOTE_LOG_BLOCK_STATUS
+        186 => (ArduPilotMega, 72, 29),     // LED_CONTROL
+        191 => (ArduPilotMega, 92, 27),     // MAG_CAL_PROGRESS
+        192 => (Common, 36, 44),            // MAG_CAL_REPORT
+        193 => (ArduPilotMega, 71, 22),     // EKF_STATUS_REPORT
+        194 => (ArduPilotMega, 98, 25),     // PID_TUNING
+        195 => (ArduPilotMega, 120, 37),    // DEEPSTALL
+        200 => (ArduPilotMega, 134, 42),    // GIMBAL_REPORT
+        201 => (ArduPilotMega, 205, 14),    // GIMBAL_CONTROL
+        214 => (ArduPilotMega, 69, 8),      // GIMBAL_TORQUE_CMD_REPORT
+        215 => (ArduPilotMega, 101, 3),     // GOPRO_HEARTBEAT
+        216 => (ArduPilotMega, 50, 3),      // GOPRO_GET_REQUEST
+        217 => (ArduPilotMega, 202, 6),     // GOPRO_GET_RESPONSE
+        218 => (ArduPilotMega, 17, 7),      // GOPRO_SET_REQUEST
+        219 => (ArduPilotMega, 162, 2),     // GOPRO_SET_RESPONSE
+        225 => (Common, 208, 65),           // EFI_STATUS
+        226 => (ArduPilotMega, 207, 8),     // RPM
+        230 => (Common, 163, 42),           // ESTIMATOR_STATUS
+        231 => (Common, 105, 40),           // WIND_COV
+        232 => (Common, 151, 63),           // GPS_INPUT
+        233 => (Common, 35, 182),           // GPS_RTCM_DATA
+        234 => (Common, 150, 40),           // HIGH_LATENCY
+        235 => (Common, 179, 42),           // HIGH_LATENCY2
+        241 => (Common, 90, 32),            // VIBRATION
+        242 => (Common, 104, 52),           // HOME_POSITION
+        243 => (Common, 85, 53),            // SET_HOME_POSITION
+        244 => (Common, 95, 6),             // MESSAGE_INTERVAL
+        245 => (Common, 130, 2),            // EXTENDED_SYS_STATE
+        246 => (Common, 184, 38),           // ADSB_VEHICLE
+        247 => (Common, 81, 19),            // COLLISION
+        248 => (Common, 8, 254),            // V2_EXTENSION
+        249 => (Common, 204, 36),           // MEMORY_VECT
+        250 => (Common, 49, 30),            // DEBUG_VECT
+        251 => (Common, 170, 18),           // NAMED_VALUE_FLOAT
+        252 => (Common, 44, 18),            // NAMED_VALUE_INT
+        253 => (Common, 83, 51),            // STATUSTEXT
+        254 => (Common, 46, 9),             // DEBUG
+        256 => (Common, 71, 42),            // SETUP_SIGNING
+        257 => (Common, 131, 9),            // BUTTON_CHANGE
+        258 => (Common, 187, 32),           // PLAY_TUNE
+        259 => (Common, 92, 235),           // CAMERA_INFORMATION
+        260 => (Common, 146, 5),            // CAMERA_SETTINGS
+        261 => (Common, 179, 27),           // STORAGE_INFORMATION
+        262 => (Common, 12, 18),            // CAMERA_CAPTURE_STATUS
+        263 => (Common, 133, 255),          // CAMERA_IMAGE_CAPTURED
+        264 => (Common, 49, 28),            // FLIGHT_INFORMATION
+        265 => (Common, 26, 16),            // MOUNT_ORIENTATION
+        266 => (Common, 193, 255),          // LOGGING_DATA
+        267 => (Common, 35, 255),           // LOGGING_DATA_ACKED
+        268 => (Common, 14, 4),             // LOGGING_ACK
+        269 => (Common, 109, 213),          // VIDEO_STREAM_INFORMATION
+        270 => (Common, 59, 19),            // VIDEO_STREAM_STATUS
+        271 => (Common, 22, 52),            // CAMERA_FOV_STATUS
+        275 => (Common, 126, 31),           // CAMERA_TRACKING_IMAGE_STATUS
+        276 => (Common, 18, 49),            // CAMERA_TRACKING_GEO_STATUS
+        277 => (Common, 62, 30),            // CAMERA_THERMAL_RANGE
+        280 => (Common, 70, 33),            // GIMBAL_MANAGER_INFORMATION
+        281 => (Common, 48, 13),            // GIMBAL_MANAGER_STATUS
+        282 => (Common, 123, 35),           // GIMBAL_MANAGER_SET_ATTITUDE
+        283 => (Common, 74, 144),           // GIMBAL_DEVICE_INFORMATION
+        284 => (Common, 99, 32),            // GIMBAL_DEVICE_SET_ATTITUDE
+        285 => (Common, 137, 40),           // GIMBAL_DEVICE_ATTITUDE_STATUS
+        286 => (Common, 210, 53),           // AUTOPILOT_STATE_FOR_GIMBAL_DEVICE
+        287 => (Common, 1, 23),             // GIMBAL_MANAGER_SET_PITCHYAW
+        288 => (Common, 20, 23),            // GIMBAL_MANAGER_SET_MANUAL_CONTROL
+        290 => (Common, 251, 46),           // ESC_INFO
+        291 => (Common, 10, 57),            // ESC_STATUS
+        295 => (Common, 234, 12),           // AIRSPEED
+        296 => (Common, 158, 41),           // GLOBAL_POSITION_SENSOR
+        299 => (Common, 19, 96),            // WIFI_CONFIG_AP
+        300 => (Common, 217, 22),           // PROTOCOL_VERSION
+        301 => (Common, 243, 58),           // AIS_VESSEL
+        310 => (Common, 28, 17),            // UAVCAN_NODE_STATUS
+        311 => (Common, 95, 116),           // UAVCAN_NODE_INFO
+        320 => (Common, 243, 20),           // PARAM_EXT_REQUEST_READ
+        321 => (Common, 88, 2),             // PARAM_EXT_REQUEST_LIST
+        322 => (Common, 243, 149),          // PARAM_EXT_VALUE
+        323 => (Common, 78, 147),           // PARAM_EXT_SET
+        324 => (Common, 132, 146),          // PARAM_EXT_ACK
+        330 => (Common, 23, 158),           // OBSTACLE_DISTANCE
+        331 => (Common, 91, 230),           // ODOMETRY
+        332 => (Common, 236, 239),          // TRAJECTORY_REPRESENTATION_WAYPOINTS
+        333 => (Common, 231, 109),          // TRAJECTORY_REPRESENTATION_BEZIER
+        334 => (Common, 72, 10),            // CELLULAR_STATUS
+        335 => (Common, 225, 24),           // ISBD_LINK_STATUS
+        336 => (Common, 245, 84),           // CELLULAR_CONFIG
+        339 => (Common, 199, 5),            // RAW_RPM
+        340 => (Common, 99, 70),            // UTM_GLOBAL_POSITION
+        345 => (Common, 209, 21),           // PARAM_ERROR
+        350 => (Common, 232, 20),           // DEBUG_FLOAT_ARRAY
+        360 => (Common, 11, 25),            // ORBIT_EXECUTION_STATUS
+        361 => (Common, 93, 33),            // FIGURE_EIGHT_EXECUTION_STATUS
+        370 => (Common, 75, 87),            // SMART_BATTERY_INFO
+        371 => (Common, 10, 26),            // FUEL_STATUS
+        372 => (Common, 26, 140),           // BATTERY_INFO
+        373 => (Common, 117, 42),           // GENERATOR_STATUS
+        375 => (Common, 251, 140),          // ACTUATOR_OUTPUT_STATUS
+        376 => (Common, 199, 8),            // RELAY_STATUS
+        380 => (Common, 232, 20),           // TIME_ESTIMATE_TO_TARGET
+        385 => (Common, 147, 133),          // TUNNEL
+        386 => (Common, 132, 16),           // CAN_FRAME
+        387 => (Common, 4, 72),             // CANFD_FRAME
+        388 => (Common, 8, 37),             // CAN_FILTER_MODIFY
+        390 => (Common, 156, 238),          // ONBOARD_COMPUTER_STATUS
+        395 => (Common, 0, 212),            // COMPONENT_INFORMATION
+        396 => (Common, 50, 160),           // COMPONENT_INFORMATION_BASIC
+        397 => (Common, 182, 108),          // COMPONENT_METADATA
+        400 => (Common, 110, 254),          // PLAY_TUNE_V2
+        401 => (Common, 183, 6),            // SUPPORTED_TUNES
+        410 => (Common, 160, 53),           // EVENT
+        411 => (Common, 106, 3),            // CURRENT_EVENT_SEQUENCE
+        412 => (Common, 33, 6),             // REQUEST_EVENT
+        413 => (Common, 77, 7),             // RESPONSE_EVENT_ERROR
+        435 => (Common, 134, 46),           // AVAILABLE_MODES
+        436 => (Common, 193, 9),            // CURRENT_MODE
+        437 => (Common, 30, 1),             // AVAILABLE_MODES_MONITOR
+        440 => (Common, 66, 35),            // ILLUMINATOR_STATUS
+        9000 => (Common, 113, 137),         // WHEEL_DISTANCE
+        9005 => (Common, 117, 34),          // WINCH_STATUS
+        11000 => (ArduPilotMega, 134, 51),  // DEVICE_OP_READ
+        11001 => (ArduPilotMega, 15, 135),  // DEVICE_OP_READ_REPLY
+        11002 => (ArduPilotMega, 234, 179), // DEVICE_OP_WRITE
+        11003 => (ArduPilotMega, 64, 5),    // DEVICE_OP_WRITE_REPLY
+        11004 => (ArduPilotMega, 11, 232),  // SECURE_COMMAND
+        11005 => (ArduPilotMega, 93, 230),  // SECURE_COMMAND_REPLY
+        11010 => (ArduPilotMega, 46, 49),   // ADAP_TUNING
+        11011 => (ArduPilotMega, 106, 44),  // VISION_POSITION_DELTA
+        11020 => (ArduPilotMega, 205, 16),  // AOA_SSA
+        11030 => (ArduPilotMega, 144, 44),  // ESC_TELEMETRY_1_TO_4
+        11031 => (ArduPilotMega, 133, 44),  // ESC_TELEMETRY_5_TO_8
+        11032 => (ArduPilotMega, 85, 44),   // ESC_TELEMETRY_9_TO_12
+        11033 => (ArduPilotMega, 195, 37),  // OSD_PARAM_CONFIG
+        11034 => (ArduPilotMega, 79, 5),    // OSD_PARAM_CONFIG_REPLY
+        11035 => (ArduPilotMega, 128, 8),   // OSD_PARAM_SHOW_CONFIG
+        11036 => (ArduPilotMega, 177, 34),  // OSD_PARAM_SHOW_CONFIG_REPLY
+        11037 => (ArduPilotMega, 130, 28),  // OBSTACLE_DISTANCE_3D
+        11038 => (ArduPilotMega, 47, 38),   // WATER_DEPTH
+        11039 => (ArduPilotMega, 142, 9),   // MCU_STATUS
+        11040 => (ArduPilotMega, 132, 44),  // ESC_TELEMETRY_13_TO_16
+        11041 => (ArduPilotMega, 208, 44),  // ESC_TELEMETRY_17_TO_20
+        11042 => (ArduPilotMega, 201, 44),  // ESC_TELEMETRY_21_TO_24
+        11043 => (ArduPilotMega, 193, 44),  // ESC_TELEMETRY_25_TO_28
+        11044 => (ArduPilotMega, 189, 44),  // ESC_TELEMETRY_29_TO_32
+        11060 => (ArduPilotMega, 162, 78),  // NAMED_VALUE_STRING
+        12900 => (Common, 114, 44),         // OPEN_DRONE_ID_BASIC_ID
+        12901 => (Common, 254, 59),         // OPEN_DRONE_ID_LOCATION
+        12902 => (Common, 140, 53),         // OPEN_DRONE_ID_AUTHENTICATION
+        12903 => (Common, 249, 46),         // OPEN_DRONE_ID_SELF_ID
+        12904 => (Common, 77, 54),          // OPEN_DRONE_ID_SYSTEM
+        12905 => (Common, 49, 43),          // OPEN_DRONE_ID_OPERATOR_ID
+        12915 => (Common, 94, 249),         // OPEN_DRONE_ID_MESSAGE_PACK
+        12918 => (Common, 139, 51),         // OPEN_DRONE_ID_ARM_STATUS
+        12919 => (Common, 7, 18),           // OPEN_DRONE_ID_SYSTEM_UPDATE
+        12920 => (Common, 20, 5),           // HYGROMETER_SENSOR
+        _ => return None,
+    })
+}
+
+/// The pinned XML file that defines this message.
 #[must_use]
 pub const fn defining_dialect(msgid: u32) -> Option<DefiningDialect> {
-    match msgid {
-        0 => Some(DefiningDialect::Minimal),
-        33 | 148 => Some(DefiningDialect::Standard),
-        1 | 2 | 20 | 22 | 24 | 26 | 29 | 30 | 32 | 42 | 46 | 62 | 65 | 109 | 116 | 129 | 132
-        | 137 | 143 | 147 | 253 | 262 | 270 => Some(DefiningDialect::Common),
-        193 => Some(DefiningDialect::ArduPilotMega),
-        _ => None,
+    match pinned_message(msgid) {
+        Some((dialect, _, _)) => Some(dialect),
+        None => None,
     }
 }
 
-/// 既知 msgid の CRC_EXTRA。
-///
-/// 値の出典は pymavlink で転記確認したもの。
-/// **どの dialect が定義しているかは msgid ごとに違う**ので `defining_dialect` を見る。
-/// この表自体は 1 つの dialect closure ではなく、上の include 連鎖＋ardupilotmega の
-/// 有限な混在であり、「common／ardupilotmega の 2 つ」ではない。
-/// # なぜ: writer 側 `predemo-writers::mavlink` と値を二重に持つ（reader→writer 依存は逆方向で不適切、adapter-mavlink に
-/// CRC fn が無い）。両者は独立に dialect 定数を転記し、round-trip test（writer→reader）が一致を担保する。
+/// MAVLink CRC_EXTRA computed from the pinned message's wire-ordered base fields.
 #[must_use]
 pub const fn crc_extra(msgid: u32) -> Option<u8> {
-    match msgid {
-        0 => Some(50),
-        1 => Some(124),
-        2 => Some(137),
-        20 => Some(214),
-        22 => Some(220),
-        24 => Some(24),
-        26 => Some(170),
-        29 => Some(115),
-        30 => Some(39),
-        32 => Some(185),
-        33 => Some(104),
-        42 => Some(28),
-        46 => Some(11),
-        62 => Some(183),
-        65 => Some(118),
-        109 => Some(185),
-        116 => Some(76),
-        129 => Some(46),
-        132 => Some(85),
-        137 => Some(195),
-        143 => Some(131),
-        147 => Some(154),
-        148 => Some(178),
-        193 => Some(71),
-        253 => Some(83),
-        262 => Some(12),
-        270 => Some(59),
-        _ => None,
+    match pinned_message(msgid) {
+        Some((_, extra, _)) => Some(extra),
+        None => None,
     }
 }
 
 fn mavlink1_length(msgid: u32) -> Option<usize> {
-    Some(match msgid {
-        0 => 9,
-        1 => 31,
-        2 => 12,
-        20 => 20,
-        22 => 25,
-        24 => 30,
-        26 | 116 | 129 => 22,
-        29 | 137 | 143 => 14,
-        30 | 32 => 28,
-        33 => 28,
-        42 | 46 => 2,
-        62 => 26,
-        65 => 42,
-        109 => 9,
-        132 => 14,
-        147 => 36,
-        148 => 60,
-        193 => 22,
-        253 => 51,
-        _ => return None,
-    })
+    match pinned_message(msgid) {
+        Some((_, _, length)) if u8::try_from(msgid).is_ok() => Some(usize::from(length)),
+        _ => None,
+    }
 }
 
 /// CRC-16/MCRF4XX（X.25）累積。
@@ -1934,23 +2192,28 @@ time = "host_us"
     /// the definition set rather than against the msgid's numeric range.
     #[test]
     fn every_supported_message_names_the_dialect_that_defines_it() {
-        // Same domain as CRC_EXTRA: a message is either supported with provenance, or neither.
-        for msgid in 0..=100_000_u32 {
-            assert_eq!(
-                crc_extra(msgid).is_some(),
-                defining_dialect(msgid).is_some(),
-                "msgid {msgid} is supported by one table and not the other"
-            );
+        let mut count = 0;
+        for msgid in 0..=0xFF_FFFF {
+            let known = defining_dialect(msgid).is_some();
+            assert_eq!(known, crc_extra(msgid).is_some(), "msgid {msgid}");
+            count += usize::from(known);
         }
-        // Read from `<message id=…>` at DIALECT_DEFINITION_PIN. HEARTBEAT is not common, and two
-        // of the supported ids live in standard.xml, so the numeric range proves nothing.
-        assert_eq!(defining_dialect(0), Some(DefiningDialect::Minimal));
+        assert_eq!(count, 307);
+
+        for (id, dialect, extra) in [
+            (0, DefiningDialect::Minimal, 50),
+            (27, DefiningDialect::Common, 144),
+            (31, DefiningDialect::Common, 246),
+            (74, DefiningDialect::Common, 20),
+            (193, DefiningDialect::ArduPilotMega, 71),
+        ] {
+            assert_eq!(defining_dialect(id), Some(dialect));
+            assert_eq!(crc_extra(id), Some(extra));
+        }
         assert_eq!(defining_dialect(33), Some(DefiningDialect::Standard));
         assert_eq!(defining_dialect(148), Some(DefiningDialect::Standard));
         assert_eq!(defining_dialect(1), Some(DefiningDialect::Common));
         assert_eq!(defining_dialect(270), Some(DefiningDialect::Common));
-        // The one vendor-defined message the table carries.
-        assert_eq!(defining_dialect(193), Some(DefiningDialect::ArduPilotMega));
         assert!(!DefiningDialect::ArduPilotMega.inherited_from_common_chain());
         for inherited in [
             DefiningDialect::Minimal,
@@ -2008,9 +2271,11 @@ time = "host_us"
     #[test]
     fn an_unqualified_message_is_named_nothing_and_stays_unverified() {
         let profile = parse_profile(PROFILE, "public").unwrap();
-        // 11000 is inside no pinned table entry; the record is still kept, as before.
+        // ID 42000 is outside all four pinned XML files.
+        assert_eq!(defining_dialect(42_000), None);
+        assert_eq!(crc_extra(42_000), None);
         let unknown = TlogReader
-            .read(&profile, &framed(11_000, &[1, 2, 3, 4], true))
+            .read(&profile, &framed(42_000, &[1, 2, 3, 4], true))
             .unwrap();
         let fields = &unknown[0].fields;
         assert!(fields.contains(&("MAVLINK.crc_verified".into(), FieldValue::I64(0))));
@@ -2036,7 +2301,7 @@ time = "host_us"
                 FieldValue::Text(named.file().into())
             )));
         }
-        assert!(fields.contains(&("MAVLINK.message_id".into(), FieldValue::I64(11_000))));
+        assert!(fields.contains(&("MAVLINK.message_id".into(), FieldValue::I64(42_000))));
     }
 
     #[test]
@@ -2423,6 +2688,50 @@ time = "host_us"
     }
 
     #[test]
+    fn crc_is_checked_beyond_the_legacy_24_ids() {
+        let profile = parse_profile(PROFILE, "public").unwrap();
+        // MAVLink 2 frames trimmed to one payload byte, with independently computed CRC bytes.
+        for (msgid, checksum) in [(74u8, [0xea, 0x7d]), (31, [0xc0, 0xea])] {
+            let mut bytes = 1000_u64.to_be_bytes().to_vec();
+            bytes.extend([0xfd, 1, 0, 0, 7, 42, 3, msgid, 0, 0, 1]);
+            bytes.extend(checksum);
+            let rows = TlogReader.read(&profile, &bytes).unwrap();
+            assert_eq!(rows.len(), 1);
+            let fields = &rows[0].fields;
+            assert!(fields.contains(&("MAVLINK.crc_verified".into(), FieldValue::I64(1))));
+            assert!(fields.contains(&(
+                "MAVLINK.defining_dialect".into(),
+                FieldValue::Text("common.xml".into())
+            )));
+            if msgid == 74 {
+                *bytes.last_mut().unwrap() ^= 1;
+                assert!(matches!(
+                    TlogReader.read(&profile, &bytes),
+                    Err(ReadError::Malformed { what, .. }) if what.contains("CRC mismatch on msgid 74")
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn mavlink1_raw_imu_requires_exactly_the_base_fields() {
+        let profile = parse_profile(PROFILE, "public").unwrap();
+        // RAW_IMU has 26 base bytes followed by MAVLink 2 extension fields.
+        for length in [25, 26, 27] {
+            let bytes = framed(27, &[1; 27][..length], false);
+            let result = TlogReader.read(&profile, &bytes);
+            if length == 26 {
+                assert_eq!(result.unwrap().len(), 1);
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(ReadError::Malformed { what, .. }) if what == "MAVLink1 payload has wrong fixed length"
+                ));
+            }
+        }
+    }
+
+    #[test]
     fn crc_mismatch_on_known_msgid_is_malformed() {
         let p = parse_profile(PROFILE, "public").expect("profile");
         let mut bytes = 1_700_000_000_000_000_u64.to_be_bytes().to_vec();
@@ -2469,7 +2778,8 @@ time = "host_us"
     fn recorded_sequence_relations_preserve_wrap_sources_and_ambiguity() {
         fn packet(v2: bool, seq: u8, sys: u8, comp: u8, tag: u8, unknown: bool) -> Vec<u8> {
             let id = if unknown {
-                if v2 { 999_999 } else { 200 }
+                // Both IDs are outside the four pinned files. MAVLink 1 needs a one-byte ID.
+                if v2 { 999_999 } else { 3 }
             } else {
                 0
             };

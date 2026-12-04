@@ -84,6 +84,7 @@ regressions, without a device-compatibility or production-readiness promise.
 
 ### Changed
 
+- TLOG readers verify checksums and report the defining XML file for all 307 messages defined in the pinned `minimal.xml`, `standard.xml`, `common.xml` and `ardupilotmega.xml`. They also check each known MAVLink 1 message’s fixed payload length.
 - CoT and NVG preserve both source clocks and label synthetic replay shifts. Undeclared domains stay Unknown (`a-u-X` in CoT). Uncorrected MSL height uses the CoT unknown HAE value `9999999.0` with explicit `m:alt_m` and `m:alt_ref`. Exports distinguish missing observations from degraded evidence and isolate malformed inputs.
 - Flight log readers retain complete records before a truncated tail, account for ArduPilot `FILE` records and normalize missing-value sentinels, units and clock bases.
 - The RCOU and Autoware gear reader profiles are now version 2. For archived RCOU CSVs, keep the version 1 profiles with the original files. To upgrade, run `python3 scripts/convert_ardupilot_rcout.py source-report.json new-export --source-version ardupilot-a64bad1a-rcou` on the retained input. The 14 column names change from `rcout_c<N>_reported_s` to `rcout_channel<N>_reported_s`. Channel numbers, units and values carry over.

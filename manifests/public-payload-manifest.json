@@ -1,8 +1,8 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "eb372e8eeb2d6b8375655342bdc096acebd4ec3e",
-  "payloadGitTreeOid": "80688790d3f4eb6d55137e48ada5f4613add49fc",
-  "payloadTreeDigest": "sha256:eedb67ef3ee5618234e42ba9173bd2fb9cbb105cb4edd456a1d215af227f9ac0",
+  "payloadCommit": "ffcfd255c5b1bd66a67ea3730604bac52a118bc7",
+  "payloadGitTreeOid": "5fe7187c35577c5d678615133dc9f91d7babe300",
+  "payloadTreeDigest": "sha256:39e1438dd3fb28d0f5837c0030eae7dd10e28675aed4d98e263b6029ea16f766",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
   "fileCount": 1489,
@@ -24,7 +24,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "contentDigest": "sha256:2770c70286f70b89f4f7699f1005c65ee13e503f35436d7daaac2480a62a9a09",
+      "contentDigest": "sha256:a6b393265442ab26dfa9ca7099742903554539ce437995d1d2ba37c275693097",
       "mode": "100644"
     },
     {
@@ -734,7 +734,7 @@
     },
     {
       "path": "crates/recorded-readers/src/tlog.rs",
-      "contentDigest": "sha256:0af379eb9b3484ab123098c05c0c7e75f8609902c4f9284d936e04420e374e8a",
+      "contentDigest": "sha256:5758844276a2ab87aa244df54aa4da6d6b3d4716b31b6129b8253db55f21eae1",
       "mode": "100644"
     },
     {
@@ -1049,7 +1049,7 @@
     },
     {
       "path": "crates/reference-readers/src/tlog.rs",
-      "contentDigest": "sha256:1ea98a4f998b5f0bc01585775ec1a01e4be6b281bd6f7b9238121de8b85a0ae0",
+      "contentDigest": "sha256:d99aa7e269c879621c9720df9ea963991116c500c64d54de45d687a233ca9c03",
       "mode": "100644"
     },
     {
@@ -1384,7 +1384,7 @@
     },
     {
       "path": "crates/reference-readers/tests/nav_controller_contract.rs",
-      "contentDigest": "sha256:3014d92f2d2a53231e3623fd0dd573ec8fdd1d2e4dcc79493b1f5e21e3467f30",
+      "contentDigest": "sha256:14e96b4185ffb5b981aae1ac9ecf2edd85d5d7d7eec58cb4a0fbf01a95283769",
       "mode": "100644"
     },
     {
@@ -4989,7 +4989,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:1437d0bbd81e087d84a393dd71db1ab18690df7b3cf0d3118a63a6a7fd1ca6e6",
+      "contentDigest": "sha256:50ff90d2aaa4765d9a90a83dc8ff2d4857e20a2613a405d19669985da6d8fbd7",
       "mode": "100644"
     },
     {
@@ -6984,7 +6984,7 @@
     },
     {
       "path": "tests/test_recorded_protocol_expectation.py",
-      "contentDigest": "sha256:434e54d7889f2c733d7a1c13cc84e5da8292b1ad75f6be30212fc8ca3c9867d9",
+      "contentDigest": "sha256:563bec99de9a827c6111a7da8c3c48c214c1fb60faf3252bda3898a16ea84832",
       "mode": "100644"
     },
     {
@@ -7359,12 +7359,12 @@
     },
     {
       "path": "tests/test_tlog_nav_comparison_contract.py",
-      "contentDigest": "sha256:5b642afea53eb57b6a424d66a19230903eba127d93f5c7f4877bbc266ce70a4e",
+      "contentDigest": "sha256:c52907ec1f2f03679ad4ddc8aeae58e460c766e859eafb1bbeed7070bef6da2c",
       "mode": "100644"
     },
     {
       "path": "tests/test_tlog_param_comparison.py",
-      "contentDigest": "sha256:7c859ac02f1dcf62920a6ab2e07149a65f6c2301f1024c703601d63d1487b573",
+      "contentDigest": "sha256:3249532e93ba5ab0bc7349daf5f1e27bfc279ff2d6aa24fe39bad73eb7876383",
       "mode": "100644"
     },
     {

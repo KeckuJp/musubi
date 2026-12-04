@@ -89,7 +89,8 @@ class TlogParameterComparison(unittest.TestCase):
                 stamp = 2**53 + 1
                 wires = [(stamp, req(b"ABCDEFGHIJKLMNOP", v2=v2)),
                          (stamp + 1, req(b"OTHER", v2=v2, system=254)),
-                         (stamp + 2, packet(200, b"opaque", v2=v2)),
+                         # ID 3 keeps this payload opaque in both wire versions.
+                         (stamp + 2, packet(3, b"opaque", v2=v2)),
                          (stamp + 20, res(b"ABCDEFGHIJKLMNOP", kind=kind, v2=v2))]
                 raw = saved(*wires)
                 result = self.export(raw)

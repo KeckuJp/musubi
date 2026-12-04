@@ -3,6 +3,9 @@ use musubi_reference_readers::{
     FieldValue, ProfileReader, field, profile::parse_profile, tlog::TlogReader,
 };
 
+// ID 3 fits both wire headers and is absent from all four pinned XML files.
+const UNKNOWN_MSGID: u8 = 3;
+
 fn frame(payload: &[u8], v2: bool, id: u8, extra: u8) -> Vec<u8> {
     let mut wire = if v2 {
         vec![0xfd, payload.len() as u8, 0, 0, 8, 9, 10, id, 0, 0]
@@ -50,7 +53,7 @@ fn profile() -> musubi_reference_types::FamilyProfile {
 fn saved_nav_report_preserves_signed_quantities_and_not_a_device_clock() {
     for v2 in [false, true] {
         let mut bytes = frame(&payload(), v2, 62, 183);
-        bytes.extend(frame(&[7], v2, 200, 0)); // unknown stays as its own record
+        bytes.extend(frame(&[7], v2, UNKNOWN_MSGID, 0)); // unknown stays as its own record
         let rows = TlogReader.read(&profile(), &bytes).unwrap();
         assert_eq!(rows.len(), 2);
         let row = &rows[0];
@@ -75,7 +78,7 @@ fn saved_nav_report_preserves_signed_quantities_and_not_a_device_clock() {
         assert!(row.t_boot_us.is_none());
         assert_eq!(
             field(&rows[1], "MAVLINK.message_id"),
-            Some(&FieldValue::I64(200))
+            Some(&FieldValue::I64(i64::from(UNKNOWN_MSGID)))
         );
     }
 }
