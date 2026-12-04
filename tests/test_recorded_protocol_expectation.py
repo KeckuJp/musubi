@@ -18,7 +18,8 @@ def sha(raw):
 
 def frame(version, *, sender=42, seq=0, time=1000000, unknown=False):
     payload = b'future' if unknown else struct.pack('<IBBBBB', 7, 2, 3, 0, 4, 3)
-    message = 200 if unknown else 0
+    # ID 3 fits both headers and is absent from the pinned XML files.
+    message = 3 if unknown else 0
     header = (bytes([0xfe, len(payload), seq, sender, 3, message]) if version == 1 else
               bytes([0xfd, len(payload), 0, 0, seq, sender, 3, message, 0, 0]))
     crc = 0xffff
