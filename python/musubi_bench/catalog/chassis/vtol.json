@@ -1,0 +1,42 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "vtol",
+  "label": "Lift and cruise VTOL",
+  "domain": "air",
+  "empty_mass_g": 1950,
+  "max_thrust_g": 6800,
+  "hover_power_w_per_kg": 155,
+  "cog_limit_m": 0.035,
+  "description": "Swept survey wing with twin lift booms and an aft pusher.",
+  "default_span_m": 1.8,
+  "bounds_m": [[-0.7, -0.91, -0.12], [0.61, 0.91, 0.2]],
+  "rotors": [
+    {"pos_m": [-0.64, 0, 0.012], "radius_m": 0.12, "axis": "x", "dir": 1, "keepout_z_m": [-0.025, 0.025]},
+    {"pos_m": [-0.4, -0.42, 0.14], "radius_m": 0.152, "axis": "z", "dir": 1, "keepout_z_m": [-0.035, 0.055]},
+    {"pos_m": [0.37, -0.42, 0.14], "radius_m": 0.152, "axis": "z", "dir": -1, "keepout_z_m": [-0.035, 0.055]},
+    {"pos_m": [-0.4, 0.42, 0.14], "radius_m": 0.152, "axis": "z", "dir": -1, "keepout_z_m": [-0.035, 0.055]},
+    {"pos_m": [0.37, 0.42, 0.14], "radius_m": 0.152, "axis": "z", "dir": 1, "keepout_z_m": [-0.035, 0.055]}
+  ],
+  "supports": [
+    {"seg_m": [[-0.45, 0, 0], [0.42, 0, 0]], "radius_m": 0.062},
+    {"seg_m": [[-0.4, -0.42, 0.09], [0.37, -0.42, 0.09]], "radius_m": 0.016},
+    {"seg_m": [[-0.4, 0.42, 0.09], [0.37, 0.42, 0.09]], "radius_m": 0.016}
+  ],
+  "default_safety_cage": {"enabled": true, "bounds_m": {"x": [-15, 15], "y": [-15, 15], "z": [0, 22]}, "max_speed_mps": 8, "max_tilt_deg": 35, "max_divergence_m": 2.5},
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.05, 0, 0], "material": "hull", "radius_m": 0.062, "height_m": 0.72, "rpy_deg": [0, -90, 0]},
+    {"op": "cone", "pos_m": [0.44, 0, 0], "material": "bone", "r0_m": 0.062, "r1_m": 0.008, "height_m": 0.16, "rpy_deg": [0, -90, 0]},
+    {"op": "cone", "pos_m": [-0.45, 0, 0], "material": "hull", "r0_m": 0.018, "r1_m": 0.062, "height_m": 0.28, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.61, 0, 0.012], "material": "alu", "radius_m": 0.022, "height_m": 0.04, "rpy_deg": [0, -90, 0]},
+    {"op": "wing", "pos_m": [0.04, -0.05, 0.05], "material": "hull", "root_m": 0.27, "tip_m": 0.15, "span_m": 0.85, "sweep_m": 0.09, "dihedral_m": 0.035, "side": -1},
+    {"op": "wing", "pos_m": [-0.47, -0.012, 0.03], "material": "bone", "root_m": 0.16, "tip_m": 0.09, "span_m": 0.26, "sweep_m": 0.07, "dihedral_m": 0.13, "side": -1},
+    {"op": "rod", "from_m": [-0.4, -0.42, 0.09], "to_m": [0.37, -0.42, 0.09], "radius_m": 0.016, "material": "carbon"},
+    {"op": "cyl", "pos_m": [-0.4, -0.42, 0.11], "material": "alu", "radius_m": 0.028, "height_m": 0.032},
+    {"op": "cyl", "pos_m": [0.37, -0.42, 0.11], "material": "alu", "radius_m": 0.028, "height_m": 0.032},
+    {"op": "wing", "pos_m": [0.04, 0.05, 0.05], "material": "hull", "root_m": 0.27, "tip_m": 0.15, "span_m": 0.85, "sweep_m": 0.09, "dihedral_m": 0.035, "side": 1},
+    {"op": "wing", "pos_m": [-0.47, 0.012, 0.03], "material": "bone", "root_m": 0.16, "tip_m": 0.09, "span_m": 0.26, "sweep_m": 0.07, "dihedral_m": 0.13, "side": 1},
+    {"op": "rod", "from_m": [-0.4, 0.42, 0.09], "to_m": [0.37, 0.42, 0.09], "radius_m": 0.016, "material": "carbon"},
+    {"op": "cyl", "pos_m": [-0.4, 0.42, 0.11], "material": "alu", "radius_m": 0.028, "height_m": 0.032},
+    {"op": "cyl", "pos_m": [0.37, 0.42, 0.11], "material": "alu", "radius_m": 0.028, "height_m": 0.032}
+  ]
+}

@@ -536,3 +536,49 @@ fn capped_three_node_profile_relay() -> io::Result<()> {
     assert_eq!(ok(&mut c, &obs(2))["vc"], json!({"A":1,"C":1}));
     Ok(())
 }
+
+#[test]
+fn observation_feed_preserves_seals_queue_and_replay_accounting()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = Dir::new()?;
+    let mut n = dir.open(None)?;
+    let mut input = obs(1);
+    input["sigma_m"] = json!(1.4);
+    input["time_confidence"] = json!(1);
+    input["clock_basis"] = json!("gnss_utc");
+    input["alt_datum"] = json!("MSL");
+    let first = ok(&mut n, &input);
+    assert_eq!(first["mark"], "OK");
+    let view = ok(&mut n, &json!({"op":"observations"}));
+    assert_eq!(view["stats"]["pending_len"], 1);
+    assert_eq!(
+        view["items"][0]["envelope"]["content_digest"],
+        first["content_digest"]
+    );
+    assert_eq!(view, n.observations(0));
+    ok(&mut n, &json!({"op":"drain"}));
+    assert_eq!(n.observations(1)["stats"]["replayed_total"], 0);
+    ok(&mut n, &json!({"op":"link","state":"down"}));
+    input["alt_datum"] = json!("HAE");
+    input["observed_at_us"] = json!(2);
+    input["sigma_m"] = Value::Null;
+    assert_eq!(ok(&mut n, &input)["mark"], "DEGRADED");
+    let view = n.observations(1);
+    let envelope = &view["items"][0]["envelope"];
+    assert_eq!(envelope["mark"]["reason_code"], "field-missing:sigma");
+    assert_eq!(envelope["observation"]["alt_datum"], "HAE");
+    let mut altered = envelope.clone();
+    altered["observation"]["alt_datum"] = json!("MSL");
+    assert_eq!(
+        call(&mut n, &json!({"op":"receive","envelope":altered,"vc":{}}))["ok"],
+        false
+    );
+    assert_eq!(view["stats"]["held_count"], 1);
+    ok(&mut n, &json!({"op":"compact"}));
+    drop(n);
+    let mut n = dir.open(None)?;
+    ok(&mut n, &json!({"op":"link","state":"up"}));
+    ok(&mut n, &json!({"op":"drain"}));
+    assert_eq!(n.observations(0)["stats"]["replayed_total"], 1);
+    Ok(())
+}

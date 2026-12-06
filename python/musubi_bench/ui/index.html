@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Musubi Studio · 3D UxV Run Studio</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <canvas id="stage" aria-label="3D spatial stage: vehicle, reference and compared trajectories, rotor keep-out, Safety Cage"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <canvas id="leaders" aria-hidden="true"></canvas>
+  <div id="labels" aria-live="off"></div>
+
+  <header id="topbar" class="panel">
+    <div class="brand">
+      <span class="brandtext">MUSUBI <b>STUDIO</b></span>
+    </div>
+    <div class="vehicle" id="vehicle">
+      <span class="vname" id="vname">—</span>
+      <span class="chip" id="vchassis">—</span>
+      <span class="chip rev" id="vrev" hidden>REV 1</span>
+    </div>
+    <nav class="seg" id="modes" role="tablist" aria-label="Camera mode">
+      <button role="tab" data-mode="inspect"><kbd>1</kbd><span class="msep"> · </span>Inspect Rig</button>
+      <button role="tab" data-mode="follow"><kbd>2</kbd><span class="msep"> · </span>Follow Run</button>
+      <button role="tab" data-mode="world"><kbd>3</kbd><span class="msep"> · </span>World Stage</button>
+    </nav>
+    <div class="toggles" id="layers" aria-label="Layers">
+      <button data-layer="ghost" aria-pressed="true" hidden><i class="dot ghost"></i><span class="lt" id="ghostLabel">Compared Stream</span></button>
+      <button data-layer="cage" aria-pressed="true"><i class="dot cage"></i>Safety Cage</button>
+      <button data-layer="cones" aria-pressed="true"><i class="dot cones"></i>Cones &amp; Axes</button>
+      <button data-layer="baseline" aria-pressed="true"><i class="dot base"></i>Baseline</button>
+    </div>
+    <div class="right">
+      <span class="badge" id="badge"><i></i><span id="badgeText">SIM / REPLAY</span></span>
+      <button class="btn ghostbtn" id="dropBtn" title="Drop Flight Log or FC .param — flight logs (.tlog .bin .ulg .nc .jsonl .raw) replay on your composed rig; FC parameter files (.param .params) are audited against it">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.4 8 10.6l3.2-3.2M2.5 12.5v1h11v-1"/></svg>
+        <span>Drop Log<span class="dl2"> / .param</span></span>
+      </button>
+      <input type="file" id="fileInput" accept=".tlog,.bin,.ulg,.nc,.jsonl,.raw,.param,.params" hidden>
+    </div>
+  </header>
+
+  <aside id="rail" class="panel">
+    <section class="runs">
+      <div class="sechead">
+        <span>AGENT RUNS</span>
+        <button class="mini" id="samplesBtn" aria-expanded="false">Sample Logs</button>
+      </div>
+      <div id="samples" class="popover" hidden></div>
+      <ul id="runList" class="list"></ul>
+    </section>
+    <section class="parts">
+      <div class="sechead"><span id="partsHead">UXV PARTS</span></div>
+      <ul id="partList" class="list"></ul>
+    </section>
+  </aside>
+
+  <section id="card" class="panel">
+    <div id="cardBody" aria-live="polite"></div>
+    <section class="notes" id="notes" aria-label="Builder field notes" hidden>
+      <div class="nhead"><span class="bk">Field notes</span><span class="ncount" id="noteCount"></span></div>
+      <div class="nlist" id="noteList"></div>
+      <form class="noteform" id="noteForm" autocomplete="off">
+        <input type="text" id="noteInput" placeholder="Pin field symptom at current time for agent…" aria-label="Field note for the coding agent" spellcheck="true">
+        <button type="submit" id="notePin">Pin</button>
+      </form>
+      <div class="nat" id="noteAt"></div>
+    </section>
+  </section>
+
+  <footer id="timeline" class="panel">
+    <div class="transport">
+      <button class="icon" id="stepBack" title="Step back ( , )" aria-label="Step back">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 3v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13 3.2v9.6L6 8z" fill="currentColor"/></svg>
+      </button>
+      <button class="icon play" id="playBtn" title="Play / Pause (Space)" aria-label="Play">
+        <svg class="i-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="3.8" y="3" width="3" height="10" rx="0.8" fill="currentColor"/><rect x="9.2" y="3" width="3" height="10" rx="0.8" fill="currentColor"/></svg>
+      </button>
+      <button class="icon" id="stepFwd" title="Step forward ( . )" aria-label="Step forward">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M12 3v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 3.2v9.6L10 8z" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div class="clock"><span id="tNow">00.0s</span><span class="sep">/</span><span id="tDur">00.0s</span></div>
+    <div class="track">
+      <div class="tracklabels"><span id="trackTitle">Reference Track</span><span id="divNow" hidden>0.00 m</span></div>
+      <canvas id="tl"></canvas>
+    </div>
+    <div class="seg speed" id="speed" aria-label="Playback speed">
+      <button data-speed="0.5">0.5×</button>
+      <button data-speed="1">1×</button>
+      <button data-speed="2">2×</button>
+    </div>
+  </footer>
+
+  <div id="tip" class="tip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <div id="dropzone" hidden>
+    <div class="dz">
+      <div class="dzring"></div>
+      <h2>Drop Flight Log or FC .param</h2>
+      <p>.tlog · .bin · .ulg · .nc · .jsonl · .raw — parsed locally into a 3D run on your composed rig</p>
+      <p>.param · .params — audited against the 3D rig (FLU → FRD)</p>
+    </div>
+  </div>
+  <div id="fallback" hidden>
+    <h2>3D stage unavailable</h2>
+    <p>This browser could not start WebGL2. Runs, parts and briefs still work from the panels.</p>
+  </div>
+</body>
+</html>

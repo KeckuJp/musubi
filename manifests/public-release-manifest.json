@@ -1,9 +1,9 @@
 {
   "schemaVersion": "musubi.publication.public-release-manifest.v1",
   "releaseClass": "PUBLIC_SOURCE_PREVIEW",
-  "payloadCommit": "ffcfd255c5b1bd66a67ea3730604bac52a118bc7",
-  "payloadManifestDigest": "sha256:95f573acf2818f156a2c3b26feb58c017ff727620dc2cc0dece82c9ab2d3d03f",
-  "payloadTreeDigest": "sha256:39e1438dd3fb28d0f5837c0030eae7dd10e28675aed4d98e263b6029ea16f766",
+  "payloadCommit": "e2b7cd8612400633b02f96f2b432991f0e4910ed",
+  "payloadManifestDigest": "sha256:ee40430e02f75781615062baefde93928a2560892d6df9c4023fcbb8a81d5e09",
+  "payloadTreeDigest": "sha256:9bf3294bd34dba76e2e1f2ab317e455206141e1aa5b3dc49c83c4869a6dc1c6c",
   "sourceUrl": "https://github.com/KeckuJp/musubi",
   "targetPackages": [
     "musubi-adapter-spi",
@@ -26,7 +26,7 @@
   "copyright": "Copyright 2026 Musubi contributors",
   "noticePath": "NOTICE",
   "version": "0.0.0",
-  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md for the 5-minute quickstart (musubi-node with --node-id, --no-relay/hops, sigma_m DEGRADED provenance, VerticalProfile and 168-byte summaries, python/musubi_py, read-only live bridges in python/musubi_bridges and docs/live-bridges.md, Argo/OceanGliders NetCDF-3 via python/musubi_ocean, python/pyproject.toml, python/musubi_mcp and docs/mcp-server.md, and the Agent Adapter Kit in docs/build-an-adapter-with-ai.md). No hardware or device compatibility claim.",
+  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md for the 5-minute quickstart: 3D Musubi Studio (python/musubi_bench and docs/musubi-bench.md), declarative UXV asset scaffolding (scripts/musubi_uxv_asset.py and docs/build-a-uxv-asset.md), the 15-tool MCP server (python/musubi_mcp and docs/mcp-server.md), musubi-node DDIL store-and-forward, read-only live bridges (python/musubi_bridges and docs/live-bridges.md), Argo/OceanGliders NetCDF-3 (python/musubi_ocean), and the Agent Adapter Kit (docs/build-an-adapter-with-ai.md). No hardware or device compatibility claim.",
   "license": {
     "spdxIdentifier": "Apache-2.0",
     "version": "2.0",
@@ -51,7 +51,7 @@
   },
   "sbom": {
     "sourceSbomPath": "sbom/source-sbom.json",
-    "sourceSbomDigest": "sha256:50ff90d2aaa4765d9a90a83dc8ff2d4857e20a2613a405d19669985da6d8fbd7",
+    "sourceSbomDigest": "sha256:910057c9ad0227566b4fe15d2c8cccad50736cffbeaa11ae92f249f3e0847457",
     "dependencySbomPath": "sbom/dependency-sbom.json",
     "dependencySbomDigest": "sha256:9a1a0b327840eed44b821842bb82cbeeed78b18b6b9f4daad3ddd265a55db2fe",
     "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"

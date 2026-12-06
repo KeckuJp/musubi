@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "flight_controller",
+  "label": "Flight controller",
+  "category": "avionics",
+  "mass_g": 48,
+  "power_w": 2,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 4, "can": 2, "i2c": 2, "spi": 2, "power": 2},
+  "description": "Isolated controller board with a connector bank and processor shield.",
+  "half_extents_m": [0.023, 0.023, 0.012],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.006], "material": "pcb", "size_m": [0.046, 0.046, 0.003]},
+    {"op": "box", "pos_m": [0, 0, 0.001], "material": "anod", "size_m": [0.025, 0.025, 0.01]},
+    {"op": "box", "pos_m": [-0.018, 0, 0.002], "material": "bone", "size_m": [0.008, 0.038, 0.015]}
+  ]
+}

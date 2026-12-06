@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "camera",
+  "label": "Forward camera",
+  "category": "perception",
+  "mass_g": 45,
+  "power_w": 2.2,
+  "bus_kind": "csi",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Compact camera body with an optical barrel on the forward face.",
+  "half_extents_m": [0.02, 0.022, 0.02],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 68, "default_range_m": 2.8},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.006, 0, 0], "material": "anod", "size_m": [0.028, 0.044, 0.04]},
+    {"op": "cyl", "pos_m": [0.013, 0, 0], "material": "graphite", "radius_m": 0.013, "height_m": 0.01, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.019, 0, 0], "material": "glass", "radius_m": 0.011, "height_m": 0.002, "rpy_deg": [0, -90, 0]}
+  ]
+}

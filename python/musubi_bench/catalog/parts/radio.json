@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "radio",
+  "label": "Telemetry radio",
+  "category": "communications",
+  "mass_g": 38,
+  "power_w": 2.5,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Shielded modem card with a coaxial antenna connector.",
+  "half_extents_m": [0.02, 0.013, 0.006],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.004], "material": "pcb", "size_m": [0.04, 0.026, 0.002]},
+    {"op": "box", "pos_m": [-0.003, 0, 0], "material": "alu", "size_m": [0.027, 0.021, 0.01]},
+    {"op": "cyl", "pos_m": [0.015, 0, 0], "material": "copper", "radius_m": 0.004, "height_m": 0.01, "rpy_deg": [0, -90, 0]}
+  ]
+}

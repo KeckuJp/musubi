@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from musubi_bench.studio_samples import sample_id
 from musubi_mcp import server, tools
 
 HERE = Path(__file__).resolve().parent
@@ -39,7 +40,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 6)
+        self.assertEqual(len(listing["result"]["tools"]), 15)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -82,9 +83,9 @@ class ProtocolTest(unittest.TestCase):
 
 class ToolTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(dir=HERE)
+        tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name) / "checkout"
+        self.root = Path(tmp.name).resolve() / "checkout"
         scripts = self.root / "scripts"
         scripts.mkdir(parents=True)
         for script in ("musubi_adapter_init.py", "ocean_profile_bridge.py"):
@@ -104,6 +105,188 @@ class ToolTest(unittest.TestCase):
 
     def rejected(self, tool_name, **args):
         self.assertTrue(self.invoke(tool_name, **args)["isError"], (tool_name, args.keys()))
+
+    def test_studio_round_trip_and_verification(self):
+        with tempfile.TemporaryDirectory(prefix="space ' here") as tmp, patch.dict(os.environ, MUSUBI_STUDIO_DIR=tmp):
+            catalog = self.success("list_uxv_assets")
+            self.assertEqual(len(catalog["chassis"]), 7)
+            self.assertEqual(len(catalog["parts"]), 14)
+            self.assertFalse((Path(tmp) / "index.json").exists())
+            parts = [dict(part_id="computer", kind="compute_box", mount_xyz_m=[0, 0, .2]),
+                     dict(part_id="imu", kind="imu", mount_xyz_m=[0, 0, .2], mount_rpy_deg=[0, 0, 90])]
+            result = self.success("compose_uxv", name="Rover", chassis="ugv", parts_json=json.dumps(parts))
+            for term in ("overlaps", "sideways", "wiring"):
+                self.assertIn(term, str(result["warnings"]))
+            rig = json.loads((Path(tmp) / "rig.json").read_text())
+            self.assertEqual(rig["rig_id"], result["rig_id"])
+            pose = dict(t_s=0, real_xyz_m=[0, 0, 1], ghost_xyz_m=[0, 0, 1])
+            poses = [pose, dict(pose, t_s=3, ghost_xyz_m=[0, 0, 30])]
+            result = self.success("record_run", title="Trial", frames_json=json.dumps(poses), baseline_run_id=sample_id(1))
+            self.assertEqual(result["verdict"], "ISSUES_FOUND")
+            self.assertEqual([e["kind"] for e in result["events"]], ["SILENCE_WINDOW", "SAFETY_CAGE_BLOCK"])
+            self.assertEqual(result["events"][-1]["xyz_m"][2], 22.)
+            for run_id, expected in ((result["run_id"], 1), (sample_id(1), 0), (sample_id(2), 1)):
+                report = self.success("inspect_run", run_id=run_id)
+                self.assertIn("read-only", report["agent_brief"])
+                proc = subprocess.run(report["verify_command"], cwd=ROOT, shell=True, capture_output=True)
+                self.assertEqual(proc.returncode, expected)
+                self.assertEqual(json.loads(proc.stdout)["verdict"], report["verdict"])
+            self.assertEqual(self.success("inspect_run")["run_id"], result["run_id"])
+            self.rejected("record_run", title="Bad", frames_json=json.dumps([pose, pose]))
+            self.rejected("record_run", title="Bad", frames_json=json.dumps([dict(pose, t_s=0, guard_blocked="no")]))
+            self.rejected("record_run", title="Bad", frames_json=json.dumps([pose]), baseline_run_id="../x")
+            self.rejected("compose_uxv", name="Bad", chassis="ugv", parts_json=json.dumps(parts + parts))
+            self.rejected("compose_uxv", name="Bad", chassis="ugv", parts_json=json.dumps(parts),
+                          safety_cage_json='{"max_speed_mps": NaN}')
+            self.assertEqual(self.success("inspect_run")["run_id"], result["run_id"])
+
+    def test_closed_loop_tools_and_notes(self):
+        self.session.studio_dir = self.root / "bench space"
+        first = self.success("export_rig_config",target="ardupilot",run_id=sample_id(1))
+        audit = self.success("audit_fc_params",param_text=first["content"],run_id=sample_id(1))
+        self.assertEqual((audit["passed"],audit["detected_stack"]), (True,"ardupilot"))
+        self.assertNotIn("run_id",audit)
+        issue = self.success("audit_fc_params",param_text="GPS_POS2_Y -0.052",record_in_studio=True)
+        inspected = self.success("inspect_run",run_id=issue["run_id"],field_note="Swapped mast",part_id="gnss-right",t_s=.2)
+        self.assertIn("## Builder field notes",inspected["agent_brief"])
+        self.assertIn("Swapped mast",inspected["agent_brief"])
+        self.assertEqual(inspected["pre_arm"]["status"],"NO_GO")
+        self.rejected("audit_fc_params",param_text="FENCE_ENABLE 0",record_run=False,record_in_studio=True)
+        self.rejected("export_rig_config",target="missing")
+        self.rejected("inspect_run",part_id="missing")
+        raw = b"source,lat_deg,lon_deg,alt_m\ngps,0,0,1\ngps,0,0,4\n"
+        path = self.session.studio_dir / "bench capture.csv"
+        path.write_bytes(raw)
+        run = self.success("analyze_flight_log",path=path.name,baseline_run_id=sample_id(1))
+        self.assertEqual(run["iteration_diff"]["from_run_id"],sample_id(1))
+        self.assertEqual(self.success("inspect_run")["rig"]["rig_id"],"survey-2")
+        (self.root / "log.csv").write_bytes(raw)
+        run = self.success("analyze_flight_log",path="log.csv",bind_current_rig=False)
+        self.assertEqual(self.success("inspect_run",run_id=run["run_id"])["rig"]["authored_by"],"log")
+
+    def test_capture_file_boundaries_and_anchored_io(self):
+        self.session.studio_dir = self.root.parent / "separate session"
+        # Use the physical checkout path on macOS, where the temporary path can have a system alias.
+        self.session.studio_dir.mkdir()
+        sub = self.session.studio_dir / "captures"
+        sub.mkdir()
+        fix = sub / "gps.jsonl"
+        fix.write_text('{"source":"gps","lat_deg":1,"lon_deg":0,"alt_m":0}')
+        self.assertEqual(tools.capture_bytes(self.root,self.session.studio_dir,"captures/gps.jsonl"),fix.read_bytes())
+        (self.root / "alias").symlink_to(sub,target_is_directory=True)
+        (self.root / "alias.csv").symlink_to(fix)
+        for path in ("alias/gps.jsonl","alias.csv","../separate session/captures/gps.jsonl",str(fix),"scripts/file.py"):
+            self.rejected("analyze_flight_log",path=path)
+        oversized = self.root / "big.bin"
+        with oversized.open("wb") as stream:
+            stream.truncate(tools.MAX_LOG + 1)
+        self.rejected("analyze_flight_log",path="big.bin")
+        pipe = self.root / "pipe.csv"
+        os.mkfifo(pipe)
+        self.rejected("analyze_flight_log",path="pipe.csv")
+
+
+    def test_asset_tools_and_custom_composition(self):
+        self.session.studio_dir = self.root / "session"
+        args = dict(category="chassis", slug="float_demo", domain="surface", target_dir="session/catalog/chassis")
+        created = self.success("scaffold_uxv_asset", **args)
+        path = created["path"]
+        self.assertEqual(path, "session/catalog/chassis/float_demo.json")
+        self.assertEqual(self.success("check_uxv_asset", path=path), {"passed": True, "findings": []})
+        part = self.success("scaffold_uxv_asset", category="part", slug="eye", target_dir="session/catalog/parts")
+        self.assertTrue(self.success("check_uxv_asset", **part)["passed"])
+        self.rejected("scaffold_uxv_asset", **args)
+        listing = self.success("list_uxv_assets")
+        self.assertEqual(listing["chassis_defs"]["float_demo"]["domain"], "surface")
+        self.assertIn("eye", listing["part_defs"])
+        self.assertEqual(listing["contribution_guide"], "docs/build-a-uxv-asset.md")
+        self.assertFalse((self.session.studio_dir / "index.json").exists())
+        parts = [dict(part_id="box", kind="compute_box", mount_xyz_m=[0, 0, 0]),
+                 dict(part_id="camera", kind="eye", mount_xyz_m=[.1, 0, .05], connected_to="box")]
+        params = dict(name="Harbor", chassis="float_demo", parts_json=json.dumps(parts))
+        for span in (.05, 1, 100.):
+            result = self.success("compose_uxv", chassis_span_m=span, **params)
+            self.assertEqual(result["warnings"], [])
+            current = self.success("inspect_run")
+            self.assertEqual(current["rig"]["chassis_span_m"], span)
+            self.assertEqual(current["comparison"]["delta_label"], "Inspection")
+        for value in (True, 0, 100.001, float("nan"), float("inf"), "1"):
+            self.rejected("compose_uxv", chassis_span_m=value, **params)
+        self.rejected("compose_uxv", **dict(params, chassis="absent"))
+        parts[1]["kind"] = "absent"
+        self.rejected("compose_uxv", **dict(params, parts_json=json.dumps(parts)))
+        self.assertTrue(self.success("check_uxv_asset", path="session/rig.json")["passed"])
+
+        rig = current["rig"]
+        rig.update(chassis="quadrotor", chassis_span_m=.65)
+        rig["parts"][0]["mount_xyz_m"] = [.2287, .2287, .3]
+        (self.root / "fixture.json").write_text(json.dumps(rig))
+        check = self.success("check_uxv_asset", path="fixture.json")
+        self.assertFalse(check["passed"])
+        self.assertEqual(check["findings"][0]["kind"], "ROTOR_INTERFERENCE")
+        self.assertEqual(self.success("scaffold_uxv_asset", category="part", slug="probe")["path"],
+                         "catalog/parts/probe.json")
+        (self.root / "python/musubi_bench").mkdir(parents=True)
+        self.assertEqual(self.success("scaffold_uxv_asset", category="part", slug="probe")["path"],
+                         "python/musubi_bench/catalog/parts/probe.json")
+
+    def test_asset_paths_public_text_and_invalid_json(self):
+        args = dict(category="part", slug="test_eye")
+        for changes in [dict(slug="../bad"), dict(category="sensor"), dict(target_dir="../outside"),
+                        dict(target_dir=str(self.root)), dict(domain="bogus")]:
+            self.rejected("scaffold_uxv_asset", **(args | changes))
+        outside = self.root.parent / "outside"
+        outside.mkdir()
+        (self.root / "nested").symlink_to(outside, target_is_directory=True)
+        self.rejected("scaffold_uxv_asset", **args, target_dir="nested/new")
+        self.assertFalse((outside / "new").exists())
+        self.rejected("check_uxv_asset", path="nested/test_eye.json")
+        self.rejected("check_uxv_asset", path="../outside/test_eye.json")
+        self.rejected("check_uxv_asset", path=str(self.root / "test_eye.json"))
+        self.rejected("check_uxv_asset", path="scripts/musubi_adapter_init.py")
+        (self.root / "eye.json").symlink_to(outside / "missing")
+        self.rejected("check_uxv_asset", path="eye.json")
+        (self.root / "catalog/parts").mkdir(parents=True)
+        file = self.root / "catalog/parts/test_eye.json"
+        file.symlink_to(outside / "new.json")
+        self.rejected("scaffold_uxv_asset", **args)
+        self.assertFalse((outside / "new.json").exists())
+        file.unlink()
+        path = self.success("scaffold_uxv_asset", **args)["path"]
+        original = file.read_text()
+        for raw in ["{", original.replace("Builder example", "/" + "home/example_builder/secret"),
+                    original.replace("Builder example", r"\u0053" + "FA-123"),
+                    original.replace("Builder example", "https://" + "cdn.example.org"),
+                    original.replace('"op": "box"', '"op": "box", "op": "box"')]:
+            file.write_text(raw)
+            result = self.success("check_uxv_asset", path=path)
+            self.assertFalse(result["passed"])
+            self.assertTrue(result["findings"])
+
+    def test_recording_modes_and_briefs(self):
+        self.session.studio_dir = self.root / "session"
+        pose = dict(t_s=0, real_xyz_m=[0, 0, 1], ghost_xyz_m=[0, 0, 1.1])
+        params = dict(title="Comparison", frames_json=json.dumps([pose]))
+        c = self.success("record_run", **params)["comparison"]
+        self.assertEqual((c["mode"], c["reference_short"], c["secondary_short"], c["delta_label"]),
+                         ("command_vs_estimate", "Guarded Vehicle Estimate", "Agent Proposed Trajectory", "Proposal↔Estimate Δ"))
+        for mode in ("command_vs_estimate", "sim_ground_truth", "sensor_cross_check"):
+            c = self.success("record_run", **params, comparison_mode=mode, reference_label="Filtered pose",
+                             secondary_label="Reference B", basis_note="Two synchronized fixture tracks.")["comparison"]
+            self.assertEqual((c["mode"], c["has_secondary"], c["reference_label"], c["secondary_label"]),
+                             (mode, True, "Filtered pose", "Reference B"))
+            self.assertIn(c["basis_note"], self.success("inspect_run")["agent_brief"])
+        single = dict(title="One fix", frames_json=json.dumps([dict(t_s=0, real_xyz_m=[0, 0, 1])]),
+                      comparison_mode="single_observation", basis_note="One recorded fix.")
+        c = self.success("record_run", **single)["comparison"]
+        self.assertEqual((c["has_secondary"], c["reference_short"], c["secondary_short"], c["delta_label"]),
+                         (False, "Reported Observation", None, "Observation"))
+        brief = self.success("inspect_run")["agent_brief"]
+        self.assertIn("One recorded fix.", brief)
+        self.assertNotIn("separation", brief)
+        self.rejected("record_run", **params, rig_json="null")
+        self.rejected("record_run", **params, comparison_mode="unclear")
+        self.rejected("record_run", **single, secondary_label="Extra")
 
     def test_sealed_civil_and_imc(self):
         args = dict(csv=CIVIL, profile_id="cast", platform_id="ctd", vertical_datum="sea_surface")
@@ -214,17 +397,14 @@ class ToolTest(unittest.TestCase):
 
 class PublicSurfaceTest(unittest.TestCase):
     def test_public_sources(self):
-        # Assemble policy terms at runtime so the scanner also checks itself.
-        terms = [("musubi-", "phase-a"), ("requirements-rai", "jin-musubi"),
-                 ("kec", "ku"), ("/Us", "ers/"), ("rai", "jin"), ("kan", "ame"),
-                 ("gsw", "arm"), ("yachi", "hoko"), ("control", "-sdk")]
-        forbidden = ["".join(parts).lower().encode() for parts in terms]
+        from musubi_bench.catalog_loader import PRIVATE
         package = ROOT / "python/musubi_mcp"
         paths = [ROOT / "docs/mcp-server.md", ROOT / "python/pyproject.toml",
                  *(p for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts)]
         for path in paths:
-            data = path.read_bytes().lower()
-            self.assertFalse(any(term in data for term in forbidden), path.name)
+            self.assertIsNone(PRIVATE.search(path.read_text(encoding="utf-8")), path.name)
+        self.assertTrue(PRIVATE.search("/" + "home/example_builder/local"))
+        self.assertTrue(PRIVATE.search("https://" + "cdn.example.org/bundle.js"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "mcu_node",
+  "label": "Microcontroller node",
+  "category": "compute",
+  "mass_g": 18,
+  "power_w": 0.8,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Compact board with a processor and edge pin headers.",
+  "half_extents_m": [0.028, 0.018, 0.004],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.003], "material": "pcb", "size_m": [0.056, 0.036, 0.002]},
+    {"op": "box", "pos_m": [0, 0, 0], "material": "graphite", "size_m": [0.012, 0.012, 0.004]},
+    {"op": "box", "pos_m": [0, -0.015, 0.001], "material": "copper", "size_m": [0.052, 0.003, 0.006]},
+    {"op": "box", "pos_m": [0, 0.015, 0.001], "material": "copper", "size_m": [0.052, 0.003, 0.006]}
+  ]
+}

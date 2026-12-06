@@ -1,0 +1,40 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "ugv",
+  "label": "Survey rover",
+  "domain": "ground",
+  "empty_mass_g": 3200,
+  "max_thrust_g": null,
+  "hover_power_w_per_kg": 18,
+  "cog_limit_m": 0.14,
+  "description": "Four-wheel rover with suspended axles, roof rails and a front bumper.",
+  "default_span_m": 0.92,
+  "bounds_m": [[-0.46, -0.35, 0], [0.46, 0.35, 0.3]],
+  "rotors": [],
+  "supports": [
+    {"box_m": [[-0.33, -0.21, 0.174], [0.33, 0.21, 0.186]]},
+    {"box_m": [[-0.38, -0.2, 0.069], [0.38, 0.2, 0.175]]},
+    {"box_m": [[0.4, -0.2, 0.085], [0.44, 0.2, 0.135]]}
+  ],
+  "default_safety_cage": {"enabled": true, "bounds_m": {"x": [-15, 15], "y": [-15, 15], "z": [0, 22]}, "max_speed_mps": 8, "max_tilt_deg": 35, "max_divergence_m": 2.5},
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.122], "material": "graphite", "size_m": [0.76, 0.4, 0.106]},
+    {"op": "box", "pos_m": [0, 0, 0.18], "material": "shell", "size_m": [0.66, 0.42, 0.012]},
+    {"op": "box", "pos_m": [0.42, 0, 0.11], "material": "carbon", "size_m": [0.04, 0.4, 0.05]},
+    {"op": "box", "pos_m": [-0.41, 0, 0.11], "material": "carbon", "size_m": [0.03, 0.34, 0.04]},
+    {"op": "rod", "from_m": [-0.3, -0.19, 0.197], "to_m": [0.3, -0.19, 0.197], "radius_m": 0.006, "material": "alu"},
+    {"op": "cyl", "pos_m": [-0.29, -0.29, 0.11], "material": "rubber", "radius_m": 0.11, "height_m": 0.085, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [-0.29, -0.29, 0.11], "material": "alu", "radius_m": 0.057, "height_m": 0.09, "rpy_deg": [90, 0, 0]},
+    {"op": "rod", "from_m": [-0.2, -0.2, 0.15], "to_m": [-0.29, -0.25, 0.11], "radius_m": 0.012, "material": "anod"},
+    {"op": "cyl", "pos_m": [0.29, -0.29, 0.11], "material": "rubber", "radius_m": 0.11, "height_m": 0.085, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0.29, -0.29, 0.11], "material": "alu", "radius_m": 0.057, "height_m": 0.09, "rpy_deg": [90, 0, 0]},
+    {"op": "rod", "from_m": [0.2, -0.2, 0.15], "to_m": [0.29, -0.25, 0.11], "radius_m": 0.012, "material": "anod"},
+    {"op": "rod", "from_m": [-0.3, 0.19, 0.197], "to_m": [0.3, 0.19, 0.197], "radius_m": 0.006, "material": "alu"},
+    {"op": "cyl", "pos_m": [-0.29, 0.29, 0.11], "material": "rubber", "radius_m": 0.11, "height_m": 0.085, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [-0.29, 0.29, 0.11], "material": "alu", "radius_m": 0.057, "height_m": 0.09, "rpy_deg": [90, 0, 0]},
+    {"op": "rod", "from_m": [-0.2, 0.2, 0.15], "to_m": [-0.29, 0.25, 0.11], "radius_m": 0.012, "material": "anod"},
+    {"op": "cyl", "pos_m": [0.29, 0.29, 0.11], "material": "rubber", "radius_m": 0.11, "height_m": 0.085, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0.29, 0.29, 0.11], "material": "alu", "radius_m": 0.057, "height_m": 0.09, "rpy_deg": [90, 0, 0]},
+    {"op": "rod", "from_m": [0.2, 0.2, 0.15], "to_m": [0.29, 0.25, 0.11], "radius_m": 0.012, "material": "anod"}
+  ]
+}

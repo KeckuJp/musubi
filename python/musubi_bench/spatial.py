@@ -1,0 +1,336 @@
+"""Studio coordinates, rig validation and offline run diagnostics."""
+
+from copy import deepcopy
+import math
+import re
+import time
+import uuid
+
+from .catalog_loader import catalog, cage_settings
+from .physics_budget import PORT_ISSUE, budget_findings, compute_budget
+from .pre_arm import pre_arm
+from .provenance import observation_comparison, recording_comparison
+from .rotor_clearance import interferes
+
+STATUSES = ("ok", "warn", "error", "silent")
+ROTOR_ISSUE = "Rotor keep-out interference"
+MOUNT_ISSUE = "Check part mount or wiring"
+METRICS = dict(rate_hz=None, latency_ms=None, clock_skew_ms=None, drop_pct=None)
+
+
+def now_ms():
+    return time.time_ns() // 1_000_000
+
+
+def new_id(prefix):
+    return f"{prefix}-{uuid.uuid4().hex}"
+
+
+def ident(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", value):
+        raise ValueError("expected a simple identifier")
+    return value
+
+
+def label(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+        raise ValueError("expected nonempty text up to 2048 characters")
+    return value
+
+
+def number(value, low=-1e15, high=1e15):
+    if type(value) not in (float, int) or not low <= value <= high:
+        raise ValueError("expected a finite number in range")
+    return value
+
+
+def vector(values, size=3):
+    if not isinstance(values, (tuple, list)) or len(values) != size:
+        raise ValueError(f"expected {size} coordinates")
+    return [number(v) for v in values]
+
+
+def member(value, choices):
+    if value not in choices:
+        raise ValueError(f"expected one of {', '.join(choices)}")
+    return value
+
+
+def fields(obj, allowed):
+    if not isinstance(obj, dict) or obj.keys() - set(allowed):
+        raise ValueError("expected an object with supported fields")
+    return obj
+
+
+def forward_vec(rpy_deg):
+    _, pitch, yaw = map(math.radians, rpy_deg)
+    return [math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch)]
+
+
+def part(part_id, kind, xyz, rpy=(0, 0, 0), **overrides):
+    row = dict(part_id=part_id, kind=kind, label=part_id, mount_xyz_m=list(xyz), mount_rpy_deg=list(rpy),
+               connected_to=None, binding=None, fov_deg=None, range_m=None, status="ok",
+               issue_title=None, issue_detail=None, metrics=METRICS.copy())
+    return row | overrides
+
+
+def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
+    fields(obj, ("rig_id", "name", "chassis", "chassis_span_m", "updated_at_ms",
+                 "authored_by", "safety_cage", "parts", "revision_num", "parent_rig_id", "budget"))
+    definitions = catalog(studio_dir) if asset_catalog is None else asset_catalog
+    chassis = member(obj.get("chassis"), definitions["chassis"])
+    chassis_def = definitions["chassis_defs"][chassis]
+    defaults = chassis_def["default_safety_cage"]
+    cage = deepcopy(defaults | fields(obj.get("safety_cage", {}), defaults))
+    cage_settings(cage)
+    raw = obj.get("parts")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 128:
+        raise ValueError("expected 1 to 128 mounted parts")
+    mounted = []
+    ids = set()
+    for p in raw:
+        row = part("", "", (0, 0, 0))
+        overrides = ("mass_g", "power_w", "capacity_wh")
+        row.update(fields(p, (*row, *overrides)))
+        for key in overrides:
+            if key in p:
+                number(p[key], 0)
+        pid = ident(row["part_id"])
+        if pid in ids:
+            raise ValueError(f"duplicate part_id {pid}")
+        ids.add(pid)
+        row["label"] = label(p.get("label", pid))
+        member(row["kind"], definitions["parts"])
+        member(row["status"], STATUSES)
+        row["mount_xyz_m"] = vector(p.get("mount_xyz_m"))
+        row["mount_rpy_deg"] = vector(row["mount_rpy_deg"])
+        for key in ("binding", "issue_title", "issue_detail"):
+            if row[key] is not None:
+                label(row[key])
+        if row["connected_to"] is not None:
+            ident(row["connected_to"])
+        for key, upper in (("fov_deg", 360), ("range_m", 1e15)):
+            if row[key] is not None:
+                number(row[key], 0, upper)
+        metrics = METRICS | fields(row["metrics"], METRICS)
+        for v in metrics.values():
+            if v is not None:
+                number(v)
+        row["metrics"] = metrics
+        mounted.append(row)
+    for p in mounted:
+        if p["connected_to"] is not None and p["connected_to"] not in ids - {p["part_id"]}:
+            raise ValueError(f"invalid wiring for {p['part_id']}")
+    revision = obj.get("revision_num", 1)
+    if type(revision) is not int or revision < 1:
+        raise ValueError("invalid rig revision")
+    parent = obj.get("parent_rig_id")
+    rig = dict(revision_num=revision, parent_rig_id=None if parent is None else ident(parent),
+                rig_id=ident(obj.get("rig_id", new_id("rig"))), name=label(obj.get("name")),
+                chassis=chassis, chassis_span_m=number(obj.get("chassis_span_m", chassis_def["default_span_m"]), .001),
+                authored_by=label(obj.get("authored_by", "mcp")), updated_at_ms=number(obj.get("updated_at_ms", now_ms()), 0),
+                safety_cage=cage, parts=mounted)
+    rig["budget"] = compute_budget(rig, definitions)
+    return rig
+
+
+def frame(t, real, ghost=None, **overrides):
+    return dict(t_s=t, real_xyz_m=list(real), ghost_xyz_m=list(real if ghost is None else ghost),
+                real_rpy_deg=[0., 0., 0.], ghost_rpy_deg=[0., 0., 0.], uncertainty_m=0.,
+                signal_state="ok", guard_blocked=False, part_statuses={}) | overrides
+
+
+def event(events, f, kind, pid, title, detail, hint, severity="warn", xyz=None):
+    events.append(dict(event_id=f"ev-{len(events) + 1}", t_s=f["t_s"], severity=severity,
+                       kind=kind, part_id=pid, xyz_m=list(f["real_xyz_m"] if xyz is None else xyz),
+                       title=title, detail=detail, fix_hint=hint))
+
+
+def make_run(title, rig, frames, events, *, source="agent_sim", headline, baseline=None,
+             run_id=None, created=None, verdict=None, comparison=None, asset_catalog=None, audit=None):
+    if comparison is None:
+        comparison = (observation_comparison(source) if source in ("rig_inspection", "node", "log_drop")
+                      else recording_comparison())
+    gaps = [math.dist(f["real_xyz_m"], f["ghost_xyz_m"]) for f in frames if f.get("comparison_valid", True)] if comparison["has_secondary"] else [0.]
+    starts = sum(f["signal_state"] == "silent" and (not i or frames[i-1]["signal_state"] != "silent")
+                 for i, f in enumerate(frames))
+    statuses = {p["part_id"]: p["status"] for p in rig["parts"]}
+    affected = {pid for pid, status in statuses.items() if status != "ok"}
+    errors = "error" in statuses.values()
+    for f in frames:
+        affected.update(k for k, v in f["part_statuses"].items() if v != "ok")
+        errors |= "error" in f["part_statuses"].values()
+    blocks = sum(e["kind"] == "SAFETY_CAGE_BLOCK" for e in events)
+    if verdict is None:
+        if blocks or errors or any(e["severity"] == "error" for e in events):
+            verdict = "ISSUES_FOUND"
+        elif events or affected or any(f["signal_state"] != "ok" for f in frames):
+            verdict = "WARN"
+        else:
+            verdict = "NOMINAL"
+    duration = frames[-1]["t_s"]
+    summary = dict(headline=headline, max_divergence_m=round(max(gaps), 4),
+                   mean_divergence_m=round(sum(gaps) / len(gaps), 4), safety_blocks_count=blocks,
+                   part_issues_count=len(affected), silence_windows_count=starts)
+    static = events
+    if source != "rig_inspection":
+        definitions = asset_catalog if asset_catalog is not None else catalog()
+        _, static = inspect_mounts(deepcopy(rig), definitions)
+    gate = pre_arm(source, static, events, frames, audit)
+    return dict(pre_arm=gate, field_notes=[], run_id=run_id or new_id("run"), title=label(title),
+                subtitle=f"{rig['chassis']} · {duration:.1f} s · {len(affected)} part issues · {blocks} guard blocks",
+                source=source, mode_badge="GUARDED LIVE" if source == "node" else "SIM / REPLAY",
+                verdict=verdict, created_at_ms=now_ms() if created is None else created,
+                comparison=comparison, duration_s=duration, baseline_run_id=baseline, rig=rig,
+                summary=summary, frames=frames, events=events)
+
+
+def inspect_mounts(rig, definitions):
+    rig["budget"] = compute_budget(rig, definitions)
+    chassis = definitions["chassis_defs"][rig["chassis"]]
+    scale = rig["chassis_span_m"] / chassis["default_span_m"]
+    events = []
+    pose = frame(0., [0., 0., .5])
+    occupied = {}
+    for p in rig["parts"]:
+        # A saved inspection rig may be presented again after a mount was moved.
+        if (p["status"], p["issue_title"]) in (("error", ROTOR_ISSUE), ("error", PORT_ISSUE), ("warn", MOUNT_ISSUE)):
+            p.update(status="ok", issue_title=None, issue_detail=None)
+        notes = []
+        xyz = tuple(p["mount_xyz_m"])
+        if xyz in occupied:
+            notes.append(f"Mount overlaps {occupied[xyz]}.")
+        occupied[xyz] = p["part_id"]
+        definition = definitions["part_defs"][p["kind"]]
+        if definition["requires_wiring"] and not p["connected_to"]:
+            notes.append("Sensor has no wiring destination.")
+        if p["kind"] == "imu" and abs(math.sin(math.radians(p["mount_rpy_deg"][2]))) > .9:
+            notes.append("IMU forward axis points sideways.")
+        if notes:
+            p.update(status="warn" if p["status"] == "ok" else p["status"],
+                     issue_title=MOUNT_ISSUE, issue_detail=" ".join(notes))
+            event(events, pose, "MOUNT_WARNING", p["part_id"], p["issue_title"], p["issue_detail"],
+                  "Check the mount against the body axes and confirm its wiring.", xyz=xyz)
+        if interferes(xyz, definition["half_extents_m"], chassis, scale):
+            p.update(status="error", issue_title=ROTOR_ISSUE,
+                     issue_detail="Part or mounting mast intersects a spinning rotor disc.")
+            event(events, pose, "ROTOR_INTERFERENCE", p["part_id"], p["issue_title"], p["issue_detail"],
+                  "Move the mount and its support post clear of the rotor.", "error", xyz)
+        pose["part_statuses"][p["part_id"]] = p["status"]
+    by_id = {p["part_id"]: p for p in rig["parts"]}
+    for kind, pid, title, detail, hint, severity in budget_findings(rig, chassis):
+        mounted = by_id.get(pid)
+        xyz = mounted["mount_xyz_m"] if mounted else rig["budget"]["cog_xyz_m"]
+        event(events, pose, kind, pid, title, detail, hint, severity, xyz)
+        if mounted:
+            if mounted["status"] != "error":
+                mounted.update(status=severity, issue_title=title, issue_detail=detail)
+            pose["part_statuses"][pid] = mounted["status"]
+    return pose, events
+
+
+def inspection(rig, studio_dir=None, *, asset_catalog=None, audit=None):
+    definitions = catalog(studio_dir) if asset_catalog is None else asset_catalog
+    pose, events = inspect_mounts(rig, definitions)
+    if audit:
+        for item in audit["findings"]:
+            pid = item["part_id"]
+            mounted = next((p for p in rig["parts"] if p["part_id"] == pid), None)
+            event(events, pose, item["kind"], pid, item["title"], item["detail"], item["fix_hint"],
+                  item["severity"], mounted["mount_xyz_m"] if mounted else None)
+            if mounted:
+                mounted.update(status="error", issue_title=item["title"], issue_detail=item["detail"])
+                pose["part_statuses"][pid] = "error"
+    return make_run(rig["name"], rig, [pose], events, source="rig_inspection", audit=audit,
+                    headline=" ".join(e["detail"] for e in events) or "Rig assembled for inspection.")
+
+
+def cage_reasons(f, prev, cage, *, observed=False):
+    ghost = f["ghost_xyz_m"]
+    contact = list(ghost)
+    reasons = []
+    if cage["enabled"]:
+        for i, axis in enumerate("xyz"):
+            lo, hi = cage["bounds_m"][axis]
+            contact[i] = min(hi, max(lo, ghost[i]))
+            actual = f["real_xyz_m"][i]
+            if contact[i] == ghost[i] and not lo <= actual <= hi:
+                contact[i] = min(hi, max(lo, actual))
+            if contact[i] != ghost[i] or not lo <= actual <= hi:
+                reasons.append(f"{axis} bounds")
+        if math.dist(f["real_xyz_m"], ghost) > cage["max_divergence_m"]:
+            reasons.append("divergence limit")
+        if max(map(abs, f["ghost_rpy_deg"][:2])) > cage["max_tilt_deg"]:
+            reasons.append("tilt limit")
+        if prev:
+            span = 0.
+            if observed:
+                dims = 3 if prev.get("vertical_source") == f.get("vertical_source") else 2
+                span = math.dist(prev["real_xyz_m"][:dims], f["real_xyz_m"][:dims])
+            if not observed or (prev.get("comparison_valid", False) and f.get("comparison_valid", False)):
+                span = max(span, math.dist(prev["ghost_xyz_m"], ghost))
+            if span > cage["max_speed_mps"] * (f["t_s"] - prev["t_s"]):
+                reasons.append("speed limit")
+    return reasons, contact
+
+
+def recorded(title, rig, raw_frames, baseline=None, *, comparison_mode="command_vs_estimate",
+             reference_label=None, secondary_label=None, basis_note=None, asset_catalog=None):
+    comparison = recording_comparison(comparison_mode, reference_label, secondary_label, basis_note)
+    if not isinstance(raw_frames, list) or not 1 <= len(raw_frames) <= 20000:
+        raise ValueError("expected 1 to 20000 frames")
+    ids = {p["part_id"] for p in rig["parts"]}
+    frames, events = [], []
+    for raw in raw_frames:
+        f = frame(0, [0, 0, 0])
+        f.update(fields(raw, f))
+        t = number(raw.get("t_s"), 0)
+        prev = frames[-1] if frames else None
+        if prev and t <= prev["t_s"]:
+            raise ValueError("frame times must increase")
+        f["real_xyz_m"] = vector(raw.get("real_xyz_m"))
+        f["real_rpy_deg"] = vector(f["real_rpy_deg"])
+        if comparison["has_secondary"]:
+            f["ghost_xyz_m"] = vector(raw.get("ghost_xyz_m"))
+            f["ghost_rpy_deg"] = vector(f["ghost_rpy_deg"])
+        else:
+            # The duplicate fields keep older replay readers wire-compatible.
+            for secondary, primary in (("ghost_xyz_m", "real_xyz_m"), ("ghost_rpy_deg", "real_rpy_deg")):
+                if secondary in raw and vector(raw[secondary]) != f[primary]:
+                    raise ValueError("a single observation cannot contain a distinct secondary pose")
+                f[secondary] = f[primary].copy()
+        number(f["uncertainty_m"], 0)
+        member(f["signal_state"], ("ok", "degraded", "silent"))
+        for status in fields(f["part_statuses"], ids).values():
+            member(status, STATUSES)
+        if type(f["guard_blocked"]) is not bool:
+            raise ValueError("expected boolean guard_blocked")
+        if prev and t - prev["t_s"] > 2 and prev["signal_state"] != "silent":
+            missing = deepcopy(prev)
+            missing.update(t_s=prev["t_s"] + .2, signal_state="silent", guard_blocked=False)
+            frames.append(missing)
+            event(events, missing, "SILENCE_WINDOW", None, "Gap between recorded poses",
+                  f"No frames for {t - prev['t_s']:.3f} s.", "Inspect the source timestamps.")
+        if f["signal_state"] == "silent" and (not frames or frames[-1]["signal_state"] != "silent"):
+            event(events, f, "SILENCE_WINDOW", None, "Sensor signal silent",
+                  "Frame reports a silent signal.", "Check receipt timestamps and the sensor link.")
+        reasons, contact = cage_reasons(f, prev, rig["safety_cage"])
+        f["guard_blocked"] |= bool(reasons)
+        if f["guard_blocked"] and (not prev or not prev["guard_blocked"]):
+            event(events, f, "SAFETY_CAGE_BLOCK", None, "Safety cage block",
+                  ", ".join(reasons) or "Block reported in input.", "Check the bound and reported pose at this time.",
+                  "error", contact)
+        frames.append(f)
+    return make_run(title, rig, frames, events, baseline=baseline, comparison=comparison, asset_catalog=asset_catalog,
+                    headline=events[0]["title"] if events else "Evaluated the supplied poses and part states.")
+
+
+def assets(studio_dir=None):
+    definitions = catalog(studio_dir)
+    coordinates = dict(world=["east", "north", "up"], body=["forward", "left", "up"], units="meters",
+                       angles="roll, pitch, yaw in degrees",
+                       forward_vec="[cos(yaw)*cos(pitch), sin(yaw)*cos(pitch), sin(pitch)]")
+    return dict(**definitions, contribution_guide="docs/build-a-uxv-asset.md", coordinates=coordinates,
+                categories=sorted({p["category"] for p in definitions["part_defs"].values()}),
+                mount_examples=[dict(mount_rpy_deg=rpy, forward_vec=forward_vec(rpy))
+                                for rpy in ([0, 0, 0], [0, -30, 0], [0, 0, 90])])

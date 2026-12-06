@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar",
+  "label": "Scanning LiDAR",
+  "category": "perception",
+  "mass_g": 160,
+  "power_w": 4,
+  "bus_kind": "usb",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Rotating horizontal scanner with a circumferential optical window.",
+  "half_extents_m": [0.034, 0.034, 0.022],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "disc", "default_fov_deg": 360, "default_range_m": 4},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.014], "material": "anod", "radius_m": 0.034, "height_m": 0.016},
+    {"op": "cyl", "pos_m": [0, 0, 0.003], "material": "glass", "radius_m": 0.032, "height_m": 0.018},
+    {"op": "cyl", "pos_m": [0, 0, 0.017], "material": "shell", "radius_m": 0.034, "height_m": 0.01}
+  ]
+}

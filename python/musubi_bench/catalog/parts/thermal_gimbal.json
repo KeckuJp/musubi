@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "thermal_gimbal",
+  "label": "Thermal gimbal",
+  "category": "perception",
+  "mass_g": 195,
+  "power_w": 4.5,
+  "bus_kind": "usb",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Two-axis optical and thermal pod with a mounting yoke.",
+  "half_extents_m": [0.028, 0.028, 0.034],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 45, "default_range_m": 2.8},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.03], "material": "alu", "size_m": [0.025, 0.055, 0.008]},
+    {"op": "sphere", "pos_m": [0, 0, -0.008], "material": "graphite", "radius_m": 0.024},
+    {"op": "cyl", "pos_m": [0.021, 0, -0.008], "material": "glass", "radius_m": 0.01, "height_m": 0.014, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [0, -0.026, 0.01], "material": "anod", "size_m": [0.015, 0.004, 0.04]},
+    {"op": "box", "pos_m": [0, 0.026, 0.01], "material": "anod", "size_m": [0.015, 0.004, 0.04]}
+  ]
+}

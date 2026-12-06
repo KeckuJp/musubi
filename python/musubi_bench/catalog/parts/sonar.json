@@ -1,0 +1,20 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "sonar",
+  "label": "Survey sonar",
+  "category": "perception",
+  "mass_g": 180,
+  "power_w": 5,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Forward acoustic transducer with a rubber face and cylindrical housing.",
+  "half_extents_m": [0.012, 0.024, 0.024],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "cone", "default_fov_deg": 45, "default_range_m": 2.8},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [-0.002, 0, 0], "material": "anod", "radius_m": 0.024, "height_m": 0.02, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.01, 0, 0], "material": "rubber", "radius_m": 0.022, "height_m": 0.004, "rpy_deg": [0, -90, 0]}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_dome",
+  "label": "3D dome LiDAR",
+  "category": "perception",
+  "mass_g": 265,
+  "power_w": 6.5,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Wide-elevation panoramic scanner under an optical dome.",
+  "half_extents_m": [0.033, 0.033, 0.03],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 360, "default_range_m": 2.6, "elevation_deg": [-7, 52]},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "sphere", "pos_m": [0, 0, 0.001], "material": "glass", "radius_m": 0.029},
+    {"op": "cyl", "pos_m": [0, 0, -0.014], "material": "anod", "radius_m": 0.033, "height_m": 0.032}
+  ]
+}

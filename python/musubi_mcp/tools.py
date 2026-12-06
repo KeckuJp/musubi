@@ -1,5 +1,5 @@
-"""Six developer tools operating on a trusted checkout selected at startup."""
-from contextlib import ExitStack, contextmanager
+"""Local developer tools operating on a trusted checkout selected at startup."""
+from contextlib import ExitStack
 import io
 import ipaddress
 import json
@@ -13,11 +13,19 @@ import stat
 import subprocess
 import time
 
+from musubi_bench.asset_files import create_asset, directory, read_bytes, read_source
+from musubi_bench.asset_builder import check_asset, default_folder, scaffold_source
+from musubi_bench.catalog_loader import DOMAINS, SLUG
+from musubi_bench.log_xray import MAX_LOG
+from musubi_bench.provenance import MODES
+from musubi_bench.spatial import assets
+from musubi_bench.studio_store import StudioStore
 from musubi_py import MusubiNodeClient
 
 LIMIT = 1024 * 1024
-SLUG = r"[a-z][a-z0-9_-]{1,40}"
-STRING = {"type": "string", "minLength": 1, "maxLength": 256}
+MIN_SIZE = "minLength"
+MAX_SIZE = "maxLength"
+STRING = {"type": "string", MIN_SIZE: 1, MAX_SIZE: 256}
 ENDPOINT = {"unix": STRING, "host": STRING, "port": {"type": "integer", "minimum": 1,
                                                     "maximum": 65535}}
 
@@ -33,11 +41,36 @@ def tool(description, properties, required=()):
 
 
 TOOLS = {
+    "musubi_list_uxv_assets": tool("List chassis, parts, coordinates and example mounts.", {}),
+    "musubi_compose_uxv": tool("Assemble a rig and open its inspection run.", {
+        "name": STRING, "chassis": STRING,
+        "chassis_span_m": {"type": "number", "minimum": 0.05, "maximum": 100.0}, "parts_json": {"type": "string", MAX_SIZE: LIMIT},
+        "safety_cage_json": {"type": "string", MAX_SIZE: LIMIT}}, ["name", "chassis", "parts_json"]),
+    "musubi_record_run": tool("Evaluate and save a spatial replay.", {
+        "title": STRING, "frames_json": {"type": "string", MAX_SIZE: LIMIT},
+        "rig_json": {"type": "string", MAX_SIZE: LIMIT}, "baseline_run_id": STRING,
+        "comparison_mode": choice(*MODES), "reference_label": STRING, "secondary_label": STRING,
+        "basis_note": STRING}, ["title", "frames_json"]),
+    "musubi_export_rig_config": tool("Export the selected rig in controller or ROS body coordinates.", {
+        "target": choice("ardupilot", "px4", "ros2_urdf"), "run_id": STRING}, ["target"]),
+    "musubi_audit_fc_params": tool("Compare saved flight controller parameters with the rig.", {
+        "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "run_id": STRING,
+        "record_run": {"type": "boolean"}, "record_in_studio": {"type": "boolean"}}, ["param_text"]),
+    "musubi_analyze_flight_log": tool("Import a local capture and inspect its replay and baseline.", {
+        "path": STRING, "bind_current_rig": {"type": "boolean"}, "baseline_run_id": STRING}, ["path"]),
+    "musubi_inspect_run": tool("Read a diagnosis and brief. Optionally pin a builder field note.", {
+        "run_id": STRING, "field_note": {"type": "string", MIN_SIZE: 1, MAX_SIZE: 4096},
+        "part_id": STRING, "t_s": {"type": "number", "minimum": 0, "maximum": 1e15}}),
+    "musubi_scaffold_uxv_asset": tool("Create a declarative chassis or part manifest in the checkout.", {
+        "category": choice("chassis", "part"), "slug": {"type": "string", "pattern": "^" + SLUG + "$"},
+        "domain": choice(*DOMAINS), "target_dir": STRING}, ["category", "slug"]),
+    "musubi_check_uxv_asset": tool("Check an asset manifest or inspect an assembled rig JSON file.",
+                                  {"path": STRING}, ["path"]),
     "musubi_list_capabilities": tool("List observation formats, adapters and kit paths.", {}),
     "musubi_node_health": tool("Read local node health.", ENDPOINT),
     "musubi_node_stats": tool("Read local node statistics.", ENDPOINT),
     "musubi_bridge_ocean_csv": tool("Seal one saved civil CTD or decoded IMC cast.", {
-        "csv": {"type": "string", "maxLength": LIMIT}, "format": choice("civil", "imc"),
+        "csv": {"type": "string", MAX_SIZE: LIMIT}, "format": choice("civil", "imc"),
         "platform_id": STRING, "profile_id": STRING,
         "vertical_datum": choice("wgs84_ellipsoid", "mean_sea_level", "sea_surface",
                                  "seafloor", "unknown"),
@@ -63,18 +96,19 @@ def validate(name, args):
         raise ValueError("unknown or missing tool argument")
     for key, value in args.items():
         rule = fields[key]
-        expected = {"string": str, "integer": int, "boolean": bool}[rule["type"]]
-        if type(value) is not expected:
+        kind = rule["type"]
+        types = {"string": (str,), "integer": (int,), "number": (int, float), "boolean": (bool,)}
+        if type(value) not in types[kind]:
             raise ValueError(f"invalid type for {key}")
-        if expected is str:
+        if kind == "string":
             size = len(value.encode("utf-8"))
-            if not rule.get("minLength", 0) <= size <= rule.get("maxLength", LIMIT):
+            if not rule.get(MIN_SIZE, 0) <= size <= rule.get(MAX_SIZE, LIMIT):
                 raise ValueError(f"invalid size for {key}")
             if "enum" in rule and value not in rule["enum"]:
                 raise ValueError(f"invalid choice for {key}")
             if "pattern" in rule and not re.fullmatch(rule["pattern"], value):
                 raise ValueError(f"invalid {key}")
-        if expected is int and not rule["minimum"] <= value <= rule["maximum"]:
+        if kind in ("number", "integer") and not rule["minimum"] <= value <= rule["maximum"]:
             raise ValueError(f"{key} out of range")
 
 
@@ -87,34 +121,20 @@ def relative(root, value):
     return path
 
 
-@contextmanager
-def directory(parent, name, *, create=False):
-    """Anchor each descent to an open directory, rejecting symbolic links."""
-    if create:
+def capture_bytes(root, studio, value):
+    path = relative(root, value)
+    if Path(value).is_absolute() or path.suffix.lower() not in (".bin", ".ulg", ".tlog", ".jsonl", ".csv", ".nc"):
+        raise ValueError("expected a relative capture filename")
+    for base in dict.fromkeys((root, studio)):
         try:
-            os.mkdir(name, mode=0o700, dir_fd=parent)
-        except FileExistsError:
-            pass
-    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-    try:
-        yield fd
-    finally:
-        os.close(fd)
-
-
-def read_source(root, path):
-    with ExitStack() as stack:
-        parent = stack.enter_context(directory(None, root))
-        for part in path.parts[:-1]:
-            parent = stack.enter_context(directory(parent, part))
-        fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-        with os.fdopen(fd, "rb") as source:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise ValueError("expected a regular file")
-            data = source.read(LIMIT + 1)
-    if len(data) > LIMIT:
-        raise ValueError("source exceeds 1 MiB")
-    return data.decode("utf-8")
+            with ExitStack() as stack:
+                parent = stack.enter_context(directory(None, base))
+                for part in path.parts[:-1]:
+                    parent = stack.enter_context(directory(parent, part))
+                return read_bytes(parent, path.name, MAX_LOG)
+        except FileNotFoundError:
+            continue
+    raise ValueError("capture file missing")
 
 
 def kit(root, script):
@@ -286,7 +306,7 @@ def scan(root, path, run_conformance=False):
     return report
 
 
-def call(root, name, args):
+def call(root, name, args, studio_dir=None):
     validate(name, args)
     if name == "musubi_list_capabilities":
         return capabilities()
@@ -296,4 +316,57 @@ def call(root, name, args):
         return bridge(root, **args)
     if name == "musubi_scaffold_adapter":
         return scaffold(root, **args)
-    return scan(root, **args)
+    if name == "musubi_check_adapter_surface":
+        return scan(root, **args)
+    studio_dir = studio_dir or os.environ.get("MUSUBI_STUDIO_DIR") or root / ".musubi-studio"
+    if name == "musubi_list_uxv_assets":
+        return assets(studio_dir)
+    if name == "musubi_scaffold_uxv_asset":
+        folder = args.get("target_dir", str(default_folder(root, args["category"])))
+        if Path(folder).is_absolute():
+            raise ValueError("target_dir must be checkout-relative")
+        dest = relative(root, str(Path(folder) / (args["slug"] + ".json")))
+        source = scaffold_source(args["category"], args["slug"], args.get("domain"))
+        create_asset(root, dest, source)
+        return {"path": dest.as_posix()}
+    if name == "musubi_check_uxv_asset":
+        path = relative(root, args["path"])
+        if Path(args["path"]).is_absolute() or path.suffix != ".json":
+            raise ValueError("expected a checkout-relative JSON file")
+        return check_asset(read_source(root, path), path, studio_dir)
+    store = StudioStore(studio_dir)
+    try:
+        if name == "musubi_export_rig_config":
+            return store.export(**args)
+        if name == "musubi_audit_fc_params":
+            record = args.get("record_run", args.get("record_in_studio", False))
+            if "record_in_studio" in args and record != args["record_in_studio"]:
+                raise ValueError("conflicting record flags")
+            return store.audit(args["param_text"], args.get("run_id"), record)
+        if name == "musubi_analyze_flight_log":
+            data = capture_bytes(root, store.root, args["path"])
+            return store.import_log(data, Path(args["path"]).name, args.get("bind_current_rig", True),
+                                    args.get("baseline_run_id"))
+        if name == "musubi_compose_uxv":
+            rig = dict(name=args["name"], chassis=args["chassis"], parts=json.loads(args["parts_json"]),
+                       safety_cage=json.loads(args.get("safety_cage_json", "{}")))
+            if "chassis_span_m" in args:
+                rig["chassis_span_m"] = args["chassis_span_m"]
+            return store.compose(rig)
+        if name == "musubi_record_run":
+            rig = json.loads(args["rig_json"]) if "rig_json" in args else None
+            if "rig_json" in args and not isinstance(rig, dict):
+                raise ValueError("expected a rig object")
+            comparison = {k: args[k] for k in ("comparison_mode", "reference_label", "secondary_label", "basis_note")
+                          if k in args}
+            return store.record(args["title"], json.loads(args["frames_json"]), rig, args.get("baseline_run_id"),
+                                **comparison)
+        if "field_note" in args:
+            rid = args.get("run_id") or store.get()["run_id"]
+            store.add_note(rid, args["field_note"], args.get("t_s", 0.), args.get("part_id"))
+            return store.inspect(rid)
+        if "t_s" in args or "part_id" in args:
+            raise ValueError("note time and part require a field note")
+        return store.inspect(args.get("run_id"))
+    except RecursionError as exc:
+        raise ValueError("JSON input nested too deeply") from exc

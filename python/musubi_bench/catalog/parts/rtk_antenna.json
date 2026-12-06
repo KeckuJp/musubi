@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "rtk_antenna",
+  "label": "Helical RTK antenna",
+  "category": "navigation",
+  "mass_g": 58,
+  "power_w": 0.9,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Dual-band helical survey antenna with folding mast collar.",
+  "half_extents_m": [0.022, 0.022, 0.045],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": "explicit_msl_or_hae",
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.037], "material": "alu", "radius_m": 0.018, "height_m": 0.016},
+    {"op": "cyl", "pos_m": [0, 0, -0.014], "material": "carbon", "radius_m": 0.006, "height_m": 0.03},
+    {"op": "cyl", "pos_m": [0, 0, 0.018], "material": "bone", "radius_m": 0.019, "height_m": 0.036},
+    {"op": "cone", "pos_m": [0, 0, 0.04], "material": "shell", "r0_m": 0.019, "r1_m": 0.014, "height_m": 0.008}
+  ]
+}

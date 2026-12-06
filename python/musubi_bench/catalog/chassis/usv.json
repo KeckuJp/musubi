@@ -1,0 +1,37 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "usv",
+  "label": "Survey catamaran",
+  "domain": "surface",
+  "empty_mass_g": 4800,
+  "max_thrust_g": null,
+  "hover_power_w_per_kg": 22,
+  "cog_limit_m": 0.18,
+  "description": "Twin pontoons carry a bridge deck, survey mast, antenna cross-tree and bow transducer post.",
+  "default_span_m": 1.4,
+  "bounds_m": [[-0.74, -0.43, -0.14], [0.7, 0.43, 0.77]],
+  "rotors": [],
+  "supports": [
+    {"box_m": [[-0.41, -0.375, 0.132], [0.41, 0.375, 0.158]]},
+    {"box_m": [[-0.27, -0.16, 0.25], [0.13, 0.16, 0.254]]},
+    {"seg_m": [[-0.088, 0, 0.25], [-0.088, 0, 0.752]], "radius_m": 0.012},
+    {"seg_m": [[-0.088, -0.105, 0.525], [-0.088, 0.105, 0.525]], "radius_m": 0.006},
+    {"seg_m": [[0.35, 0, -0.078], [0.35, 0, 0.14]], "radius_m": 0.009}
+  ],
+  "default_safety_cage": {"enabled": true, "bounds_m": {"x": [-15, 15], "y": [-15, 15], "z": [0, 22]}, "max_speed_mps": 8, "max_tilt_deg": 35, "max_divergence_m": 2.5},
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.145], "material": "graphite", "size_m": [0.82, 0.75, 0.026]},
+    {"op": "box", "pos_m": [-0.07, 0, 0.206], "material": "shell", "size_m": [0.4, 0.32, 0.096]},
+    {"op": "box", "pos_m": [-0.085, -0.332, 0], "material": "hull", "size_m": [1.19, 0.17, 0.15]},
+    {"op": "cone", "pos_m": [0.594, -0.332, 0], "material": "hull", "r0_m": 0.085, "r1_m": 0.018, "height_m": 0.168, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.68, -0.332, -0.091], "material": "anod", "radius_m": 0.043, "height_m": 0.084, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [-0.085, 0.332, 0], "material": "hull", "size_m": [1.19, 0.17, 0.15]},
+    {"op": "cone", "pos_m": [0.594, 0.332, 0], "material": "hull", "r0_m": 0.085, "r1_m": 0.018, "height_m": 0.168, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.68, 0.332, -0.091], "material": "anod", "radius_m": 0.043, "height_m": 0.084, "rpy_deg": [0, -90, 0]},
+    {"op": "rod", "from_m": [-0.32, -0.35, 0.11], "to_m": [-0.32, 0.35, 0.11], "radius_m": 0.017, "material": "alu"},
+    {"op": "rod", "from_m": [0.28, -0.35, 0.11], "to_m": [0.28, 0.35, 0.11], "radius_m": 0.017, "material": "alu"},
+    {"op": "rod", "from_m": [-0.088, 0, 0.25], "to_m": [-0.088, 0, 0.752], "radius_m": 0.012, "material": "alu"},
+    {"op": "rod", "from_m": [-0.088, -0.105, 0.525], "to_m": [-0.088, 0.105, 0.525], "radius_m": 0.006, "material": "alu"},
+    {"op": "rod", "from_m": [0.35, 0, -0.078], "to_m": [0.35, 0, 0.14], "radius_m": 0.009, "material": "alu"}
+  ]
+}

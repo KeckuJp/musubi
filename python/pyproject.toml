@@ -5,16 +5,21 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "musubi-python"
 version = "0.1.0a1"
-description = "Local observation client, ocean profile formats, and developer MCP tools"
+description = "Read-only observation client, ocean profile codecs, 3D UXV Studio, and 15-tool MCP server"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
+musubi-bench = "musubi_bench.cli:main"
+musubi-studio = "musubi_bench.cli:main"
 musubi-mcp = "musubi_mcp.server:main"
 musubi-bridge = "musubi_bridges.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["musubi_py", "musubi_ocean", "musubi_mcp", "musubi_bridges"]
+include = ["musubi_py", "musubi_ocean", "musubi_mcp", "musubi_bridges", "musubi_bench"]
 namespaces = false
+
+[tool.setuptools.package-data]
+musubi_bench = ["ui/*", "ui/**/*", "catalog/chassis/*.json", "catalog/parts/*.json"]
