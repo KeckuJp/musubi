@@ -150,7 +150,8 @@ class StaticDemoExport(unittest.TestCase):
                 self.assertEqual(store.export("px4", run_id), self.bundle["rig_exports"][run_id]["px4"])
 
     def test_nothing_leaves_the_page_and_no_build_host_path_is_written(self):
-        temp_roots = {tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir()), self.tmp.name}
+        # Check the actual temporary export path (not bare "/tmp", which appears in the portable example path).
+        temp_roots = {self.tmp.name, os.path.realpath(self.tmp.name)}
         for name, data in self.site.items():
             text = data.decode("utf-8")
             self.assertLessEqual(set(re.findall(r"https?://[^\s\"'<>)]*", text)), ALLOWED_URLS, name)
