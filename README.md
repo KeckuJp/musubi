@@ -1,43 +1,60 @@
 # Musubi
 
-Musubi turns signals from equipment you cannot fully trust into **evidence you can check**, and gives coding agents and UXV builders a **single-screen 3D Studio and 15-tool MCP bridge** to inspect assemblies, controller parameters and recorded flights before touching hardware.
+**Catch bad sensor mounts, CoG drift, and flight-log lies in 3D — before you spin props.** Built for UXV builders and coding agents (Codex / Claude Code).
 
-A sensor, a vehicle or a saved flight log tells you something. Musubi normalizes that into one object model, attaches a `MARK` saying how much of it is intact and why, seals a content digest over the result, and hands it on. Everything in this repository is strictly read-only on the device side (`egress=0`).
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2f81f7?style=flat-square)](LICENSE)
+[![egress=0 read-only](https://img.shields.io/badge/egress%3D0-read--only-2ea043?style=flat-square)](#read-only-by-construction)
+[![Zero-dep 3D Studio](https://img.shields.io/badge/3D%20Studio-zero--dep%20WebGL2-0e8a9e?style=flat-square)](docs/musubi-bench.md)
+[![15-tool MCP](https://img.shields.io/badge/MCP-15%20tools-8957e5?style=flat-square)](docs/mcp-server.md)
+[![Source preview](https://img.shields.io/badge/status-source%20preview-d29922?style=flat-square)](#what-this-preview-is-not)
+
+### [▶ Try Live 3D Demo in Browser](https://keckujp.github.io/musubi/)
+
+The browser demo is a static export of the same Studio with bundled synthetic runs: orbit the rig, scrub the timeline, copy briefs and preview exports. It loads only its own files, and dropping your own logs or connecting an agent needs the local Studio below.
+
+![Musubi 3D Studio: a pre-arm NO-GO, a flight-log replay, an agent fix over MCP and a builder-authored VTOL asset](docs/media/hero-studio-loop.gif)
+
+<sub>Synthetic rigs and synthetic logs, recorded from the Studio in this repository. The before/after numbers come from two scripted logs and illustrate the workflow; they are not a measured fix.</sub>
+
+Musubi turns signals from equipment you cannot fully trust into **evidence you can check**. A sensor, a vehicle or a saved flight log tells you something; Musubi normalizes it into one object model, attaches a `MARK` saying how much of it is intact and why, seals a content digest over the result, and hands it on. Everything here is strictly read-only on the device side (`egress=0`).
 
 This is a **source preview**. See [What this preview is not](#what-this-preview-is-not) before you rely on anything here.
 
-## Core principles
+## 30-Second Quickstart
 
-Most integration middleware answers *"what is the value?"*. Musubi answers a second question alongside it: **"how much of this can you rely on, and what happened to the rest?"**
+Run these from the checkout. Steps 1–3 need only Python 3.10+; step 4 uses the pinned Rust toolchain (`rust-toolchain.toml`).
 
-- **A failure is an object, not an absence.** A malformed frame becomes an `INVALID` mark with the source and specific reason attached. A missing altitude or horizontal uncertainty becomes a `DEGRADED` mark (`field-missing:alt`, `field-missing:sigma`). Nothing is silently dropped.
-- **Quality is derived in one place.** An adapter reports facts about what it saw; `musubi-core` derives `OK` versus `DEGRADED` from those facts so the vocabulary cannot drift across adapters.
-- **Order is not invented.** Causally incomparable updates are marked `ORDER_UNKNOWN` rather than sorted into a sequence that was never observed.
-- **Spatial and coordinate mismatches are caught before flight.** `Musubi Studio` models chassis and sensors in body FLU (`+X` forward, `+Y` left, `+Z` up), checks rotor keep-out, 3D center of gravity and host bus port budgets, exports or audits ArduPilot/PX4 FRD (`.param` / `.params`) and ROS 2 (`URDF`) configurations, and binds recorded `.tlog` / `.bin` / `.ulg` logs onto the assembled rig.
-
-## 5-Minute Quickstart
-
-Run these examples from the checkout with the pinned Rust toolchain (`rust-toolchain.toml`) and Python 3.10+.
-
-**1. Run the offline Rust workspace.**
+**1. Launch the 3D Studio** — no `pip install`, no Rust build.
 
 ```sh
-cargo test --workspace
+PYTHONPATH=python python3 -m musubi_bench.cli --studio-dir /tmp/musubi-studio --port 8765 --open-browser
 ```
 
-**2. Open 3D Musubi Studio and connect a coding agent over MCP.**
+**2. Hook up Claude Code or Codex over the 15-tool MCP server**, and watch each rig revision land in the open Studio.
 
 ```sh
-# Launch the single-screen WebGL2 3D Studio on http://127.0.0.1:8765/
-PYTHONPATH=python python3 -m musubi_bench.cli --studio-dir /tmp/musubi-studio --port 8765 --open-browser
+# Claude Code
+claude mcp add --transport stdio musubi --env PYTHONPATH="$PWD/python" -- python3 -m musubi_mcp.server --repo-root "$PWD" --studio-dir /tmp/musubi-studio
 
-# Register the zero-dependency 15-tool stdio MCP server (Codex / Claude Code / Cursor)
+# Codex
 codex mcp add musubi --env PYTHONPATH="$PWD/python" -- python3 -m musubi_mcp.server --repo-root "$PWD" --studio-dir /tmp/musubi-studio
 ```
 
-**3. Start a local DDIL store-and-forward node.**
+Then ask your agent, for example:
+
+> Compose a quadrotor in Musubi with a forward EO/IR pod and a nose sonar on a fifth UART. Inspect it, then fix every failing pre-arm check by moving or rewiring parts, and export the ArduPilot `.param` for the fixed rig.
+
+**3. Add your own frame or sensor** — one JSON manifest, a 3D preview in the Studio, and a check you can run before opening a PR.
 
 ```sh
+python3 scripts/musubi_uxv_asset.py init --category part --slug stereo_bar --target-dir /tmp/musubi-studio/catalog/parts
+python3 scripts/musubi_uxv_asset.py check /tmp/musubi-studio/catalog/parts/stereo_bar.json
+```
+
+**4. Rust observation core and the DDIL store-and-forward node (`musubi-node`).** The first build takes a few minutes.
+
+```sh
+cargo test --workspace
 cargo build -p musubi-node
 PYTHONPATH=python python3 - <<'PYTHON'
 from pathlib import Path
@@ -48,23 +65,30 @@ with TemporaryDirectory() as directory:
     with MusubiNodeProcess("target/debug/musubi-node", unix=Path(directory) / "node.sock") as node:
         print(node.health())
 PYTHON
-```
-
-**4. Extend the UXV catalog or scaffold a read-only Rust adapter.**
-
-```sh
-# Scaffold and validate a declarative JSON sensor or chassis asset for Studio
-python3 scripts/musubi_uxv_asset.py init --category part --slug stereo_bar --target-dir /tmp/musubi-studio/catalog/parts
-python3 scripts/musubi_uxv_asset.py check /tmp/musubi-studio/catalog/parts/stereo_bar.json
 
 # Scaffold and test a read-only Rust observation adapter
 python3 scripts/musubi_adapter_init.py --name demo-probe --out adapters/demo-probe
 cargo test --manifest-path adapters/demo-probe/Cargo.toml
 ```
 
-## Architecture & components
+## What the Studio shows
 
-The Rust workspace contains 25 crates alongside five zero-dependency Python packages.
+| Build & Pre-Arm | Flight Log 3D Replay | Custom VTOL Asset PR |
+|---|---|---|
+| [![A quadrotor rig in the Studio with a 68 mm CoG offset, an IMU mounted 90° off and a fifth UART on a four-port controller, gated NO-GO](docs/media/studio-build-prearm.png)](docs/media/studio-build-prearm.png) | [![A synthetic flight log replayed on the same rig, with a Safety Guard block and the setpoint error drawn in 3D](docs/media/studio-flight-replay.png)](docs/media/studio-flight-replay.png) | [![A QuadPlane VTOL carrying a builder-authored stereo bar from a JSON manifest, with its build checks passing and bench checks pending](docs/media/studio-vtol-asset.png)](docs/media/studio-vtol-asset.png) |
+| Mass, thrust, 3D CoG, rotor keep-out and host bus ports checked against the assembled rig, with a five-check Pre-Arm gate. | Drop a `.tlog` / `.bin` / `.ulg` and it replays on the active rig: command vs estimate, guard blocks, controller messages and pinned field notes. | Describe a chassis or sensor in one JSON file, preview it in 3D, validate it with `musubi_uxv_asset.py check`, and send it as a PR. |
+
+## Core principles
+
+Most integration middleware answers *"what is the value?"*. Musubi also answers **"how much of this can you rely on, and what happened to the rest?"**
+
+- **A failure is an object, not an absence.** A malformed frame becomes an `INVALID` `MARK` with its source and reason; a missing field becomes `DEGRADED` (`field-missing:alt`, `field-missing:sigma`). Nothing is silently dropped, and only `musubi-core` derives `OK` vs `DEGRADED`.
+- **Every result carries a content digest.** It is tamper-evident, not tamper-proof: it detects accidental corruption, and signing is not part of this preview.
+- **Order is never invented.** Causally incomparable updates are marked `ORDER_UNKNOWN` instead of being sorted into a sequence nobody observed.
+- **Frames are explicit, before flight.** The Studio models the rig in body FLU (`+X` forward, `+Y` left, `+Z` up), converts to FRD for ArduPilot / PX4 `.param` / `.params`, emits ROS 2 `URDF`, and runs the Pre-Arm checks before props go on. Verify every export on the bench with propellers removed.
+
+<details>
+<summary><b>Architecture & components</b> — 25 Rust crates and five zero-dependency Python packages</summary>
 
 | Layer | Components | Role |
 |---|---|---|
@@ -74,7 +98,10 @@ The Rust workspace contains 25 crates alongside five zero-dependency Python pack
 | **Recorded logs, ocean & northbound** | `musubi-recorded-readers`, `musubi-reference-readers`, `musubi-decoded-csv`, `musubi-jsonl-log`, `musubi-miniseed2`, `python/musubi_ocean`, `musubi-northbound`, `musubi-reference-fanout` | Offline TLOG (307 pinned MAVLink message IDs), DataFlash, ULog, Blackbox, CSV, JSONL, miniSEED2, Argo/OceanGliders NetCDF-3 codecs, and CoT/NVG projections. |
 | **Synthetic packs & offline verification** | `musubi-civil-reference-pack`, `musubi-reference-*`, `musubi-integration-case`, `musubi-field-contracts`, `musubi-cable-sim`, `musubi-cable-ml-eval` | Deterministic seed-generated fixtures, scenario pipelines, offline report viewer (`musubi-reference-viewer`), and field contracts. |
 
-## Documentation map
+</details>
+
+<details>
+<summary><b>Documentation map</b> — Studio, live ingest, recorded telemetry, saved inputs</summary>
 
 | Task | Guides |
 |---|---|
@@ -82,6 +109,8 @@ The Rust workspace contains 25 crates alongside five zero-dependency Python pack
 | Connect read-only live streams or build an adapter | [Live ingest bridges](docs/live-bridges.md) · [Build an adapter with AI](docs/build-an-adapter-with-ai.md) · [Node guide](crates/musubi-node/README.md) · [Ocean NetCDF mapping](docs/ocean-format-mapping.md) |
 | Adapt & convert recorded telemetry | [Adapt a recorded input](docs/adapt-recorded-input.md) · [Offline components](docs/offline-components.md) · [Recorded observations](docs/recorded-observations.md) · [Position CSV](docs/adapt-position-csv.md) · [PX4 GPS CSV](docs/adapt-px4-position-csv.md) · [Recorded position CSV](docs/recorded-position-csv.md) · [Trajectory time](docs/recorded-trajectory.md) · [Boot counters](docs/migrate-recorded-counter.md) · [Pose text](docs/recorded-pose-text.md) · [Blackbox](docs/recorded-blackbox.md) · [Value/unit corrections](docs/recorded-value-corrections.md) |
 | Compare saved inputs & check licences | [Saved declarations](docs/saved-inputs.md) · [Additional saved inputs](docs/additional-saved-inputs.md) · [Input windows](docs/saved-input-windows.md) · [Comparisons](docs/saved-input-comparisons.md) · [Reference viewer](docs/reference-viewer.md) · [Recorded-input dependencies](docs/recorded-dependencies.md) · [Dependency licences](docs/dependency-license-notices.md) |
+
+</details>
 
 ## Read-only, by construction
 

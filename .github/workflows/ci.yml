@@ -315,9 +315,105 @@ jobs:
           from hashlib import sha256
           from pathlib import Path
           import re
+          import struct
           import subprocess
           import sys
           import unicodedata
+          import zlib
+
+          MEDIA_PATH_RE = re.compile(r'^docs/media/[a-z0-9._-]+\.(png|gif)$')
+          MAX_MEDIA_BYTES = 2 * 1024 * 1024
+
+          def valid_clean_png(data):
+              if len(data) > MAX_MEDIA_BYTES or not data.startswith(b'\x89PNG\r\n\x1a\n'):
+                  return False
+              pos, seen_ihdr, seen_idat, seen_iend = 8, False, False, False
+              while pos < len(data):
+                  if pos + 12 > len(data) or seen_iend:
+                      return False
+                  length = struct.unpack('>I', data[pos:pos + 4])[0]
+                  ctype = data[pos + 4:pos + 8]
+                  end = pos + 8 + length
+                  if end + 4 > len(data):
+                      return False
+                  crc_stored = struct.unpack('>I', data[end:end + 4])[0]
+                  if (zlib.crc32(data[pos + 4:end]) & 0xffffffff) != crc_stored:
+                      return False
+                  if not seen_ihdr:
+                      if ctype != b'IHDR' or length != 13:
+                          return False
+                      seen_ihdr = True
+                  elif ctype == b'IDAT':
+                      seen_idat = True
+                  elif ctype == b'IEND':
+                      if length != 0:
+                          return False
+                      seen_iend = True
+                  elif ctype not in (b'PLTE', b'tRNS'):
+                      # Rejects tEXt, zTXt, iTXt, eXIf and any other metadata/private chunk.
+                      return False
+                  pos = end + 4
+              return seen_ihdr and seen_idat and seen_iend and pos == len(data)
+
+          def valid_clean_gif(data):
+              if len(data) > MAX_MEDIA_BYTES or len(data) < 14 or data[:6] not in (b'GIF87a', b'GIF89a'):
+                  return False
+              packed = data[10]
+              pos = 13 + (3 * (1 << ((packed & 7) + 1)) if (packed & 0x80) else 0)
+              if pos >= len(data):
+                  return False
+              def skip_subblocks(p):
+                  while p < len(data):
+                      sz = data[p]
+                      p += 1
+                      if sz == 0:
+                          return p
+                      p += sz
+                      if p > len(data):
+                          return -1
+                  return -1
+              seen_img, seen_netscape = False, False
+              while pos < len(data):
+                  intro = data[pos]
+                  pos += 1
+                  if intro == 0x3B:
+                      return seen_img and pos == len(data)
+                  if intro == 0x2C:
+                      if pos + 9 > len(data):
+                          return False
+                      ipacked = data[pos + 8]
+                      pos += 9 + (3 * (1 << ((ipacked & 7) + 1)) if (ipacked & 0x80) else 0)
+                      if pos >= len(data):
+                          return False
+                      pos += 1  # LZW minimum code size
+                      pos = skip_subblocks(pos)
+                      if pos < 0:
+                          return False
+                      seen_img = True
+                  elif intro == 0x21:
+                      if pos >= len(data):
+                          return False
+                      label = data[pos]
+                      pos += 1
+                      if label == 0xF9:  # Graphic Control Extension (4 bytes + terminator)
+                          if pos + 6 > len(data) or data[pos] != 4 or data[pos + 5] != 0:
+                              return False
+                          pos += 6
+                      elif label == 0xFF:  # Only NETSCAPE2.0 loop extension admitted
+                          if seen_netscape or pos + 17 > len(data) or data[pos] != 11:
+                              return False
+                          if data[pos + 1:pos + 12] != b'NETSCAPE2.0':
+                              return False
+                          if data[pos + 12] != 3 or data[pos + 13] != 1 or data[pos + 16] != 0:
+                              return False
+                          pos += 17
+                          seen_netscape = True
+                      else:
+                          # Rejects Comment (0xFE), Plain Text (0x01), XMP and any other extension.
+                          return False
+                  else:
+                      return False
+              return False
 
           # Whole ASCII words and phrases, and ideographic substrings. Keep the reviewed
           # expressions out of the workflow and its log. Hashes are comparison values.
@@ -380,9 +476,18 @@ jobs:
               path = Path(raw.decode())
               if path.is_symlink() or not path.is_file():
                   sys.exit(2)
+              posix = path.as_posix()
+              data = path.read_bytes()
+              m = MEDIA_PATH_RE.match(posix)
+              if m:
+                  ok = valid_clean_png(data) if m.group(1) == 'png' else valid_clean_gif(data)
+                  if not ok:
+                      sys.exit(2)
+                  hit |= flagged(posix)
+                  continue
               # Preserve ASCII markers in mixed/binary data without losing UTF-8 runs.
-              contents = path.read_bytes().decode('utf-8', 'surrogateescape')
-              hit |= flagged(str(path)) or flagged(contents)
+              contents = data.decode('utf-8', 'surrogateescape')
+              hit |= flagged(posix) or flagged(contents)
           sys.exit(10 if hit else 0)
           PYTHON
           case "$status" in
