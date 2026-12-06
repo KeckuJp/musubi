@@ -1,6 +1,6 @@
 # Musubi MCP server
 
-From a trusted Musubi checkout, install the three Python packages into a Python 3.10+ environment. The server uses only the standard library at runtime.
+From a trusted Musubi checkout, install the Python package into a Python 3.10+ environment. The server uses only the standard library at runtime.
 
 ```sh
 python3 -m venv .venv
@@ -42,6 +42,19 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 | `musubi_bridge_ocean_csv` | Supply `csv` (up to 1 MiB UTF-8), `profile_id`, and `platform_id`. Choose `format` (`civil` or decoded `imc`), and declare `vertical_datum` if known. Returns a VerticalProfile envelope with a SHA-256 digest and its MARK status. |
 | `musubi_scaffold_adapter` | Supply a lowercase `name`, optional `kind` (`rust` or `ocean-csv`) and `domain`. Creates a fresh directory at `adapters/<name>` or `target_dir` under `adapters/`. Returns paths and commands to run from the generated directory. |
 | `musubi_check_adapter_surface` | Supply `path` to an adapter's `src/lib.rs` (up to 1 MiB). Reports lexical findings for unsafe code, actuation names and missing MARK/quarantine calls. Optional `run_conformance: true` runs the trusted checkout's built-in suite with `cargo test --manifest-path Cargo.toml --frozen -p musubi-conformance`. Its exit status is reported separately from the source scan. |
+| `musubi_list_uxv_assets` | Returns the merged catalog, chassis and part definitions, coordinates, mount examples and contributor guide. |
+| `musubi_scaffold_uxv_asset` | Creates one new JSON manifest. Supply `category` (chassis or part), `slug`, an optional chassis `domain` and optional checkout-relative `target_dir`. Returns its path. |
+| `musubi_check_uxv_asset` | Reads a checkout-relative JSON `path`. Returns `passed` and findings for a manifest or a composed rig, including rotor strikes. |
+| `musubi_compose_uxv` | Opens an inspection from `name`, catalog `chassis` and `parts_json`. Optional `chassis_span_m` accepts 0.05 to 100 meters. Supply `safety_cage_json` to customize the chassis defaults. |
+| `musubi_record_run` | Evaluates `frames_json` with a `title`, optional `rig_json` and `baseline_run_id`. Each frame carries time in seconds and a reference pose in meters. Compared runs also carry a secondary pose. |
+| `musubi_inspect_run` | Returns the rig budget, five Pre-Arm checks, comparison, field notes and brief. Supply an optional `run_id`. To append a builder observation, include `field_note` with optional `t_s` and `part_id`. |
+| `musubi_export_rig_config` | Supply `target` (`ardupilot`, `px4` or `ros2_urdf`) and optional `run_id`. Returns filename, frame convention and file content for the selected assembly. |
+| `musubi_audit_fc_params` | Supply `param_text` and optional `run_id`. Returns the detected stack, checked count, coverage and findings. Set `record_run: true` (alias `record_in_studio`) to save the audit and publish its revision. |
+| `musubi_analyze_flight_log` | Supply a relative capture `path` under the checkout or Studio directory (32 MiB maximum). The tool reads the checkout first. It saves the decoded replay against the current rig and returns its verdict, events and optional iteration diff. Use `bind_current_rig: false` for standalone inspection or `baseline_run_id` for comparison. |
+
+Select a shared directory with `--studio-dir` or `MUSUBI_STUDIO_DIR`. Place local definitions in its `catalog/chassis` and `catalog/parts` subdirectories. By default, scaffolding writes to the package catalog in a full checkout or to the root catalog in a standalone checkout. [Build a UXV asset](build-a-uxv-asset.md)
+
+A recording defaults to `command_vs_estimate`, with a guarded estimate and a proposed trajectory. Use `comparison_mode` to declare `sensor_cross_check`, `sim_ground_truth` or `single_observation` where appropriate. The optional `reference_label`, `secondary_label` and `basis_note` identify the actual sources. Single observations have one label. The brief retains the declared basis.
 
 Try “List the supported ocean formats”, “Read node stats on loopback port 7878”, or “Scaffold a subsurface Rust adapter named survey-probe and scan its source”.
 

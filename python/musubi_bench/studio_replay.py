@@ -1,0 +1,150 @@
+"""Bind decoded observations to mounted parts and evaluate their local replay."""
+
+from copy import deepcopy
+from math import atan2, degrees, floor
+
+from .catalog_loader import catalog
+from .log_xray import Timeline, inspect_log, project
+from .provenance import comparison, observation_comparison
+from .spatial import cage_reasons, event, frame, make_run, normalize_rig, part
+
+
+def observation_rig(name, source, chassis="quadrotor", studio_dir=None):
+    return normalize_rig(dict(name=name, chassis=chassis, authored_by=source, safety_cage=dict(enabled=False),
+                              parts=[part("capture", "mcu_node", [0, 0, .02], label="Observation input",
+                                          binding="local://observations")]), studio_dir)
+
+
+def target_part(parts, role):
+    if role in ("gnss", "gnss_secondary"):
+        receivers = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna")]
+        if receivers:
+            return receivers[min(int(role == "gnss_secondary"), len(receivers)-1)]
+    for kind in (role, "flight_controller", "compute_box"):
+        for p in parts:
+            if p["kind"] == kind:
+                return p
+    return parts[0]
+
+
+def local_track(points, coordinates, primary_frame, origin):
+    if coordinates == "geodetic":
+        return Timeline([(t, *project(origin, xyz)) for t, *xyz in points])
+    offset = origin if primary_frame == "local_enu" else (0., 0., 0.)
+    return Timeline([(t, *(a-b for a, b in zip(xyz, offset))) for t, *xyz in points])
+
+
+def log_run(data, filename, rig=None, *, studio_dir=None):
+    # Older callers supplied the catalog directory as the third argument.
+    if rig is not None and not isinstance(rig, dict):
+        studio_dir, rig = rig, None
+    report = inspect_log(data, filename, paired=rig is not None)
+    fmt, points = report["detected_format"], report["positions"]
+    bound = bool(rig and points and (fmt != "netcdf3" or rig["chassis"] in ("usv", "rov")))
+    definitions = catalog(studio_dir)
+    if bound:
+        rig = normalize_rig(deepcopy(rig), asset_catalog=definitions)
+        for p in rig["parts"]:
+            p.update(status="ok", issue_title=None, issue_detail=None)
+    else:
+        rig = observation_rig("Capture inspection", "log", "usv" if fmt == "netcdf3" else "quadrotor", studio_dir)
+    parts = rig["parts"]
+    sensor = target_part(parts, "gnss" if report["coordinate_frame"] == "geodetic" else "flight_controller")
+    issues = report["anomalies"]
+    if bound and fmt == "mavlink_tlog":
+        system = report["position_source"][0][0]
+        issues = [item for item in issues if item.get("system_id") in (None, system)]
+    systems = report["subsystem_events"] if bound else []
+    events = []
+    measurement = observation_comparison("log_drop", placeholder=not points)
+    if not points:
+        pose = frame(0., [0., 0., .5], part_statuses={"capture": "warn"})
+        handoff = report["adapter_handoff"]
+        preview = "\n".join(handoff["preview_lines"]) or "(empty capture)"
+        event(events, pose, "ADAPTER_NEEDED", "capture", "No decoded 3D position",
+              f"{fmt} · raw bytes\n{preview}", handoff["init_command"])
+        sensor.update(status="warn", issue_title="Position adapter needed", issue_detail=events[0]["detail"])
+        frames = [pose]
+        headline = "Stationary bench pose. No trajectory could be decoded."
+    else:
+        origin = points[0][1:]
+        coords = report["coordinate_frame"]
+        ref = local_track(points, coords, coords, origin)
+        aux = climb = None
+        if bound and len(report["secondary_positions"]) >= 2:
+            candidate = local_track(report["secondary_positions"], report["secondary_frame"], coords, origin)
+            if len(candidate.times) >= 2 and max(candidate.times[0], ref.times[0]) <= min(candidate.times[-1], ref.times[-1]):
+                aux = candidate
+                measurement = comparison(**report["comparison_hint"])
+                if report["climb_reference"]:
+                    climb = Timeline(report["climb_reference"])
+        duration = max(ref.times[-1], report["summary"]["duration_s"])
+        step = max(.2, duration / 2048)
+        ticks = set(ref.times) | {duration, 0.}
+        if aux:
+            ticks.update(t for t in aux.times if ref.times[0] <= t <= ref.times[-1])
+        ticks.update(round(i * step, 6) for i in range(floor(duration / step) + 1))
+        ticks.update(max(0., e["time_s"]) for e in systems)
+        silent_edges = {}
+        for issue in issues:
+            end = max(0., issue["time_s"])
+            ticks.add(end)
+            if issue["start_s"] is not None and issue["channel"] in (None, report["position_source"]):
+                start = max(0., issue["start_s"])
+                if start < end:
+                    ticks.add(start)
+                    silent_edges[start] = silent_edges.get(start, 0) + 1
+                    silent_edges[end] = silent_edges.get(end, 0) - 1
+        frames = []
+        silent = 0
+        for t in sorted(ticks):
+            start, end = ref.bracket(t)
+            a, b = ref.fixes[start], ref.fixes[end]
+            yaw = degrees(atan2(b[1] - a[1], b[0] - a[0])) if a != b else (frames[-1]["real_rpy_deg"][2] if frames else 0.)
+            silent += silent_edges.get(t, 0)
+            paired = aux and max(ref.times[0], aux.times[0]) <= t <= min(ref.times[-1], aux.times[-1])
+            f = frame(t, climb.at(t) if climb and paired else ref.at(t), aux.at(t) if paired else None, real_rpy_deg=[0, 0, yaw],
+                      ghost_rpy_deg=[0, 0, yaw], signal_state="silent" if silent else "ok",
+                      part_statuses={sensor["part_id"]: "silent" if silent else "ok"})
+            if aux:
+                f["comparison_valid"] = bool(paired)
+            if climb:
+                f["vertical_source"] = "CTUN.Alt" if paired else "position"
+            if bound:
+                prev = frames[-1] if frames else None
+                reasons, contact = cage_reasons(f, prev, rig["safety_cage"], observed=True)
+                f["guard_blocked"] = bool(reasons)
+                if reasons and not (prev and prev["guard_blocked"]):
+                    event(events, f, "SAFETY_CAGE_BLOCK", None, "Observed cage breach", ", ".join(reasons),
+                          "Inspect the reported tracks at this time.", "error", contact)
+            frames.append(f)
+        headline = f"{fmt} positions relative to the first fix. Intermediate poses and headings are for display."
+        if bound and report["summary"]["subsystem_events_omitted"]:
+            headline += f" {report['summary']['subsystem_events_omitted']} earlier subsystem messages omitted."
+        if fmt == "netcdf3" or report["summary"]["clock_basis"] == "unknown":
+            headline += " Playback uses sample order where timestamps are absent."
+    by_time = {f["t_s"]: f for f in frames}
+    for issue in issues:
+        f = by_time.get(max(0., issue["time_s"]), frames[0])
+        owner = target_part(parts, issue["target_role"]) if issue.get("target_role") else sensor
+        event(events, f, issue["kind"], owner["part_id"], issue["kind"].replace("_", " ").title(),
+              f"Byte {issue['offset_bytes']}: {issue['detail']}",
+              "Inspect this record and its neighbors in the original capture.", issue["severity"])
+        if points and issue["channel"] in (None, report["position_source"]) and f["signal_state"] == "ok":
+            f["signal_state"] = "degraded"
+    for issue in systems:
+        f = by_time[max(0., issue["time_s"])]
+        owner = target_part(parts, issue["target_role"])
+        event(events, f, issue["kind"], owner["part_id"], issue["title"], issue["detail"], issue["fix_hint"], issue["severity"])
+    if points:
+        by_id = {p["part_id"]: p for p in parts}
+        for item in events:
+            owner = by_id.get(item["part_id"])
+            if owner:
+                f = by_time[item["t_s"]]
+                if f["part_statuses"].get(item["part_id"]) not in ("error", "silent"):
+                    f["part_statuses"][item["part_id"]] = item["severity"]
+                if owner["status"] != "error":
+                    owner.update(status=item["severity"], issue_title=item["title"], issue_detail=item["detail"])
+    return make_run(report["filename"], rig, frames, events, source="log_drop", headline=headline,
+                    asset_catalog=definitions, comparison=measurement, verdict=None if points else "ADAPTER_NEEDED")

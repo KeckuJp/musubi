@@ -28,7 +28,8 @@ def reject_constant(value):
 
 
 class Session:
-    def __init__(self, root):
+    def __init__(self, root, studio_dir=None):
+        self.studio_dir = studio_dir
         self.root = Path(root).resolve(strict=True)
         self.phase = "new"
 
@@ -62,6 +63,10 @@ class Session:
             if self.phase != "new" or not isinstance(params.get("protocolVersion"), str):
                 raise RpcError(-32602, "Expected initial protocolVersion")
             self.phase = "negotiated"
+            try:
+                call(self.root, "musubi_list_uxv_assets", {}, self.studio_dir)
+            except Exception:
+                pass
             return {"protocolVersion": VERSION, "capabilities": {"tools": {}},
                     "serverInfo": {"name": "musubi-mcp", "version": "0.1.0a1"}}
         if method not in ("tools/list", "tools/call"):
@@ -77,7 +82,7 @@ class Session:
         if not isinstance(args, dict):
             raise RpcError(-32602, "Expected arguments object")
         try:
-            result = call(self.root, name, args)
+            result = call(self.root, name, args, self.studio_dir)
             return {"content": [{"type": "text", "text": json.dumps(result, allow_nan=False)}]}
         except (ValueError, csv.Error) as exc:
             text = str(exc)[:256]
@@ -88,8 +93,8 @@ class Session:
         return {"isError": True, "content": [{"type": "text", "text": text}]}
 
 
-def serve(root, reader, writer):
-    session = Session(root)
+def serve(root, reader, writer, studio_dir=None):
+    session = Session(root, studio_dir)
     while line := reader.readline(MAX_FRAME + 1):
         if len(line) > MAX_FRAME:
             while line and not line.endswith(b"\n"):
@@ -111,10 +116,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=os.environ.get("MUSUBI_ROOT")
                         or Path(__file__).resolve().parents[2])
+    parser.add_argument("--studio-dir", type=Path, default=os.environ.get("MUSUBI_STUDIO_DIR"))
     args = parser.parse_args()
     if not args.repo_root.is_dir():
         parser.error("repo root must be a directory")
-    serve(args.repo_root, sys.stdin.buffer, sys.stdout.buffer)
+    serve(args.repo_root, sys.stdin.buffer, sys.stdout.buffer, args.studio_dir)
 
 
 if __name__ == "__main__":

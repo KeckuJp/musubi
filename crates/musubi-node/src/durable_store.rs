@@ -54,6 +54,11 @@ pub(crate) struct State {
     evicted_total: u64,
     expired_total: u64,
     drained_total: u64,
+    // Prefix held during a link outage. Cleared only by drain or removal.
+    #[serde(default)]
+    held_prefix: usize,
+    #[serde(default)]
+    replayed_total: u64,
 }
 #[derive(Serialize, Deserialize)]
 pub(crate) enum Event {
@@ -210,6 +215,12 @@ impl DurableStoreAndForward {
             "evicted_total":s.evicted_total,"expired_total":s.expired_total,"capacity":self.config.capacity,"replay_window_cap":self.config.replay_window_cap,
             "retention_ms":self.config.retention_ms,"local_vc":s.local_vc,"recovered_pending_digests":self.recovered})
     }
+    pub(crate) fn observation_stats(&self) -> Value {
+        let s = &self.state;
+        json!({"link":s.link,"pending_len":s.pending.len(),"held_count":s.held_prefix,
+            "replayed_total":s.replayed_total,"evicted_total":s.evicted_total,
+            "expired_total":s.expired_total,"capacity":self.config.capacity})
+    }
     fn ready(&self) -> io::Result<()> {
         if self.failed {
             Err(io::Error::other(
@@ -248,22 +259,34 @@ impl DurableStoreAndForward {
                 );
                 if s.pending.len() == self.config.capacity {
                     s.pending.pop_front();
+                    s.held_prefix = s.held_prefix.saturating_sub(1);
                     s.evicted_total += 1;
                 }
                 s.pending.push_back(*item);
+                if s.link == Link::Down {
+                    s.held_prefix = s.pending.len();
+                }
             }
             Event::LocalReceipt(vc, key, digest) => {
                 s.remember(&vc, key, Some(digest), self.config.replay_window_cap);
             }
             Event::Duplicate => s.duplicates_rejected += 1,
-            Event::Link(link) => s.link = link,
+            Event::Link(link) => {
+                if link == Link::Down || s.link == Link::Down {
+                    s.held_prefix = s.pending.len();
+                }
+                s.link = link;
+            }
             Event::Merge(vc) => merge(&mut s.local_vc, &vc),
             Event::Drain => {
                 s.drained_total += s.pending.len() as u64;
+                s.replayed_total += s.held_prefix as u64;
+                s.held_prefix = 0;
                 s.pending.clear();
             }
             Event::Prune(n) => {
                 s.pending.drain(..n);
+                s.held_prefix = s.held_prefix.saturating_sub(n);
                 s.expired_total += n as u64;
             }
         }

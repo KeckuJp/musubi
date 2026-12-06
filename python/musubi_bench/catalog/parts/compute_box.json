@@ -1,0 +1,26 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "compute_box",
+  "label": "Companion computer",
+  "category": "compute",
+  "mass_g": 240,
+  "power_w": 15,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 3, "usb": 4, "eth": 2, "csi": 2, "i2c": 1},
+  "description": "Finned aluminum electronics enclosure.",
+  "half_extents_m": [0.05, 0.038, 0.025],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.006], "material": "anod", "size_m": [0.1, 0.076, 0.038]},
+    {"op": "box", "pos_m": [0, -0.03, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]},
+    {"op": "box", "pos_m": [0, -0.02, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]},
+    {"op": "box", "pos_m": [0, -0.01, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]},
+    {"op": "box", "pos_m": [0, 0, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]},
+    {"op": "box", "pos_m": [0, 0.01, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]},
+    {"op": "box", "pos_m": [0, 0.02, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]},
+    {"op": "box", "pos_m": [0, 0.03, 0.019], "material": "alu", "size_m": [0.092, 0.003, 0.012]}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "rov",
+  "label": "Inspection ROV",
+  "domain": "subsurface",
+  "empty_mass_g": 2900,
+  "max_thrust_g": null,
+  "hover_power_w_per_kg": 35,
+  "cog_limit_m": 0.06,
+  "description": "Open tubular frame with a buoyancy block, pressure housing and vectored thruster pods.",
+  "default_span_m": 0.58,
+  "bounds_m": [[-0.29, -0.27, -0.14], [0.29, 0.27, 0.16]],
+  "rotors": [],
+  "supports": [
+    {"box_m": [[-0.23, -0.16, 0.088], [0.23, 0.16, 0.15]]},
+    {"seg_m": [[-0.255, -0.18, -0.115], [0.255, -0.18, -0.115]], "radius_m": 0.012},
+    {"seg_m": [[-0.255, -0.18, 0.085], [0.255, -0.18, 0.085]], "radius_m": 0.012},
+    {"seg_m": [[-0.255, 0.18, -0.115], [0.255, 0.18, -0.115]], "radius_m": 0.012},
+    {"seg_m": [[-0.255, 0.18, 0.085], [0.255, 0.18, 0.085]], "radius_m": 0.012}
+  ],
+  "default_safety_cage": {"enabled": true, "bounds_m": {"x": [-15, 15], "y": [-15, 15], "z": [-22, 0]}, "max_speed_mps": 8, "max_tilt_deg": 35, "max_divergence_m": 2.5},
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.119], "material": "buoyancy_yellow", "size_m": [0.46, 0.32, 0.062]},
+    {"op": "cyl", "pos_m": [0, 0, 0], "material": "shell", "radius_m": 0.06, "height_m": 0.37, "rpy_deg": [0, -90, 0]},
+    {"op": "rod", "from_m": [-0.255, -0.18, -0.115], "to_m": [0.255, -0.18, -0.115], "radius_m": 0.012, "material": "alu"},
+    {"op": "rod", "from_m": [-0.255, -0.18, 0.085], "to_m": [0.255, -0.18, 0.085], "radius_m": 0.012, "material": "alu"},
+    {"op": "rod", "from_m": [-0.24, -0.18, -0.115], "to_m": [-0.24, -0.18, 0.085], "radius_m": 0.012, "material": "alu"},
+    {"op": "cyl", "pos_m": [-0.16, -0.178, -0.025], "material": "graphite", "radius_m": 0.054, "height_m": 0.076, "rpy_deg": [0, -90, 35]},
+    {"op": "rod", "from_m": [0.24, -0.18, -0.115], "to_m": [0.24, -0.18, 0.085], "radius_m": 0.012, "material": "alu"},
+    {"op": "cyl", "pos_m": [0.16, -0.178, -0.025], "material": "graphite", "radius_m": 0.054, "height_m": 0.076, "rpy_deg": [0, -90, -35]},
+    {"op": "rod", "from_m": [-0.255, 0.18, -0.115], "to_m": [0.255, 0.18, -0.115], "radius_m": 0.012, "material": "alu"},
+    {"op": "rod", "from_m": [-0.255, 0.18, 0.085], "to_m": [0.255, 0.18, 0.085], "radius_m": 0.012, "material": "alu"},
+    {"op": "rod", "from_m": [-0.24, 0.18, -0.115], "to_m": [-0.24, 0.18, 0.085], "radius_m": 0.012, "material": "alu"},
+    {"op": "cyl", "pos_m": [-0.16, 0.178, -0.025], "material": "graphite", "radius_m": 0.054, "height_m": 0.076, "rpy_deg": [0, -90, -35]},
+    {"op": "rod", "from_m": [0.24, 0.18, -0.115], "to_m": [0.24, 0.18, 0.085], "radius_m": 0.012, "material": "alu"},
+    {"op": "cyl", "pos_m": [0.16, 0.178, -0.025], "material": "graphite", "radius_m": 0.054, "height_m": 0.076, "rpy_deg": [0, -90, 35]},
+    {"op": "rod", "from_m": [-0.24, -0.18, -0.115], "to_m": [-0.24, 0.18, -0.115], "radius_m": 0.012, "material": "alu"},
+    {"op": "cyl", "pos_m": [-0.18, 0, 0.014], "material": "anod", "radius_m": 0.054, "height_m": 0.064},
+    {"op": "rod", "from_m": [0.24, -0.18, -0.115], "to_m": [0.24, 0.18, -0.115], "radius_m": 0.012, "material": "alu"},
+    {"op": "cyl", "pos_m": [0.18, 0, 0.014], "material": "anod", "radius_m": 0.054, "height_m": 0.064}
+  ]
+}

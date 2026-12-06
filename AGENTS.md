@@ -1,96 +1,48 @@
 # AGENTS.md
 
-Instructions for a coding agent working in this repository. A human contributor should read
-[CONTRIBUTING.md](CONTRIBUTING.md); everything there applies here too.
-
-## What this project is
-
-Musubi turns signals from equipment you cannot fully trust into evidence you can check. It
-normalizes an observation into one object model, attaches a MARK saying how much of it is
-intact and why, and seals a content digest over the result.
-
-The design rests on a small number of properties. Most of what follows is those properties
-restated as things not to do, because they are easy to break by accident and expensive to
-notice later.
+Instructions for a coding agent working in this repository. Human contributor rules in [CONTRIBUTING.md](CONTRIBUTING.md) also apply. Encode enforceable rules in types, tests or CI checks rather than expanding prose.
 
 ## Commands
 
-```
-cargo build --workspace --all-targets
-cargo test  --workspace
-cargo fmt   --all --check
+```sh
+# Rust workspace & core boundary
+cargo fmt --all --check
+cargo build --workspace --all-targets --locked
+cargo test --workspace
 cargo clippy --workspace --all-targets
 cargo deny --manifest-path crates/core/Cargo.toml check bans
+
+# Python 3D Studio, 15-tool MCP server, bridges, node client & ocean codecs
+PYTHONPATH=python python3 -m unittest discover -s tests/bench -v
+PYTHONPATH=python python3 -m unittest discover -s python/musubi_mcp/tests -v
+PYTHONPATH=python python3 -m unittest discover -s tests/bridges -v
+PYTHONPATH=python python3 -m unittest discover -s python/musubi_ocean/tests -v
 ```
 
-The cargo-deny run is scoped to `core` deliberately. A run at the workspace root does not scope
-per crate, so it answers a different question.
+`cargo deny` is scoped to `crates/core/Cargo.toml` on purpose: running it at the workspace root does not scope per crate.
 
-## Do not
+## Invariants (Do not break)
 
-- **Keep device ingest read-only.** The tap trait has no device write method. The Tier-1
-  bridges in `python/musubi_bridges/` keep command and sensor-data egress at zero. Exercise
-  `musubi-bridge` with synthetic inputs and check permitted transport traffic against the
-  [bridge guide](docs/live-bridges.md#input-and-egress).
-- **Do not drop an observation.** Input that cannot be handled is refused with an INVALID MARK
-  carrying its source and a specific reason. A silent `None` is the one outcome that is never
-  acceptable, because it is indistinguishable from nothing having arrived.
-- **Do not construct `MarkStatus::Ok` or `MarkStatus::Degraded` in an adapter.** Report quality
-  facts as notes and let `musubi_core::derive_mark` decide. That vocabulary lives in one place
-  so it cannot drift per adapter.
-- **Do not fire a reserved MARK value from an adapter.** `OrderUnknown`, `Withheld`,
-  `StaleRevocation`, `SelfAssertedTime` and `BufferSaturated` belong to other paths.
-- **Do not add a network or async-runtime crate to `musubi-core`**, directly or transitively.
-- **Do not write `unsafe`.**
-- **Do not invent a total order.** Causally incomparable observations are marked
-  `ORDER_UNKNOWN`.
-- **Do not put `;` in a reason code or a provenance token.** It is the top-level separator on
-  the reading side, and a token containing one cannot be split apart again.
-- **Do not change a golden digest to make a test pass.** If a digest moved, either the
-  serialization changed on purpose -- in which case say so in the commit message and re-pin
-  deliberately -- or something broke.
-- **Do not add a recorded fixture.** Fixtures are generated from a seed. A capture with its
-  identifying values replaced is not synthetic.
+- **Keep device ingest and Studio read-only.** The tap trait has no device write method, `python/musubi_bridges/` keeps command and sensor-data egress at zero ([bridge guide](docs/live-bridges.md#input-and-egress)), and neither `musubi_bench` nor `musubi_mcp` transmits commands to hardware.
+- **Never drop an observation silently.** Malformed input yields an `INVALID` `MARK` with its source and reason; missing fields yield `DEGRADED` facts. Never return a silent `None`.
+- **Derive `MARK` status only in `musubi-core`.** Adapters report quality facts as notes and call `musubi_core::derive_mark`; never construct `MarkStatus::Ok` or `MarkStatus::Degraded` or fire reserved `MARK` reasons (`OrderUnknown`, `Withheld`, `StaleRevocation`, `SelfAssertedTime`, `BufferSaturated`) inside an adapter.
+- **Keep `musubi-core` free of network and async-runtime crates**, directly or transitively.
+- **Never write `unsafe`.**
+- **Never invent causal order.** Causally incomparable updates are marked `ORDER_UNKNOWN`.
+- **Never put `;` in a reason code or provenance token.**
+- **Never change a golden digest just to turn a test green.** Re-pin only when serialization intentionally changed, and explain why in the commit message.
+- **Synthetic fixtures only.** Generate test data deterministically from seeds; never commit recorded captures with scrubbed identifiers.
 
-## Claims
+## Claims boundary
 
-Do not write, in code, comments, documentation or a commit message:
+Never claim in code, UI text, docs or commit messages that:
+- content digests are tamper-proof (they are tamper-evident without signatures);
+- anything here is compatible with, tested against, or certified for a specific product, firmware or device;
+- synthetic fixtures came from real deployments, or that anything here is field- or production-tested.
 
-- that the content digest is tamper-proof. It is tamper-evident: it detects a flipped bit, and
-  without a signature an adversary can recompute it.
-- that anything here is compatible with, tested against, or accepted by any product, platform,
-  protocol implementation or device.
-- that a synthetic fixture came from anywhere.
-- that anything here is production-tested or field-tested.
+## Subsystems & guides
 
-If you are unsure whether a sentence is a claim the code supports, write the weaker sentence.
-
-## Tests
-
-A test that passes whether or not the code is right is worse than no test, because it is
-counted. When you assert that something does not happen, add the case that shows the assertion
-can fail. Several tests in this repository exist only for that: they are named for the property
-they keep honest.
-
-## Node, ocean profiles and adapter authoring
-
-Exercise node changes with platform observations and `VerticalProfile` (canonical tag `0x04`).
-Cover profile ingest and receive, 168-byte summary encoding and decoding, WAL recovery,
-and mixed peer drains through `sync_drain_to_peer`. Test independent `--node-id` clocks,
-the `--no-relay` default and per-request `relay`, `hops` and `max_hops`. A platform
-observation missing `sigma_m` carries DEGRADED with `field-missing:sigma`. Install the Python packages from
-`python/pyproject.toml` with `pip install -e python/`. The ocean package supports Argo
-and OceanGliders NetCDF-3 projections.
-
-The [Musubi MCP Server](docs/mcp-server.md) in `python/musubi_mcp/` exposes six local
-stdio tools with no external Python runtime dependencies. Keep node queries read-only.
-The scaffold tool writes a new adapter directory. Follow [Build an adapter with AI](docs/build-an-adapter-with-ai.md)
-when working with the generated adapter.
-
-## Recorded inputs and northbound exports
-
-For flight readers, test complete-prefix retention on a truncated tail, ArduPilot `FILE`
-accounting, missing-value sentinels, units and clock bases. Check CoT and NVG with both
-observation and receipt times, a synthetic replay shift, absence and degraded records, and
-a malformed record followed by a valid one. Keep undeclared domains Unknown (CoT `a-u-X`).
-An uncorrected MSL height uses `hae="9999999.0"` in CoT with explicit `m:alt_m` and `m:alt_ref`.
+- **3D Studio & UXV asset catalog (`python/musubi_bench/`, `scripts/musubi_uxv_asset.py`)**: Keep the browser UI single-screen, self-hosted (zero external CDN fetches) and demand-driven (`0%` idle rendering when paused). Body coordinates use FLU (`+X` forward, `+Y` left, `+Z` up); ArduPilot/PX4 exports convert lever arms and board rotations into FRD (`+X` forward, `+Y` right, `+Z` down). Follow [Musubi 3D Studio](docs/musubi-bench.md) and [Add a chassis or sensor](docs/build-a-uxv-asset.md).
+- **MCP server (`python/musubi_mcp/`)**: Fifteen stdio tools using only the Python standard library ([guide](docs/mcp-server.md)). Keep node queries read-only and enforce symlink-refusing, root-anchored file access.
+- **Node, ocean profiles & adapters**: Exercise `musubi-node` with platform observations, `VerticalProfile` (`0x04`), 168-byte summaries, `--node-id`, `--no-relay` / `hops` / `max_hops`, WAL recovery, and missing-`sigma_m` `DEGRADED` (`field-missing:sigma`). Follow [Build an adapter with AI](docs/build-an-adapter-with-ai.md) for new adapters.
+- **Recorded inputs & northbound exports**: Retain valid prefixes before truncated log tails, account for ArduPilot `FILE` records, preserve observation and receipt clocks in CoT/NVG, keep undeclared domains `Unknown` (`a-u-X`), and emit `hae="9999999.0"` with `m:alt_m` and `m:alt_ref="MSL-assumed"` for uncorrected MSL altitude.

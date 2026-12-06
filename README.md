@@ -1,35 +1,23 @@
 # Musubi
 
-Musubi turns signals from equipment you cannot fully trust into **evidence you can check**.
+Musubi turns signals from equipment you cannot fully trust into **evidence you can check**, and gives coding agents and UXV builders a **single-screen 3D Studio and 15-tool MCP bridge** to inspect assemblies, controller parameters and recorded flights before touching hardware.
 
-A sensor, a vehicle or a human report tells you something. Musubi normalizes that into one
-object model, attaches a MARK saying how much of it is intact and why, seals a content digest
-over the result, and hands it on. What it never does is take the reading at face value, and
-what it never does is quietly drop one.
+A sensor, a vehicle or a saved flight log tells you something. Musubi normalizes that into one object model, attaches a `MARK` saying how much of it is intact and why, seals a content digest over the result, and hands it on. Everything in this repository is strictly read-only on the device side (`egress=0`).
 
-This is a **source preview**. See [What this preview is not](#what-this-preview-is-not) before
-you rely on anything here.
+This is a **source preview**. See [What this preview is not](#what-this-preview-is-not) before you rely on anything here.
 
-## The one idea
+## Core principles
 
-Most integration middleware answers "what is the value?". Musubi answers a second question
-alongside it: **"how much of this can you rely on, and what happened to the rest?"**
+Most integration middleware answers *"what is the value?"*. Musubi answers a second question alongside it: **"how much of this can you rely on, and what happened to the rest?"**
 
-Three things follow from taking that seriously:
-
-- **A failure is an object, not an absence.** A malformed frame becomes an INVALID mark with
-  the source and the specific reason attached. A missing altitude becomes a DEGRADED mark that
-  says `field-missing:alt`. Nothing is dropped, because a dropped observation is
-  indistinguishable from one that never arrived.
-- **Quality is derived in one place.** An adapter reports facts about what it saw; the core
-  decides OK versus DEGRADED from those facts. If each adapter decided for itself, the
-  vocabulary would drift and two sources' marks would stop being comparable.
-- **Order is not invented.** When two updates are causally incomparable, they are marked
-  `ORDER_UNKNOWN` rather than sorted into a line that was never observed.
+- **A failure is an object, not an absence.** A malformed frame becomes an `INVALID` mark with the source and specific reason attached. A missing altitude or horizontal uncertainty becomes a `DEGRADED` mark (`field-missing:alt`, `field-missing:sigma`). Nothing is silently dropped.
+- **Quality is derived in one place.** An adapter reports facts about what it saw; `musubi-core` derives `OK` versus `DEGRADED` from those facts so the vocabulary cannot drift across adapters.
+- **Order is not invented.** Causally incomparable updates are marked `ORDER_UNKNOWN` rather than sorted into a sequence that was never observed.
+- **Spatial and coordinate mismatches are caught before flight.** `Musubi Studio` models chassis and sensors in body FLU (`+X` forward, `+Y` left, `+Z` up), checks rotor keep-out, 3D center of gravity and host bus port budgets, exports or audits ArduPilot/PX4 FRD (`.param` / `.params`) and ROS 2 (`URDF`) configurations, and binds recorded `.tlog` / `.bin` / `.ulg` logs onto the assembled rig.
 
 ## 5-Minute Quickstart
 
-Run these examples from the checkout with the pinned Rust toolchain and Python 3. The first build needs the Cargo dependencies available locally or fetched once.
+Run these examples from the checkout with the pinned Rust toolchain (`rust-toolchain.toml`) and Python 3.10+.
 
 **1. Run the offline Rust workspace.**
 
@@ -37,11 +25,20 @@ Run these examples from the checkout with the pinned Rust toolchain and Python 3
 cargo test --workspace
 ```
 
-**2. Start a local DDIL store-and-forward node.** The Python client starts a child, checks its health over a Unix socket and stops it on exit.
+**2. Open 3D Musubi Studio and connect a coding agent over MCP.**
+
+```sh
+# Launch the single-screen WebGL2 3D Studio on http://127.0.0.1:8765/
+PYTHONPATH=python python3 -m musubi_bench.cli --studio-dir /tmp/musubi-studio --port 8765 --open-browser
+
+# Register the zero-dependency 15-tool stdio MCP server (Codex / Claude Code / Cursor)
+codex mcp add musubi --env PYTHONPATH="$PWD/python" -- python3 -m musubi_mcp.server --repo-root "$PWD" --studio-dir /tmp/musubi-studio
+```
+
+**3. Start a local DDIL store-and-forward node.**
 
 ```sh
 cargo build -p musubi-node
-# Optionally install the Python packages editable: python3 -m pip install -e python/
 PYTHONPATH=python python3 - <<'PYTHON'
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -53,99 +50,55 @@ with TemporaryDirectory() as directory:
 PYTHON
 ```
 
-**3. Normalize and seal a synthetic vertical profile.** The CSV bridge emits a `VerticalProfile` envelope. The generated test reads the cast back through the OceanGliders CF-1.8 NetCDF-3 projection. The Python package also reads single-profile Argo NetCDF-3 files and writes the Argo-3.1 CF-1.6 convention. The Rust codec tests exercise the separate 168-byte acoustic summary.
+**4. Extend the UXV catalog or scaffold a read-only Rust adapter.**
 
 ```sh
-python3 scripts/musubi_adapter_init.py --name demo-cast --kind ocean-csv --out adapters/demo-cast
-python3 scripts/ocean_profile_bridge.py adapters/demo-cast/sample_profile.csv --format civil --profile-id demo-cast --platform-id ctd-demo --vertical-datum sea_surface
-python3 adapters/demo-cast/test_profile_bridge.py
-cargo test -p musubi-core ocean_summary
-```
+# Scaffold and validate a declarative JSON sensor or chassis asset for Studio
+python3 scripts/musubi_uxv_asset.py init --category part --slug stereo_bar --target-dir /tmp/musubi-studio/catalog/parts
+python3 scripts/musubi_uxv_asset.py check /tmp/musubi-studio/catalog/parts/stereo_bar.json
 
-**4. Build a read-only adapter in 15 minutes.** Start with a synthetic parser and its conformance tests. The agent guide below includes a prompt for adapting the parser to your own field specification.
-
-```sh
+# Scaffold and test a read-only Rust observation adapter
 python3 scripts/musubi_adapter_init.py --name demo-probe --out adapters/demo-probe
 cargo test --manifest-path adapters/demo-probe/Cargo.toml
 ```
 
-## What is here
+## Architecture & components
 
-The Rust workspace has 25 crates. The table groups related crates and lists the Python packages and adapter generator alongside them.
+The Rust workspace contains 25 crates alongside five zero-dependency Python packages.
 
-| Component | what it is |
-|---|---|
-| `musubi-miniseed2` | An offline, dependency-free reader for big-endian miniSEED2 Steim-1/2 records. Retains raw blockettes and declared time metadata; returns instrument counts, not calibrated physical values. See [reader usage and limits](crates/miniseed2/README.md). |
-| `musubi-types` | The Common Object Model subset, including oceanographic `VerticalProfile` data, and the Evidence envelope. Pure data: no value in the crate carries a method. |
-| `musubi-core` | Ocean profile normalization and a 168-byte summary codec, MARK derivation, canonical bytes and the content digest, the quarantine boundary for untrusted input, and a store-and-forward buffer that holds observations across a broken link and drains them in causal order. No network crate in its dependency closure. |
-| `musubi-adapter-spi` | The contract an adapter implements, plus one worked adapter over a synthetic wire. Copy it and rewrite one function. |
-| `musubi-decoded-csv` | A dependency-free reader for unquoted decoded telemetry CSV. Keeps unknown columns and units, and rejects malformed rows or unsupported time units. See `crates/decoded-csv/README.md`. |
-| `musubi-jsonl-log` | An offline reader for decoded JSONL exports. Retains unknown fields and untimed records alongside explicit boot-time indices; does not infer units or platform identity. See `crates/jsonl-log/README.md`. |
-| `musubi-conformance` | A harness that checks any adapter against the structural invariants, including a static scan for a write surface the adapter has not declared. Runnable against your own crate. |
-| `musubi-civil-reference-pack` | Seven synthetic sources -- an agricultural aircraft and ground vehicle, a camera, a multispectral head, an RTK base, a weather station, health telemetry -- and six consumer views, so you can exercise all of the above without any other data. |
-| `musubi-node` | Local JSON daemon for platform observations and `VerticalProfile` ingest and receive. Supports 168-byte summaries and durable replay. `--node-id` names the local clock. `--no-relay`, `relay`, `hops` and `max_hops` control forwarding. Missing platform `sigma_m` yields DEGRADED (`field-missing:sigma`). See the [node guide](crates/musubi-node/README.md). |
-| `musubi-adapter-template`, `musubi-adapter-mavlink`, `musubi-adapter-usv-json` | A starter and two read-only telemetry adapters. |
-| `musubi-recorded-readers`, `musubi-reference-readers` | Flight log readers keep complete records before a truncated tail, account for ArduPilot `FILE` records, and normalize sentinels, units and clock bases. |
-| `musubi-northbound`, `musubi-reference-fanout` | CoT and NVG projections preserve observation and receipt times, label replay shifts, distinguish absences from degraded observations, and isolate malformed input. An undeclared domain stays Unknown (CoT `a-u-X`). For uncorrected MSL altitude, CoT emits `hae="9999999.0"` and carries the source value in `m:alt_m` with `m:alt_ref="MSL-assumed"`. |
-| `musubi-reference-types`, `musubi-reference-scenario`, `musubi-reference-writers`, `musubi-reference-pipeline`, `musubi-reference-viewer` | Types, synthetic scenarios, log generation, offline analysis and a local report viewer. |
-| `musubi-integration-case`, `musubi-field-contracts`, `musubi-cable-sim`, `musubi-cable-ml-eval` | Integration cases, field contracts, simulation and offline evaluation. |
-| `python/musubi_bridges` | Tier-1 read-only MAVLink UDP, NMEA-0183 and ROS 2 WebSocket ingest. Start with `musubi-bridge`. See [Live ingest bridges](docs/live-bridges.md). |
-| `python/musubi_py` | Client and process manager for the local node. `sync_drain_to_peer` relays one drain to a peer and reports individual delivery outcomes. |
-| `python/musubi_mcp` | Six local stdio tools for read-only node queries and adapter development, with zero external Python runtime dependencies. See the [Musubi MCP Server guide](docs/mcp-server.md). |
-| `python/musubi_ocean` | Single-profile Argo and OceanGliders NetCDF-3 projections with quantity definitions and QC flags. |
-| `scripts/musubi_adapter_init.py` | Generates a Rust adapter with conformance tests or a civil CTD CSV example. |
+| Layer | Components | Role |
+|---|---|---|
+| **Core model & DDIL node** | `musubi-types`, `musubi-core`, `musubi-adapter-spi`, `musubi-conformance`, `musubi-node`, `python/musubi_py` | Common Object Model subset (`PlatformState`, `Track`, `PayloadFeed`, `Health`, `VerticalProfile`), `MARK` derivation, content digests, quarantine boundary, causal store-and-forward WAL daemon, and structural conformance checks. |
+| **3D Studio & Coding-Agent MCP** | `python/musubi_bench`, `python/musubi_mcp`, `scripts/musubi_uxv_asset.py` | Single-screen WebGL2 3D UXV & Run Studio (7 chassis, 14 parts, local/PR JSON catalog overlay), mass/CoG/thrust/port budget, 5-check Pre-Arm gate, FLU↔FRD `.param`/`.params` & ROS 2 `URDF` exporter/auditor, active-rig `.tlog`/`.bin`/`.ulg` replay, builder field notes, `Rev N → Rev N+1` iteration diff, and 15 stdio MCP tools. |
+| **Read-only live & file ingest** | `musubi-adapter-mavlink`, `musubi-adapter-usv-json`, `musubi-adapter-template`, `python/musubi_bridges`, `scripts/musubi_adapter_init.py` | Zero-egress MAVLink UDP, NMEA-0183 and ROS 2 WebSocket bridges (`musubi-bridge`), Rust telemetry adapters, and the Agent Adapter Kit generator. |
+| **Recorded logs, ocean & northbound** | `musubi-recorded-readers`, `musubi-reference-readers`, `musubi-decoded-csv`, `musubi-jsonl-log`, `musubi-miniseed2`, `python/musubi_ocean`, `musubi-northbound`, `musubi-reference-fanout` | Offline TLOG (307 pinned MAVLink message IDs), DataFlash, ULog, Blackbox, CSV, JSONL, miniSEED2, Argo/OceanGliders NetCDF-3 codecs, and CoT/NVG projections. |
+| **Synthetic packs & offline verification** | `musubi-civil-reference-pack`, `musubi-reference-*`, `musubi-integration-case`, `musubi-field-contracts`, `musubi-cable-sim`, `musubi-cable-ml-eval` | Deterministic seed-generated fixtures, scenario pipelines, offline report viewer (`musubi-reference-viewer`), and field contracts. |
 
-## Read-only, by construction
-
-The live bridges send no device instructions. Their `egress=0` count covers commands and sensor data sent back to the source. TCP acknowledgments, loopback WebSocket setup, subscriptions, Pong and Close frames, and requests to the local node are separate traffic. See the [bridge traffic table](docs/live-bridges.md#input-and-egress).
-
-- The tap trait has no send, connect or acknowledge method. An implementation cannot acquire
-  one without changing the trait, which is a reviewable event.
-- The source manifest declares zero egress, no heartbeat and no command, and a test asserts it.
-- The conformance harness scans an adapter's own source for public functions outside a reviewed
-  list, and fails closed on anything it has not been told about.
-- No crate in this workspace uses `unsafe`. The lint forbids it and CI scans for the token,
-  because a lint a crate can opt out of is not a floor.
-
-## What this preview is not
-
-Being specific about this is part of the work rather than a disclaimer.
-
-- **Source only.** No binary is published, and none is claimed to work anywhere.
-- **No compatibility claim.** Musubi makes no claim of compatibility with any product,
-  platform, protocol implementation or device. Nothing here has been tested against one.
-- **The fixtures are synthetic, and provably so.** Every value in the reference pack is
-  computed from an integer seed by `crates/civil-reference-pack/src/synth.rs`. There is no data
-  file, nothing is loaded at run time, and nothing is a recording with its identifying values
-  replaced. Read the generator and reproduce every byte.
-- **Tamper-evident, not tamper-proof.** The content digest detects a flipped bit or a
-  transmission error. Without a signature, an adversary can recompute it to match altered
-  content. Signing and key management are not in this preview, and the code says so where it
-  would otherwise be easy to assume otherwise.
-- **No independent-maintenance claim.** Whether someone outside the original authors can
-  maintain this has not been demonstrated.
-- **No instructions to devices.** This preview is Musubi core, the read-only part of Musubi
-  (everything in this repository, not only the `musubi-core` crate). Musubi core originates and
-  transports no instruction to any device.
-
-## Additional offline guides & reference viewer
+## Documentation map
 
 | Task | Guides |
 |---|---|
-| Build an adapter | [Build an adapter with AI](docs/build-an-adapter-with-ai.md) · [Adapt a recorded input](docs/adapt-recorded-input.md) · [Offline components](docs/offline-components.md) |
-| Map positions and clocks | [Position CSV](docs/adapt-position-csv.md) · [GPS CSV layouts](docs/adapt-px4-position-csv.md) · [Recorded position CSV](docs/recorded-position-csv.md) · [Boot counters](docs/migrate-recorded-counter.md) · [Time-column conversion](docs/recorded-trajectory.md) |
-| Decode saved records | [Recorded observations](docs/recorded-observations.md) · [Pose text](docs/recorded-pose-text.md) · [Blackbox recordings](docs/recorded-blackbox.md) · [Value and unit corrections](docs/recorded-value-corrections.md) |
-| Select and compare inputs | [Saved declarations](docs/saved-inputs.md) · [Additional saved inputs](docs/additional-saved-inputs.md) · [Input windows](docs/saved-input-windows.md) · [Comparisons](docs/saved-input-comparisons.md) |
-| Inspect a report | [Reference viewer](docs/reference-viewer.md) |
-| Check dependencies | [Recorded-input dependencies](docs/recorded-dependencies.md) · [Dependency licences](docs/dependency-license-notices.md) |
+| Inspect rigs, controller params & flight logs in 3D | [Musubi 3D Studio](docs/musubi-bench.md) · [Add a chassis or sensor](docs/build-a-uxv-asset.md) · [Musubi MCP server (15 tools)](docs/mcp-server.md) |
+| Connect read-only live streams or build an adapter | [Live ingest bridges](docs/live-bridges.md) · [Build an adapter with AI](docs/build-an-adapter-with-ai.md) · [Node guide](crates/musubi-node/README.md) · [Ocean NetCDF mapping](docs/ocean-format-mapping.md) |
+| Adapt & convert recorded telemetry | [Adapt a recorded input](docs/adapt-recorded-input.md) · [Offline components](docs/offline-components.md) · [Recorded observations](docs/recorded-observations.md) · [Position CSV](docs/adapt-position-csv.md) · [PX4 GPS CSV](docs/adapt-px4-position-csv.md) · [Recorded position CSV](docs/recorded-position-csv.md) · [Trajectory time](docs/recorded-trajectory.md) · [Boot counters](docs/migrate-recorded-counter.md) · [Pose text](docs/recorded-pose-text.md) · [Blackbox](docs/recorded-blackbox.md) · [Value/unit corrections](docs/recorded-value-corrections.md) |
+| Compare saved inputs & check licences | [Saved declarations](docs/saved-inputs.md) · [Additional saved inputs](docs/additional-saved-inputs.md) · [Input windows](docs/saved-input-windows.md) · [Comparisons](docs/saved-input-comparisons.md) · [Reference viewer](docs/reference-viewer.md) · [Recorded-input dependencies](docs/recorded-dependencies.md) · [Dependency licences](docs/dependency-license-notices.md) |
 
-Open the bundled synthetic report with `cargo run -p musubi-reference-viewer -- --report --in samples/viewer/observations.json`.
+## Read-only, by construction
 
-## Licence
+- The adapter tap trait has no send, connect or acknowledge method; `musubi-conformance` scans adapter sources for undeclared public surfaces and fails closed.
+- `python/musubi_bridges` keeps device-command and sensor-data egress at zero (`egress=0`); see the [bridge traffic table](docs/live-bridges.md#input-and-egress).
+- `musubi-core` has zero network or async-runtime crates in its dependency closure (`cargo deny`), and `unsafe` is forbidden workspace-wide.
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+## What this preview is not
 
-## Contributing, support, security
+- **Source only.** No binary is published, and none is claimed to work anywhere.
+- **No compatibility claim.** Musubi makes no claim of compatibility with any product, platform, firmware release, protocol implementation or device. Parameter and URDF exports in Studio follow published coordinate conventions and must be verified on the bench with propellers removed.
+- **Synthetic fixtures only.** Every bundled fixture is generated deterministically from a seed (`crates/civil-reference-pack/src/synth.rs`); none is an anonymized field recording.
+- **Tamper-evident, not tamper-proof.** Content digests detect accidental corruption; cryptographic signing and key management are not included in this preview.
+- **No instructions to devices.** Everything in this repository is strictly read-only toward external equipment and originates or transports no device command.
+- **No independent-maintenance claim.** Whether someone outside the original authors can maintain this has not been demonstrated.
 
-[CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md) and
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+## Licence & Governance
+
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Contribution and security guidelines: [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

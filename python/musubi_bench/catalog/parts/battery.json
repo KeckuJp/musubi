@@ -1,0 +1,20 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "battery",
+  "label": "Battery pack",
+  "category": "power",
+  "mass_g": 620,
+  "power_w": 0,
+  "bus_kind": "power",
+  "capacity_wh": 133.2,
+  "ports_provided": {},
+  "description": "Rectangular pouch cell pack with protective end caps and retaining strap.",
+  "half_extents_m": [0.065, 0.026, 0.017],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0], "material": "graphite", "size_m": [0.13, 0.05, 0.031]},
+    {"op": "box", "pos_m": [0, 0, 0], "material": "rubber", "size_m": [0.017, 0.052, 0.034]}
+  ]
+}

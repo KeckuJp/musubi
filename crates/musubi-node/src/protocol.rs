@@ -15,7 +15,7 @@ use musubi_types::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     io,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
@@ -54,6 +54,10 @@ pub struct Observation {
     lat_deg: f64,
     lon_deg: f64,
     alt_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alt_datum: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clock_basis: Option<String>,
     mode: Option<String>,
     #[serde(default = "unknown")]
     platform_domain: String,
@@ -142,6 +146,13 @@ impl Observation {
                 "missing observed_at_us",
                 "time-missing",
             ));
+        }
+        // Bind optional sensor declarations into the seal; legacy envelopes omit both.
+        if let Some(datum) = &o.alt_datum {
+            notes.push(QualityNote::neutral(format!("alt_datum:{datum}")));
+        }
+        if let Some(basis) = &o.clock_basis {
+            notes.push(QualityNote::neutral(format!("clock_basis:{basis}")));
         }
         let mark = derive_mark(&ObservationQuality {
             source_id: source.to_owned(),
@@ -291,6 +302,10 @@ impl RelayOptions {
 enum Request {
     Health,
     Stats,
+    Observations {
+        #[serde(default)]
+        after: u64,
+    },
     Drain,
     Compact,
     Link {
@@ -345,6 +360,11 @@ pub enum Link {
 pub struct NodeState {
     pub store: DurableStoreAndForward,
     start: Instant,
+    instance: String,
+    observation_seq: u64,
+    // Bounded in both bytes and records, independent of the delivery queue.
+    recent: VecDeque<(u64, usize, Value)>,
+    recent_bytes: usize,
     node_id: String,
     default_relay: bool,
 }
@@ -361,6 +381,10 @@ impl NodeState {
             default_relay,
             store,
             start: Instant::now(),
+            instance: format!("{}-{}", std::process::id(), now_ms()),
+            observation_seq: 0,
+            recent: VecDeque::new(),
+            recent_bytes: 0,
         }
     }
     pub fn handle(&mut self, line: &[u8]) -> Value {
@@ -417,6 +441,7 @@ impl NodeState {
                 response["default_relay"] = json!(self.default_relay);
                 Ok(response)
             }
+            Request::Observations { after } => Ok(self.observations(after)),
             Request::Compact => {
                 self.store.compact()?;
                 Ok(json!({"ok":true}))
@@ -496,6 +521,20 @@ impl NodeState {
         }
     }
 
+    /// Read accepted telemetry without pruning or consuming the delivery queue.
+    #[must_use]
+    pub fn observations(&self, after: u64) -> Value {
+        let items: Vec<_> = self
+            .recent
+            .iter()
+            .filter(|(seq, _, _)| *seq > after)
+            .map(|(_, _, row)| row)
+            .collect();
+        let stats = self.store.observation_stats();
+        json!({"ok":true, "instance":self.instance, "cursor":self.observation_seq,
+               "items":items, "stats":stats})
+    }
+
     fn ingest(
         &mut self,
         observation: Observation,
@@ -555,9 +594,7 @@ impl NodeState {
         };
         let digest = digest(core)?;
         let include_envelope = matches!(&envelope, StoredEnvelope::Profile(_));
-        let wire = include_envelope
-            .then(|| serde_json::to_value(&envelope))
-            .transpose()?;
+        let wire = serde_json::to_value(&envelope)?;
         let key = musubi_core::store_and_forward::replay_key(core);
         let outcome = self.store.push(
             route.map(|route| Item {
@@ -573,7 +610,20 @@ impl NodeState {
         let accepted = outcome != "rejected_duplicate";
         let mut result =
             json!({"ok":accepted,"outcome":outcome,"content_digest":digest,"mark":mark,"vc":vc});
-        if let Some(wire) = wire {
+        if accepted {
+            self.observation_seq += 1;
+            let seq = self.observation_seq;
+            let row = json!({"seq":seq, "arrival_ms":now, "envelope":wire});
+            let bytes = serde_json::to_vec(&row)?.len();
+            self.recent.push_back((seq, bytes, row));
+            self.recent_bytes += bytes;
+            while self.recent.len() > 256 || self.recent_bytes > 4 * 1024 * 1024 {
+                if let Some((_, size, _)) = self.recent.pop_front() {
+                    self.recent_bytes -= size;
+                }
+            }
+        }
+        if include_envelope {
             result["accepted"] = accepted.into();
             result["envelope"] = wire;
         }

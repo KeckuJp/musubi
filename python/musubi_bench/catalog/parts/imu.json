@@ -1,0 +1,20 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "imu",
+  "label": "Navigation IMU",
+  "category": "navigation",
+  "mass_g": 14,
+  "power_w": 0.3,
+  "bus_kind": "spi",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Inertial sensor with a shielded package and mounting board.",
+  "half_extents_m": [0.015, 0.015, 0.007],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "axes", "default_fov_deg": 90, "default_range_m": 0.18},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.005], "material": "pcb", "size_m": [0.03, 0.03, 0.003]},
+    {"op": "box", "pos_m": [0, 0, 0.001], "material": "alu", "size_m": [0.018, 0.018, 0.011]}
+  ]
+}

@@ -198,9 +198,10 @@ class _Reader:
 
 
 def loads(data):
-    """Decode a complete CDF-1 file, including interleaved record variables."""
+    """Decode a complete CDF-1 or CDF-2 file, including interleaved record variables."""
     r = _Reader(data)
-    if r.take(4) != b"CDF\x01":
+    magic = r.take(4)
+    if magic not in (b"CDF\x01", b"CDF\x02"):
         raise ValueError("expected NetCDF-3 classic magic")
     ds = Dataset(num_records=r.uint())
     if ds.num_records == 0xffffffff:
@@ -224,7 +225,8 @@ def loads(data):
             record_vsizes.append((vsize, size, padded))
         elif vsize != padded:
             raise ValueError("invalid variable size")
-        return var, record, size, padded, r.uint()
+        offset = int.from_bytes(r.take(8 if magic == b"CDF\x02" else 4), "big")
+        return var, record, size, padded, offset
 
     headers = r.items(11, describe)
     for vsize, size, padded in record_vsizes:

@@ -51,12 +51,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Read-only bridge traffic and peer relay (socket-free)
+      - name: Read-only bridge, Studio and MCP tests
         env:
           PYTHONPATH: python
         run: |
           python -m unittest tests.bridges.test_live_bridges.DecoderTests
           python -m unittest discover -s python/musubi_py/tests -k RelayTest
+          python -m unittest discover -s python/musubi_mcp/tests
+          python -m unittest discover -s tests/bench
       - name: Install optional saved-input test libraries
         run: python -m pip install -r scripts/requirements-recorded-tests.txt
       - name: Saved inputs and common observations (authored fixtures)
@@ -248,7 +250,7 @@ jobs:
                   if path.is_symlink() or not path.is_file():
                       sys.exit(1)
                   if (raw == b'crates/musubi-node/src/main.rs' and hashlib.sha256(path.read_bytes()).hexdigest()
-                          == 'a4e315d0c7b3d19beea7c8a1aef156b0b274ad8f6ad427e6fd968060d3353367'):
+                          == '5ca5311fa76aa1733041100554bb5e311fa5f4cc00b9f3cbbe55a0fd672abf64'):
                       continue
                   # This out-of-line test module writes bytes to its own temporary directory.
                   if (raw == b'crates/reference-viewer/src/detached_tests.rs'
@@ -289,7 +291,7 @@ jobs:
           set -euo pipefail
           pattern='(EC-[0-9]{3}|UN-[0-9]{3}|CAP-[0-9]+|AUD2-[0-9]+|ADR-[0-9]+|SFA-[0-9]+|DR-[0-9]+)'
           status=0
-          grep -rnE "$pattern" crates scripts tests docs README.md CONTRIBUTING.md AGENTS.md --include='*.rs' --include='*.md' --include='*.py' >/dev/null 2>&1 || status=$?
+          grep -rnE "$pattern" crates python scripts tests docs README.md CONTRIBUTING.md AGENTS.md CLAUDE.md CHANGELOG.md --include='*.rs' --include='*.md' --include='*.py' --include='*.js' --include='*.html' --include='*.json' >/dev/null 2>&1 || status=$?
           case "$status" in
             0)
               echo "::error::a private identifier reached the public tree"

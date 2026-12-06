@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "optical_flow",
+  "label": "Optical flow module",
+  "category": "perception",
+  "mass_g": 12,
+  "power_w": 0.4,
+  "bus_kind": "i2c",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Downward flow camera and time-of-flight rangefinder on a common board.",
+  "half_extents_m": [0.018, 0.016, 0.008],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 42, "default_range_m": 1.8},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.005], "material": "pcb", "size_m": [0.036, 0.032, 0.002]},
+    {"op": "box", "pos_m": [-0.006, 0, 0], "material": "graphite", "size_m": [0.014, 0.014, 0.008]},
+    {"op": "cyl", "pos_m": [-0.006, 0, -0.006], "material": "glass", "radius_m": 0.005, "height_m": 0.004},
+    {"op": "box", "pos_m": [0.009, 0, -0.002], "material": "anod", "size_m": [0.008, 0.008, 0.008]}
+  ]
+}
