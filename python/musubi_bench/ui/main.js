@@ -5,7 +5,7 @@
 // input or state change (`invalidate`). When paused and settled the loop stops
 // entirely (body[data-render-idle="1"]) and nothing is drawn.
 
-import { api } from './api.js';
+import { api, STATIC_DEMO_NOTICE } from './api.js';
 import { Renderer } from './gl.js';
 import { Stage, statusAt, SEV } from './scene.js';
 import { OrbitCamera } from './camera.js';
@@ -26,7 +26,7 @@ const S = {
   t: 0, playing: false, speed: 1, mode: 'world', focusPart: null, sel: null, hover: null,
   layers: { ghost: true, cage: true, cones: true, baseline: true },
   briefs: new Map(), briefOpen: false, followYaw: 0.55, first: true, partsKey: '', copied: '', epoch: 0,
-  checksOpen: null, exportBusy: '', noteBusy: false, notesKey: '',
+  checksOpen: null, exportBusy: '', noteBusy: false, notesKey: '', intro: null,
 };
 const NOTE_MAX = 280;
 
@@ -177,7 +177,15 @@ function applyState(st) {
     S.hover = null;
     S.briefOpen = false;
     S.checksOpen = null;
+    S.intro = null;
     S.t = defaultTime(run);
+    // First open lands on the headline event, selected, so the stage pin, the timeline
+    // marker and the verdict card name the same moment. Still paused: nothing plays.
+    const h = S.first && run.verdict !== 'NOMINAL' ? headlineEvent(run) : null;
+    if (h) {
+      S.sel = { type: 'event', id: h.event_id };
+      S.intro = h.event_id;
+    }
     setPlaying(false);
     setMode('world', { snap: S.first });
     S.first = false;
@@ -214,8 +222,9 @@ function renderTop() {
     $('vrev').title = rig.parent_rig_id ? `Rig revision ${rev} · iterated from ${rig.parent_rig_id}` : `Rig revision ${rev}`;
   }
   const live = !!S.meta?.live_connected;
-  const text = run?.mode_badge || (live ? 'GUARDED LIVE' : 'SIM / REPLAY');
+  const text = api.staticDemo ? 'DEMO · SYNTHETIC' : run?.mode_badge || (live ? 'GUARDED LIVE' : 'SIM / REPLAY');
   $('badgeText').textContent = text;
+  $('badge').title = api.staticDemo ? STATIC_DEMO_NOTICE : '';
   $('badge').classList.toggle('live', /LIVE/.test(text));
   for (const b of $('modes').querySelectorAll('button')) {
     const on = b.dataset.mode === S.mode;
@@ -396,7 +405,9 @@ function renderCard() {
   let html = '';
   if (S.sel?.type === 'event') {
     const ev = events().find((e) => e.event_id === S.sel.id);
-    if (ev) html = eventCard(ev, back);
+    // The first-open selection keeps the run's verdict and build strip on the card.
+    if (ev && ev.event_id === S.intro) html = eventCard(ev, back, summary.headline, closedLoopHtml(run), true);
+    else if (ev) html = eventCard(ev, back);
   } else if (S.sel?.type === 'part') {
     const p = partById(S.sel.id);
     if (p) html = partCard(p, back);
@@ -475,6 +486,7 @@ function focusNote(id) {
 async function pinNote() {
   const input = $('noteInput');
   const text = [...input.value.trim()].slice(0, NOTE_MAX).join('');
+  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
   if (!text || !S.run) { input.focus({ preventScroll: true }); return; }
   if (S.noteBusy) return;
   const partId = S.sel?.type === 'part' && partById(S.sel.id) ? S.sel.id : null;
@@ -525,11 +537,11 @@ async function exportConfig(target) {
   }
 }
 
-function eventCard(ev, back, headline, extra = '') {
+function eventCard(ev, back, headline, extra = '', intro = false) {
   const p = partById(ev.part_id);
   const runV = VERDICT[S.run?.verdict];
   return `<div class="chead">${evPill(ev)}<span class="tstamp">t = ${fmt(ev.t_s, 1)} s</span></div>
-    ${S.sel ? `<div class="chead">${back}</div>` : headline ? `<p class="headline">${runV ? `<b>${esc(runV.label)}.</b> ` : ''}${rich(headline)}</p>` : ''}
+    ${S.sel && !intro ? `<div class="chead">${back}</div>` : headline ? `<p class="headline">${runV ? `<b>${esc(runV.label)}.</b> ` : ''}${rich(headline)}</p>` : ''}
     ${extra}
     <h1>${esc(ev.title || humanKind(ev.kind))}</h1>
     <h3>What happened</h3>${detailHtml(ev.detail)}
@@ -561,6 +573,7 @@ function selectPart(id) {
   const p = partById(id);
   if (!p) return;
   S.sel = { type: 'part', id };
+  S.intro = null;
   S.focusPart = id;
   S.briefOpen = false;
   const f = curFrame();
@@ -578,6 +591,7 @@ function selectEvent(id) {
   const ev = events().find((e) => e.event_id === id);
   if (!ev) return;
   S.sel = { type: 'event', id };
+  S.intro = null;
   S.briefOpen = false;
   S.t = clamp(ev.t_s, 0, duration());
   setPlaying(false);
@@ -589,6 +603,7 @@ function selectEvent(id) {
 
 function clearSel() {
   S.sel = null;
+  S.intro = null;
   S.briefOpen = false;
   renderParts();
   renderCard();
@@ -861,6 +876,7 @@ async function auditParams(file) {
 }
 function upload(file) {
   if (!file) return;
+  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
   if (!ACCEPT.test(file.name)) { toast('Unsupported file type — use .tlog .bin .ulg .nc .jsonl .raw .param or .params', 'err'); return; }
   if (PARAMS.test(file.name)) { auditParams(file); return; }
   if (file.size > 32 * 1024 * 1024) { toast('Log is larger than 32 MiB', 'err'); return; }
@@ -1047,7 +1063,9 @@ async function boot() {
     S.meta = meta;
     applyState(st);
   } catch {
-    $('cardBody').innerHTML = '<p class="headline">Waiting for the local studio server…</p>';
+    $('cardBody').innerHTML = api.staticDemo
+      ? '<p class="headline">The demo bundle could not be loaded.</p>'
+      : '<p class="headline">Waiting for the local studio server…</p>';
   }
   api.stream((st) => applyState(st), (ok) => $('badge').classList.toggle('off', !ok));
   invalidate();
