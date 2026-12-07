@@ -583,7 +583,7 @@ class SurfaceTests(unittest.TestCase):
 
     def test_ui_wiring(self):
         api = (UI / "api.js").read_text()
-        self.assertIn("rigReconstruct: refuse,", api)
+        self.assertIn("rigReconstruct: async (", api)
         self.assertIn("req('rig-reconstruct'", api)
         html = (UI / "index.html").read_text()
         self.assertIn('id="reconstructInput"', html)
@@ -591,7 +591,7 @@ class SurfaceTests(unittest.TestCase):
         main = (UI / "main.js").read_text()
         self.assertIn("lastParamFile", main)
         self.assertIn("rig from ${file.name} — Agent ERC/DRC updated", main)
-        for name in ("api.js", "index.html", "main.js", "ui.js", "styles.css"):
+        for name in ("api.js", "client_reconstruct.js", "index.html", "main.js", "ui.js", "styles.css"):
             text = (UI / name).read_text()
             self.assertNotIn("UxV".upper(), text, name)
             self.assertIsNone(PRIVATE.search(text), name)

@@ -21,6 +21,9 @@ def observation_rig(name, source, chassis="quadrotor", studio_dir=None):
 
 
 def target_part(parts, role):
+    # External magnetometers ride on the GNSS mast; without one the controller's internal compass is active.
+    if role == "compass":
+        role = "gnss"
     if role in ("gnss", "gnss_secondary"):
         receivers = [p for p in parts if p["kind"] in ROLE_KINDS["gnss"]]
         if receivers:
@@ -78,6 +81,8 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
         system = report["position_source"][0][0]
         issues = [item for item in issues if item.get("system_id") in (None, system)]
     systems = report["subsystem_events"] if bound else []
+    # Field pathologies need a mounted part to point at, like subsystem events.
+    pathologies = report.get("field_events", []) if bound else []
     events = []
     measurement = observation_comparison("log_drop", placeholder=not points)
     if not points:
@@ -108,6 +113,7 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
             ticks.update(t for t in aux.times if ref.times[0] <= t <= ref.times[-1])
         ticks.update(round(i * step, 6) for i in range(floor(duration / step) + 1))
         ticks.update(max(0., e["time_s"]) for e in systems)
+        ticks.update(max(0., e["time_s"]) for e in pathologies)
         silent_edges = {}
         for issue in issues:
             end = max(0., issue["time_s"])
@@ -151,6 +157,15 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
                          f"embedded {reconstruction['detected_stack']} parameters.")
     if rebuild_error:
         headline += f" Embedded parameters could not rebuild a rig ({rebuild_error})."
+    diagnostics = report["summary"].get("diagnostics", [])
+    truncated = next((d for d in diagnostics if d["code"] == "LOG_TRUNCATED"), None)
+    if truncated:
+        headline += (f" Log truncated: {truncated['recovered_records']} complete records recovered before "
+                     f"{truncated['trailing_bytes']} trailing bytes.")
+    unplaced = report.get("field_events", []) if not bound else []
+    if unplaced:
+        kinds = ", ".join(dict.fromkeys(e["kind"] for e in unplaced))
+        headline += f" {len(unplaced)} field pathology finding(s) ({kinds}) need a bound rig to place in 3D."
     by_time = {f["t_s"]: f for f in frames}
     for issue in issues:
         f = by_time.get(max(0., issue["time_s"]), frames[0])
@@ -160,7 +175,7 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
               "Inspect this record and its neighbors in the original capture.", issue["severity"])
         if points and issue["channel"] in (None, report["position_source"]) and f["signal_state"] == "ok":
             f["signal_state"] = "degraded"
-    for issue in systems:
+    for issue in systems + pathologies:
         f = by_time[max(0., issue["time_s"])]
         owner = target_part(parts, issue["target_role"])
         event(events, f, issue["kind"], owner["part_id"], issue["title"], issue["detail"], issue["fix_hint"], issue["severity"])
@@ -178,4 +193,11 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
                    asset_catalog=definitions, comparison=measurement, verdict=None if points else "ADAPTER_NEEDED")
     if reconstruction and bound:
         run["reconstruction"] = reconstruction
+    summary = report["summary"]
+    run["field_diagnostics"] = dict(
+        schema="musubi.bench.field-diagnostics/1", placed_in_3d=bool(pathologies),
+        events=report.get("field_events", []), notes=diagnostics,
+        nonfinite_values_dropped=summary.get("nonfinite_values_dropped", 0),
+        clock_resets=summary.get("clock_resets", 0), field_events_omitted=summary.get("field_events_omitted", 0),
+        vehicle_systems=summary.get("vehicle_systems"), primary_system_id=summary.get("primary_system_id"))
     return run

@@ -60,6 +60,29 @@ A recording defaults to `command_vs_estimate`, with a guarded estimate and a pro
 
 Try “List the supported ocean formats”, “Read node stats on loopback port 7878”, or “Scaffold a subsurface Rust adapter named survey-probe and scan its source”.
 
+## Why `musubi-mcp` Instead of Ad-Hoc Agent Scripts
+
+An agent can write a one-off script for one vehicle quickly. Problems usually appear later, when that vehicle is revised, re-flashed or flown over a lossy link. The checks below come from deterministic tool behaviour, not from model judgement. A person still approves every change.
+
+| Hazard | Typical ad-hoc script | With `musubi-mcp` |
+|---|---|---|
+| Body frame | Copies FLU mount offsets into FRD parameters, or also applies the board rotation to the GNSS lever arm | `musubi_run_drc` and `musubi_audit_fc_params` derive `SENS_BOARD_ROT` and the FRD `EKF2_GPS_POS_*` lever arm from the 3D rig and report each mismatched axis |
+| Forgotten lever arm | Keeps a saved `[0, 0, 0]` | Flags each axis more than 30 mm away from the rig value and notes a likely FLU vs FRD sign flip |
+| Magnetic interference | Not checked | The compass keep-out rule measures each compass position to the nearest high-current part: an error under 100 mm and a warning under 125 mm |
+| GNSS sky view | Not checked | The sky-cone rule casts a fixed ray bundle, warns on any occlusion and fails above 15 % |
+| Applying parameters | Loads a full template table over calibration, RC mapping and tuned gains | `px4_patch` and `ardupilot_patch` write only changed keys and never write `CAL_*`, `RC*`, `MC_*`, `ATC_*` or `MOT_*`. Keys that need a reboot are marked `# [REBOOT REQUIRED]` |
+| Missing values | Turns an empty reading into `0.0` or passes a sentinel through as a number | `musubi_bridge_ocean_csv` keeps an empty measurement absent and reports it in the profile MARK, for example `DEGRADED` with `missing:salinity_psu` |
+| Network and vehicle | May fetch packages or talk to the vehicle | Local stdio only, with no network egress and no device command entry point |
+| Approval | The agent declares success | Each Studio run carries a sign-off checklist with status `HUMAN_REVIEW_REQUIRED`. An agent cannot complete it |
+
+A deterministic lab comparison used synthetic fixtures. In it, a hexacopter's flight controller was turned 180° in yaw, and an RTK receiver was added 62 mm from the battery. The saved backup had no GNSS lever arm.
+
+In its first pass, this tool path flagged the keep-out violation and all three lever-arm axes, and its patch left calibration untouched. Three other approaches each left at least one error: a direct script, a full-table write, and a three-revision corpus of unconstrained agent glue. That corpus was written for the comparison to reproduce common failure patterns; it was not sampled from a model. None of the three approaches included a keep-out check.
+
+For a one-shot or static 2×2 telemetry conversion, error-free direct scripts needed 2.4 to 3.6 times fewer lines than the Musubi path. A single fixed job therefore does not need it.
+
+These are lab self-attested results, not field acceptance.
+
 ## Scope
 
 The MCP transport is local stdio using protocol version `2024-11-05`. Node access requires an already-running local service and exposes only health and stats. Device command transmission and arbitrary shell execution have no tool entry points. Unix socket directories must be owned by the launching user or root and disallow group and other writes. Use a trusted node endpoint and checkout, including its scripts, Rust dependencies and build configuration.

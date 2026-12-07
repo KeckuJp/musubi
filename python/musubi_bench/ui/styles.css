@@ -357,6 +357,15 @@ pre.brief { margin: 6px 0 0; max-height: 230px; overflow: auto; padding: 10px 11
 .hbtn.on { color: #ffe9c4; border-color: rgba(255, 194, 92, 0.5); background: rgba(255, 194, 92, 0.1); }
 .qrecon { margin-top: 7px; display: flex; flex-direction: column; gap: 5px; }
 .qrecon .hbtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qpresets { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.qph { font-size: 10px; letter-spacing: 0.02em; color: var(--faint); padding: 0 2px; }
+.qpreset { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px 5px 10px; border-radius: 8px; text-align: left; color: #dfe6ee; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line2); border-left: 3px solid var(--warn); }
+.qpreset b { font: 600 11.3px var(--sans); }
+.qpreset small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px var(--mono); color: var(--muted); }
+.qpreset:hover { background: rgba(255, 194, 92, 0.08); }
+.qpreset.pass, .popover .preset.pass { border-left-color: var(--ok); }
+.qpreset.fail, .popover .preset.fail { border-left-color: var(--err); }
+.popover .preset { border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0; }
 .seg2 { display: flex; gap: 2px; padding: 2px; margin: 2px 0 7px; border-radius: 8px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); }
 .seg2 button { flex: 1; height: 24px; border-radius: 6px; font: 600 10.8px var(--sans); color: var(--muted); white-space: nowrap; }
 .seg2 button:hover { color: var(--text); }

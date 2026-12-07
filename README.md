@@ -10,7 +10,7 @@
 
 ### [▶ Try Live 3D Demo in Browser](https://keckujp.github.io/musubi/)
 
-The browser demo is a static export of the same Studio with bundled synthetic runs: orbit the rig, scrub the timeline, inspect 6-rule ERC/DRC and QGC diffs, and preview the 1-page bench sheet. Dropping your own `.params` / `.ulg` / `.bin` / `.tlog` or connecting an agent runs locally below.
+The browser demo runs the full Studio locally in your browser tab (`egress=0`, 0 bytes uploaded): drop your own QGC `.params` / ArduPilot `.param` or `.ulg` / `.bin` / `.tlog` (or click a built-in `.params` preset) to reconstruct your 3D rig, run 6-rule ERC/DRC, and export a safe QGC patch + 1-page bench sheet with zero install. Connecting a coding agent over MCP or running `musubi-node` runs locally below.
 
 ![Musubi 3D Studio: 6-rule automated Agent ERC/DRC with 3D Rev 2→3 ghosts and sky/keep-out volumes, QGC [REBOOT] safe-patch sign-off, 1-page physical bench caliper sheet, and 3D flight-log replay](docs/media/hero-studio-loop.gif)
 
@@ -24,7 +24,7 @@ This is a **source preview**. See [What this preview is not](#what-this-preview-
 
 ## 30-Second Quickstart
 
-**Option A — Zero-clone launch with `uvx`** (Python 3.10+, zero external dependencies; see also [Binary & wheel quickstart](docs/alpha-release-quickstart.md)):
+**Option A — Zero-clone launch with `uvx`** (Python 3.10+, zero external dependencies; see also [Prebuilt Linux / macOS / Windows binary & wheel quickstart](docs/alpha-release-quickstart.md)):
 
 ```sh
 uvx --from "git+https://github.com/KeckuJp/musubi#subdirectory=python" musubi-studio --studio-dir /tmp/musubi-studio --port 8765 --open-browser

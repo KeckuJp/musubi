@@ -22,6 +22,62 @@ MAX_LOG = 32 * 1024 * 1024
 MAX_PARAMS = 4096
 PARAM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 MAVLINK_MARKERS = (0xFD, 0xFE)
+# A stamp this far behind the newest one, or this far ahead of it, is a clock reset or a glitch.
+CLOCK_BACK_US = 2_000_000
+CLOCK_FORWARD_US = 86_400_000_000
+# Field pathology episodes kept per kind and vehicle, distinct controller warning texts kept per log, and
+# distinct texts remembered for deduplication. Error texts are never dropped for space.
+FIELD_CAP = 8
+TEXT_CAP = 64
+TEXT_MEMORY = 4096
+# Magnetometer norm shift that marks interference, the lower bar while current is high, and the clear level.
+MAG_SEED, MAG_SHIFT, MAG_SHIFT_LOADED, MAG_CLEAR = 8, .30, .15, .10
+# Battery current or throttle that counts as a high-current draw.
+HIGH_CURRENT_A, HIGH_CURRENT_RATIO, HIGH_THROTTLE = 8., 3., .6
+VIBE_LIMIT_MPS2 = 30.
+HDOP_LIMIT, HDOP_CLEAR = 5., 3.
+FIELD_KINDS = {
+    "COMPASS_INTERFERENCE": (
+        "Compass magnetic interference",
+        "Move the compass or GNSS mast out of the compass x high-current keep-out (at least 125 mm from battery, "
+        "ESC and power leads), twist the power wires, then repeat the compass-motor calibration."),
+    "VIBRATION_CLIPPING": (
+        "IMU vibration clipping",
+        "The accelerometers saturated. Soft-mount the flight controller, balance or replace the propellers and "
+        "tighten loose frame parts before the next flight."),
+    "GNSS_DROPOUT": ("GNSS fix dropout",
+                     "Inspect the antenna cable, its sky view and interference sources near the receiver."),
+    "GNSS_HDOP_GLITCH": ("GNSS HDOP glitch",
+                         "Check the receiver's sky view and multipath sources such as metal structures or payloads."),
+    "LOG_TRUNCATED": ("Log truncated",
+                      "The recording stopped mid-record (power cut or crash). Records before the cut were recovered."),
+    "CLOCK_RESET": ("Timestamp reset",
+                    "Check for a controller reboot or a clock correction here. Later records continue on a "
+                    "rebased timeline."),
+    "NONFINITE_SAMPLES": ("Non-finite sensor values",
+                          "NaN or infinite values were dropped. Check the sensor driver and the log writer."),
+}
+
+
+def finite(value):
+    """A real number that JSON can carry, or None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def json_safe(value, dropped):
+    """The same structure with every NaN or infinity replaced by None (counted in dropped[0])."""
+    if isinstance(value, float):
+        if math.isfinite(value):
+            return value
+        dropped[0] += 1
+        return None
+    if isinstance(value, dict):
+        return {k: json_safe(v, dropped) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(json_safe(v, dropped) for v in value)
+    return value
 
 
 class Track:
@@ -105,6 +161,23 @@ class Report:
         self.first_voltage = {}
         self.extracted_params = {}
         self.default_params = set()
+        # Clock state: offset added after a confirmed reset, newest accepted stamp, pending out-of-line stamp.
+        # Flight-log readers enable the guard; observation rows keep their literal spacing.
+        self.clock_guard = False
+        self.clock_offset, self.clock_last, self.clock_pending, self.clock_t = 0, None, None, 0.
+        self.clock_event = None
+        self.clock_resets = 0
+        # Field pathology detectors and their bounded, deduplicated output.
+        self.field, self.field_counts, self.field_omitted = [], {}, {}
+        self.diagnostics = []
+        self.nonfinite, self.nonfinite_event = 0, None
+        self.mags, self.loads = {}, {}
+        self.clips, self.clip_events, self.vibe_peak = {}, {}, {}
+        self.fixes, self.hdops = {}, {}
+        self.texts, self.text_counts, self.text_omitted = {}, {}, 0
+        self.position_systems = set()
+        self.last_fix = {}
+        self.vibe_high = set()
 
     def param(self, key, value, *, default=False):
         """Keep one decoded controller parameter. Saved defaults never replace a logged value."""
@@ -130,11 +203,23 @@ class Report:
             lat, lon, alt = float(lat), float(lon), float(alt)
         except (ValueError, OverflowError, TypeError):
             return
+        if not all(map(math.isfinite, (lat, lon, alt))):
+            self.nonfinite_sample(t)
+            return
         if not (-90 <= lat <= 90 and -180 <= lon <= 180 and abs(alt) < 1e8):
             return
+        last = self.last_fix.get(source)
+        if lat == 0 and lon == 0 and last and abs(last[0]) + abs(last[1]) > .01:
+            # Receivers write 0/0 while they have no fix; never jump a track that is elsewhere to null island.
+            return
+        if source in self.last_fix or len(self.last_fix) < 64:
+            self.last_fix[source] = lat, lon
         self.retain(t, (lat, lon, alt), source, "geodetic", role, group)
 
     def local_ned(self, t, north, east, down, source, role=None, group=None):
+        if any(isinstance(v, float) and not math.isfinite(v) for v in (north, east, down)):
+            self.nonfinite_sample(t)
+            return
         if all(type(v) in (float, int) and abs(v) < 1e8 for v in (north, east, down)):
             self.retain(t, (east, north, -down), source, "local_enu", role, group)
 
@@ -159,11 +244,270 @@ class Report:
             track.add((t, *point))
 
     def time(self, us):
+        """Seconds since the first stamp, never negative and never exploding.
+
+        A zero stamp after a real one is unstamped. A stamp far behind or ahead of the newest one is held as a
+        glitch until the next stamp continues from it, which confirms a reset (controller reboot, host clock
+        correction, or a zero-stamped preamble); later records then continue after the newest accepted time.
+        `clock_event` tells the caller which of these applied to this record.
+        """
+        self.clock_event = None
+        if not self.clock_guard:
+            # Observation rows (JSONL/CSV) keep their literal spacing, including multi-day gaps.
+            if self.first_us is None:
+                self.first_us = us
+            t = round((us - self.first_us) / 1e6, 6)
+            self.summary["duration_s"] = max(self.summary["duration_s"], t)
+            return t
         if self.first_us is None:
-            self.first_us = us
-        t = round((us - self.first_us) / 1e6, 6)
+            self.first_us = self.clock_last = adjusted = us
+        elif us == 0 and self.first_us:
+            self.clock_event = "unstamped"
+            return self.clock_t
+        else:
+            adjusted = us + self.clock_offset
+            if not self.clock_last - CLOCK_BACK_US <= adjusted <= self.clock_last + CLOCK_FORWARD_US:
+                pending, self.clock_pending = self.clock_pending, us
+                if pending is None or abs(us - pending) > CLOCK_BACK_US:
+                    self.clock_event = "pending"
+                    return self.clock_t
+                jump = (pending + self.clock_offset - self.clock_last) / 1e6
+                self.clock_offset = self.clock_last - pending
+                adjusted = us + self.clock_offset
+                self.clock_pending, self.clock_event = None, "reset"
+                self.clock_resets += 1
+                self.field_event(self.clock_t, "CLOCK_RESET",
+                                 f"Timestamps jumped {jump:+.3f} s (controller reboot, clock correction or a "
+                                 "zero-stamped preamble); later records continue on a rebased timeline.",
+                                 metrics=dict(jump_s=round(jump, 6)))
+            else:
+                self.clock_pending = None
+            self.clock_last = max(self.clock_last, adjusted)
+        t = max(0., round((adjusted - self.first_us) / 1e6, 6))
+        self.clock_t = max(self.clock_t, t)
         self.summary["duration_s"] = max(self.summary["duration_s"], t)
         return t
+
+    def field_event(self, t, kind, detail, *, severity="warn", group=None, target_role="flight_controller",
+                    metrics=None):
+        """One field pathology event for the responsible part, capped per kind and vehicle."""
+        key = group, kind
+        count = self.field_counts.get(key, 0)
+        if key in self.field_counts or len(self.field_counts) < 256:
+            self.field_counts[key] = count + 1
+        if count >= FIELD_CAP or len(self.field) >= 256:
+            self.field_omitted[group] = self.field_omitted.get(group, 0) + 1
+            return None
+        title, hint = FIELD_KINDS[kind]
+        item = dict(time_s=t, kind=kind, target_role=target_role, title=title, severity=severity, detail=detail,
+                    fix_hint=hint, metrics={k: finite(v) if isinstance(v, float) else v
+                                            for k, v in (metrics or {}).items()})
+        self.field.append((group, item))
+        return item
+
+    def diagnostic(self, code, severity, detail, **extra):
+        if len(self.diagnostics) < 32:
+            self.diagnostics.append(dict(code=code, severity=severity, detail=detail, **extra))
+
+    def nonfinite_sample(self, t, group=None):
+        """Count a NaN or infinite decoded value; one capture-level event marks the first occurrence."""
+        self.nonfinite += 1
+        if self.nonfinite_event is None:
+            self.nonfinite_event = self.field_event(t, "NONFINITE_SAMPLES", "") or {}
+
+    def truncated(self, offset, t, remaining):
+        """A diagnostic for trailing bytes that end mid-record after complete records."""
+        recovered = self.summary["records_total"]
+        if not recovered or remaining <= 0:
+            return
+        detail = (f"Recovered {recovered} complete records; the last {remaining} bytes end mid-record "
+                  "(power cut or crash while logging).")
+        self.diagnostic("LOG_TRUNCATED", "warn", detail, offset_bytes=offset, time_s=t, trailing_bytes=remaining,
+                        recovered_records=recovered)
+        self.field_event(t, "LOG_TRUNCATED", detail, metrics=dict(trailing_bytes=remaining,
+                                                                  recovered_records=recovered))
+
+    def load(self, t, group=None, *, amps=None, throttle=None):
+        """Latest battery current (A) or throttle (0..1) for a vehicle, with its idle current reference."""
+        if group not in self.loads and len(self.loads) >= 16:
+            return
+        state = self.loads.setdefault(group, dict(amps=None, idle=[], throttle=None))
+        if amps is not None:
+            if not math.isfinite(amps):
+                self.nonfinite_sample(t, group)
+            elif amps >= 0:
+                state["amps"] = amps
+                if len(state["idle"]) < MAG_SEED:
+                    state["idle"].append(amps)
+        if throttle is not None:
+            if not math.isfinite(throttle):
+                self.nonfinite_sample(t, group)
+            else:
+                state["throttle"] = throttle
+
+    def high_load(self, group):
+        state = self.loads.get(group)
+        if not state:
+            return False, None
+        amps = state["amps"]
+        if amps is not None and state["idle"]:
+            idle = sorted(state["idle"])[len(state["idle"]) // 2]
+            if amps >= max(HIGH_CURRENT_A, HIGH_CURRENT_RATIO * idle):
+                return True, amps
+        return (state["throttle"] or 0) >= HIGH_THROTTLE, amps
+
+    def magnetometer(self, t, key, xyz, group=None):
+        """Flag in-flight shifts of the magnetic field norm, the signature of current-induced interference."""
+        if any(v is None or not math.isfinite(v) for v in xyz):
+            self.nonfinite_sample(t, group)
+            return
+        norm = math.sqrt(sum(v * v for v in xyz))
+        if norm <= 0:
+            return
+        key = group, key
+        if key not in self.mags and len(self.mags) >= 16:
+            return
+        state = self.mags.setdefault(key, dict(seed=[], base=None, episode=None))
+        if state["base"] is None:
+            state["seed"].append(norm)
+            if len(state["seed"]) >= MAG_SEED:
+                state["base"] = sorted(state["seed"])[MAG_SEED // 2]
+            return
+        base = state["base"]
+        shift = norm / base - 1
+        loaded, amps = self.high_load(group)
+        episode = state["episode"]
+        if abs(shift) > MAG_SHIFT or (loaded and abs(shift) > MAG_SHIFT_LOADED):
+            if episode is None:
+                episode = state["episode"] = dict(start=t, peak=0., amps=None, loaded=False, norm=norm, event=None)
+                episode["event"] = self.field_event(t, "COMPASS_INTERFERENCE", "", group=group,
+                                                    target_role="compass")
+            if abs(shift) >= abs(episode["peak"]):
+                episode.update(peak=shift, norm=norm, amps=amps if amps is not None else episode["amps"])
+            episode["loaded"] |= loaded
+            episode["end"] = t
+            item = episode["event"]
+            if item is not None:
+                load = (f" while the vehicle drew {episode['amps']:.1f} A" if episode["amps"] is not None else
+                        " at high throttle" if episode["loaded"] else " without a high-current draw")
+                item.update(severity="error" if episode["loaded"] else "warn",
+                            detail=f"Magnetometer field norm shifted {episode['peak'] * 100:+.0f}% from its "
+                                   f"{base:.4g} baseline to {episode['norm']:.4g}{load} for "
+                                   f"{episode['end'] - episode['start']:.2f} s.",
+                            metrics=dict(shift_pct=round(episode["peak"] * 100, 1), baseline_norm=round(base, 6),
+                                         peak_norm=round(episode["norm"], 6),
+                                         current_a=None if episode["amps"] is None else round(episode["amps"], 2),
+                                         high_current=episode["loaded"]))
+        elif episode is not None and abs(shift) < MAG_CLEAR:
+            state["episode"] = None
+
+    def clipping(self, t, key, counts, *, cumulative, vibration=(), group=None):
+        """Aggregate accelerometer clipping (per axis) and peak vibration into one event per vehicle."""
+        values = [finite(v) for v in counts]
+        peaks = [finite(v) for v in vibration]
+        if any(v is None for v in values + peaks):
+            self.nonfinite_sample(t, group)
+        peak = max((v for v in peaks if v is not None), default=None)
+        if peak is not None:
+            self.vibe_peak[group] = max(self.vibe_peak.get(group, 0.), peak)
+        key = group, key
+        if key not in self.clips and len(self.clips) >= 16:
+            return
+        state = self.clips.setdefault(key, dict(last=[0] * len(values), total=[0] * len(values)))
+        added = 0
+        for i, value in enumerate(values[:len(state["total"])]):
+            if value is None or value < 0:
+                continue
+            value = int(value)
+            last = state["last"][i]
+            step = (value - last if value >= last else value) if cumulative else value
+            state["total"][i] += step
+            added += step
+            if cumulative:
+                state["last"][i] = value
+        if not added:
+            return
+        item = self.clip_events.get(group)
+        if item is None and group not in self.clip_events:
+            item = self.clip_events[group] = self.field_event(t, "VIBRATION_CLIPPING", "", group=group)
+        if item is None:
+            return
+        axes = [0, 0, 0]
+        for (owner, _), row in self.clips.items():
+            if owner == group:
+                for i, value in enumerate(row["total"][:3]):
+                    axes[i] += value
+        total = sum(axes)
+        vibe = self.vibe_peak.get(group)
+        item.update(severity="error" if total >= 10 or (vibe or 0) > 2 * VIBE_LIMIT_MPS2 else "warn",
+                    detail=f"Accelerometers clipped {total} time(s) (X {axes[0]}, Y {axes[1]}, Z {axes[2]})"
+                           + (f"; peak vibration {vibe:.1f} m/s²." if vibe is not None else "."),
+                    metrics=dict(clip_total=total, clip_xyz=axes,
+                                 peak_vibration_mps2=None if vibe is None else round(vibe, 3)))
+
+    def gnss_fix(self, t, fix, role="gnss", group=None):
+        """GNSS fix losses after a 3D fix, one event per dropout with its duration once it recovers."""
+        key = group, role
+        if key not in self.fixes and len(self.fixes) >= 16:
+            return
+        state = self.fixes.setdefault(key, dict(good=False, lost=None, worst=None, event=None))
+        if fix >= 3:
+            if state["lost"] is not None and state["event"] is not None:
+                lost = t - state["lost"]
+                state["event"].update(
+                    severity="error" if lost >= 3 else "warn",
+                    detail=f"Fix type 3 -> {state['worst']} -> {fix}: 3D fix lost for {lost:.2f} s, then recovered.",
+                    metrics=dict(lost_s=round(lost, 6), worst_fix_type=state["worst"], recovered=True))
+            state.update(good=True, lost=None, event=None)
+        elif state["good"] and state["lost"] is None:
+            state.update(lost=t, worst=fix)
+            state["event"] = self.field_event(
+                t, "GNSS_DROPOUT", f"Fix type 3 -> {fix}: 3D fix lost and not recovered before the log ended.",
+                severity="error", group=group, target_role=role,
+                metrics=dict(lost_s=None, worst_fix_type=fix, recovered=False))
+        elif state["lost"] is not None:
+            state["worst"] = min(state["worst"], fix)
+
+    def gnss_hdop(self, t, hdop, role="gnss", group=None):
+        """Episodes of horizontal dilution above the glitch limit while the receiver reports a fix."""
+        if hdop is None:
+            return
+        if not math.isfinite(hdop):
+            self.nonfinite_sample(t, group)
+            return
+        if hdop <= 0 or hdop >= 99:
+            return
+        key = group, role
+        if key not in self.hdops and len(self.hdops) >= 16:
+            return
+        state = self.hdops.setdefault(key, dict(base=hdop, episode=None))
+        state["base"] = min(state["base"], hdop)
+        episode = state["episode"]
+        if hdop > HDOP_LIMIT:
+            if episode is None:
+                episode = state["episode"] = dict(start=t, peak=hdop, event=self.field_event(
+                    t, "GNSS_HDOP_GLITCH", "", group=group, target_role=role))
+            episode["peak"] = max(episode["peak"], hdop)
+            if episode["event"] is not None:
+                episode["event"].update(
+                    detail=f"HDOP rose from {state['base']:.2f} to {episode['peak']:.2f} for "
+                           f"{t - episode['start']:.2f} s (limit {HDOP_LIMIT:g}).",
+                    metrics=dict(baseline_hdop=round(state["base"], 3), peak_hdop=round(episode["peak"], 3)))
+        elif episode is not None and hdop <= HDOP_CLEAR:
+            state["episode"] = None
+
+    def log_text(self, offset, t, text, severity):
+        """Controller log text as one anomaly per distinct message; repeats are counted, not re-listed."""
+        text = text.replace("\0", "").strip()[:256] or "(empty message)"
+        key = severity, text
+        if key in self.texts:
+            self.texts[key][1] += 1
+            return
+        if not self.text_budget(severity):
+            return
+        item = self.issue(offset, t, "LOG_MESSAGE", text, severity, target_role="flight_controller")
+        if len(self.texts) < TEXT_MEMORY:
+            self.texts[key] = [item, 0]
 
     def bucket(self, t):
         # Coarsen even for widely separated timestamps without allocating empty bins.
@@ -188,20 +532,29 @@ class Report:
 
     def issue(self, offset, t, kind, detail, severity="warn", start_s=None, channel=None, target_role=None):
         self.total_issues += 1
+        item = None
         if len(self.anomalies) < 1024:
-            self.anomalies.append(
-                dict(offset_bytes=offset, time_s=t, severity=severity, kind=kind, detail=detail, start_s=start_s,
-                     channel=channel, target_role=target_role, system_id=self.current_system)
-            )
+            item = dict(offset_bytes=offset, time_s=t, severity=severity, kind=kind, detail=detail, start_s=start_s,
+                        channel=channel, target_role=target_role, system_id=self.current_system)
+            self.anomalies.append(item)
         if kind in ("ABSENCE_WINDOW", "SILENCE_WINDOW", "DROPOUT"):
             self.summary["absence_windows"] += 1
             self.bucket(t)[2] += 1
         if severity == "error":
             self.bucket(t)[1] += 1
+        return item
 
     def subsystem(self, t, kind, detail, group=None, severity="warn", *, target_role=None):
         if self.group is not None and group != self.group:
             return
+        if kind == "FC_STATUSTEXT":
+            # A repeated controller text is counted on its first event instead of flooding the timeline.
+            key = group, severity, detail
+            if key in self.texts:
+                self.texts[key][1] += 1
+                return
+            if not self.text_budget(severity):
+                return
         role, title, hint = {
             "GNSS_FIX_LOSS": ("gnss", "Receiver lacks a 3D fix", "Inspect the antenna and receiver fix status."),
             "HIGH_VIBRATION": ("imu", "High vibration", "Inspect the IMU mount and clipping counters."),
@@ -212,8 +565,22 @@ class Report:
         if len(items) == items.maxlen:
             lost = items[0][0]
             self.systems_lost[lost] = self.systems_lost.get(lost, 0) + 1
-        items.append((group, dict(time_s=t, kind=kind, target_role=target_role or role, title=title,
-                                            severity=severity, detail=detail, fix_hint=hint)))
+        item = dict(time_s=t, kind=kind, target_role=target_role or role, title=title, severity=severity,
+                    detail=detail, fix_hint=hint)
+        items.append((group, item))
+        if kind == "FC_STATUSTEXT" and len(self.texts) < TEXT_MEMORY:
+            self.texts[group, severity, detail] = [item, 0]
+
+    def text_budget(self, severity):
+        """Warnings share a small budget; errors always pass (their deque and anomaly lists stay bounded)."""
+        if severity == "error":
+            return True
+        used = self.text_counts.get(severity, 0)
+        if used >= TEXT_CAP:
+            self.text_omitted += 1
+            return False
+        self.text_counts[severity] = used + 1
+        return True
 
     def select_tracks(self):
         secondary, coordinates, hint = [], None, None
@@ -256,8 +623,45 @@ class Report:
                     delta_label="Setpoint error" if mode == "command_vs_estimate" else "Cross-Sensor Δ")
         return secondary, coordinates, hint
 
+    def field_report(self):
+        """Pathology events for the tracked vehicle, the capture-level diagnostics and their counters."""
+        for item, repeats in self.texts.values():
+            if item is not None and repeats:
+                item["detail"] += f" (repeated {repeats} more time{'s' if repeats > 1 else ''})"
+        self.texts = {}
+        if self.nonfinite_event:
+            self.nonfinite_event.update(
+                detail=f"{self.nonfinite} decoded value(s) were NaN or infinite and were dropped from the "
+                       "trajectory, metrics and events.",
+                metrics=dict(nonfinite_values=self.nonfinite))
+        keep = [item for group, item in self.field
+                if group is None or self.group is None or group == self.group]
+        omitted = sum(n for group, n in self.field_omitted.items()
+                      if group is None or self.group is None or group == self.group)
+        if len(self.position_systems) > 1:
+            others = sorted(self.position_systems - {self.group})
+            self.diagnostic("MULTI_VEHICLE", "warn",
+                            f"Capture holds {len(self.position_systems)} vehicles (system IDs "
+                            f"{', '.join(map(str, sorted(self.position_systems)))}); only system {self.group} is "
+                            f"tracked and the positions and subsystem messages of system(s) "
+                            f"{', '.join(map(str, others))} are ignored.",
+                            primary_system_id=self.group, ignored_system_ids=others)
+        if self.text_omitted:
+            self.diagnostic("TEXT_MESSAGES_CAPPED", "warn",
+                            f"{self.text_omitted} further distinct controller warnings were not listed; "
+                            "error-level messages are always kept.")
+        if self.clock_resets:
+            self.diagnostic("CLOCK_RESET", "warn",
+                            f"{self.clock_resets} timestamp reset(s) were rebased so the timeline stays monotonic.")
+        self.summary.update(field_events_omitted=omitted, nonfinite_values_dropped=self.nonfinite,
+                            clock_resets=self.clock_resets, diagnostics=self.diagnostics)
+        if self.position_systems:
+            self.summary.update(vehicle_systems=sorted(self.position_systems), primary_system_id=self.group)
+        return sorted(keep, key=lambda e: e["time_s"])
+
     def finish(self, paired):
         secondary, coordinates, hint = self.select_tracks() if paired else ([], None, None)
+        field_events = self.field_report()
         self.summary["subsystem_events_omitted"] = (sum(self.systems_lost.values()) if self.group is None
                                                     else self.systems_lost.get(self.group, 0))
         subsystem_events = sorted((event for items in self.subsystems.values() for group, event in items
@@ -283,14 +687,14 @@ class Report:
             preview_lines=lines,
             init_command="python3 scripts/musubi_adapter_init.py --name custom-uart-sensor --domain air --out crates/adapter-custom-uart-sensor",
         )
-        return dict(
+        report = dict(
             schema="musubi.bench.log-xray/1",
             filename=self.filename,
             byte_length=len(self.data),
             position_source=self.primary.source, coordinate_frame=self.primary.coordinates,
             positions=self.primary.points(), climb_reference=self.climb_reference,
             secondary_positions=secondary, secondary_frame=coordinates, comparison_hint=hint,
-            subsystem_events=subsystem_events,
+            subsystem_events=subsystem_events, field_events=field_events,
             sha256="sha256:" + hashlib.sha256(self.data).hexdigest(),
             detected_format=self.format,
             verdict="ADAPTER_NEEDED" if unknown else "ISSUES_FOUND" if self.total_issues else "CLEAN",
@@ -302,6 +706,12 @@ class Report:
             extracted_params=dict(self.extracted_params),
             extracted_param_count=len(self.extracted_params),
         )
+        # Final guard: whatever a corrupt capture carried, the report stays strict-JSON (allow_nan=False).
+        dropped = [0]
+        report = json_safe(report, dropped)
+        if dropped[0]:
+            report["summary"]["nonfinite_values_dropped"] += dropped[0]
+        return report
 
 
 def float32_value(value):
@@ -387,6 +797,7 @@ def read_tlog(r, stamped=True):
     """QGC .tlog records (8-byte big-endian host time + frame) or a raw MAVLink v1/v2 stream."""
     data = r.data
     r.format = "mavlink_tlog" if stamped else "mavlink_raw"
+    r.clock_guard = True
     r.summary["clock_basis"] = "host_received" if stamped else "unknown"
     lead = 8 if stamped else 0
     seqs, arrivals, dialects = {}, {}, set()
@@ -423,18 +834,27 @@ def read_tlog(r, stamped=True):
         end = crc_pos + 2 + (13 if flags & 1 else 0)
         if end > len(data):
             break
+        clock_ok = True
         if stamped:
             us = struct.unpack_from(">Q", data, pos)[0]
             t = r.time(us)
-            if prev_us is not None and us < prev_us:
+            if prev_us is not None and us < prev_us and r.clock_event != "reset":
                 r.issue(pos, t, "CLOCK_JUMP", "Host receipt timestamp moved backwards")
-            if prev_us is not None and us > prev_us:
+            if r.clock_event == "reset":
+                # A new receipt epoch: spacing measured before the reset says nothing about the rebased clock.
+                intervals.clear()
+                arrivals.clear()
+                prev_us = us
+            # Glitched, unstamped and reset receipts carry no usable spacing.
+            clock_ok = r.clock_event is None
+            if clock_ok and prev_us is not None and us > prev_us:
                 interval = (us - prev_us) / 1e6
                 if intervals and interval >= 2 and interval > 3 * max(intervals):
                     r.issue(pos, t, "SILENCE_WINDOW", f"All recorded traffic paused for {interval:.3f}s", start_s=t - interval)
                 else:
                     intervals.append(interval)
-            prev_us = us
+            if clock_ok:
+                prev_us = us
         seqpos = head + (3 if v2 else 1)
         seq, system, component = data[seqpos : seqpos + 3]
         msgid = int.from_bytes(data[seqpos + 3 : base], "little")
@@ -479,17 +899,26 @@ def read_tlog(r, stamped=True):
                 if system == param_system:
                     key, value = param_value(payload)
                     r.param(key, value)
+            if payload is not None and msgid in MAV_MAG_OFFSETS:
+                r.magnetometer(t, msgid, struct.unpack_from("<3h", payload, MAV_MAG_OFFSETS[msgid]), system)
+            elif payload is not None and msgid == 74:
+                r.load(t, system, throttle=struct.unpack_from("<H", payload, 18)[0] / 100)
             if payload is not None and msgid in (1, 24, 32, 33, 85, 124, 241, 253):
                 if msgid == 1:
                     mv = struct.unpack_from("<H", payload, 14)[0]
+                    centiamps = struct.unpack_from("<h", payload, 16)[0]
                     remaining = struct.unpack_from("<b", payload, 30)[0]
+                    if centiamps >= 0:
+                        r.load(t, system, amps=centiamps / 100)
                     if 0 < mv < 10200 or 0 <= remaining <= 12:
                         r.subsystem(t, "BATTERY_SAG", f"Pack reports {mv} mV and {remaining}% remaining.", system)
                 elif msgid == 241:
                     vib = struct.unpack_from("<3f", payload, 8)
                     clips = struct.unpack_from("<3I", payload, 20)
-                    if any(v > 30 for v in vib) or any(clips):
-                        r.subsystem(t, "HIGH_VIBRATION", f"Vibration axes {vib}, clipping counts {clips}.", system)
+                    r.clipping(t, (msgid, component), clips, cumulative=True, vibration=vib, group=system)
+                    if any(math.isfinite(v) and v > VIBE_LIMIT_MPS2 for v in vib) or any(clips):
+                        shown = tuple(round(v, 3) if math.isfinite(v) else None for v in vib)
+                        r.subsystem(t, "HIGH_VIBRATION", f"Vibration axes {shown}, clipping counts {clips}.", system)
                 elif msgid == 253:
                     if payload[0] <= 4:
                         r.subsystem(t, "FC_STATUSTEXT", text_field(payload[1:51]), system,
@@ -497,14 +926,24 @@ def read_tlog(r, stamped=True):
                 elif msgid in (32, 85):
                     # Relative and body-frame setpoints need transforms absent from this message.
                     if msgid == 32 or (payload[50] == 1 and not struct.unpack_from("<H", payload, 48)[0] & 7):
+                        if msgid == 32:
+                            r.position_systems.add(system)
                         r.local_ned(t, *struct.unpack_from("<3f", payload, 4), (sender, msgid),
                                     "local" if msgid == 32 else "target", system)
                 elif msgid == 24 and payload[28] < 3:
+                    r.gnss_fix(t, payload[28], "gnss", system)
                     r.subsystem(t, "GNSS_FIX_LOSS", f"Raw GNSS fix type {payload[28]}.", system)
                 elif msgid == 124 and payload[32] < 3:
+                    r.gnss_fix(t, payload[32], "gnss_secondary", system)
                     r.subsystem(t, "GNSS_FIX_LOSS", f"Secondary GNSS fix type {payload[32]}.", system,
                                 target_role="gnss_secondary")
                 else:
+                    if msgid in (24, 124):
+                        role = "gnss" if msgid == 24 else "gnss_secondary"
+                        r.gnss_fix(t, payload[28 if msgid == 24 else 32], role, system)
+                        eph = struct.unpack_from("<H", payload, 20 if msgid == 24 else 24)[0]
+                        r.gnss_hdop(t, eph / 100 if eph != 0xFFFF else None, role, system)
+                    r.position_systems.add(system)
                     lat, lon, alt = struct.unpack_from("<iii", payload, 4 if msgid == 33 else 8)
                     r.position(t, lat / 1e7, lon / 1e7, alt / 1000, (sender, msgid),
                                {33: "fused", 24: "gps", 124: "gps2"}[msgid], system)
@@ -526,7 +965,7 @@ def read_tlog(r, stamped=True):
         seqs[sender] = seq
         key = system, component, msgid
         # Absence windows need the host receipt clock, which raw streams do not carry.
-        if stamped:
+        if stamped and clock_ok:
             if key in arrivals:
                 prev, cadence = arrivals[key]
                 gap = (us - prev) / 1e6
@@ -542,6 +981,11 @@ def read_tlog(r, stamped=True):
         pos = end
     if pos < len(data):
         r.issue(pos, t, "TRUNCATED_TAIL", "Incomplete timestamp, frame, checksum or signature", "error")
+        r.truncated(pos, t, len(data) - pos)
+
+
+# Magnetometer x/y/z (int16) offsets: SCALED_IMU, RAW_IMU, SCALED_IMU2, SCALED_IMU3.
+MAV_MAG_OFFSETS = {26: 16, 27: 20, 116: 16, 129: 16}
 
 
 def text_field(raw):
@@ -550,6 +994,7 @@ def text_field(raw):
 
 def read_bin(r):
     r.format = "ardupilot_bin"
+    r.clock_guard = True
     data, pos, t = r.data, 0, 0.0
     gps_fields = {}
     formats = {128: (89, "FMT", None)}
@@ -558,6 +1003,13 @@ def read_bin(r):
         if pos + 3 > len(data):
             break
         if data[pos : pos + 2] != b"\xa3\x95" or data[pos + 2] not in formats:
+            tail = data[pos:]
+            if r.summary["records_total"] and (not tail.strip(b"\0") or not tail.strip(b"\xff")):
+                # Erased (0xFF) or zero-filled storage after the last record: the writer lost power.
+                r.issue(pos, t, "TRUNCATED_TAIL", f"Blank storage after the last complete record "
+                        f"({len(tail)} bytes)", "error")
+                r.truncated(pos, t, len(tail))
+                return
             r.issue(pos, t, "UNKNOWN_RECORD", "Missing sync or FMT definition", "error")
             return
         msgid = data[pos + 2]
@@ -596,7 +1048,7 @@ def read_bin(r):
             layout = gps_fields[msgid]
             if name in ("GPS", "GPS2", "POS"):
                 read_bin_fix(r, t, msgid, name, data, pos, layout)
-            elif name in ("CTUN", "BAT", "VIBE", "MSG"):
+            elif name in ("CTUN", "BAT", "CURR", "VIBE", "MSG", "ERR", "MAG", "MAG2", "MAG3"):
                 read_bin_system(r, t, name, data, pos, layout)
         r.record(name, t)
         pos += wire_size
@@ -604,6 +1056,7 @@ def read_bin(r):
         r.issue(
             pos, t, "TRUNCATED_TAIL", f"Partial DataFlash record ({len(data) - pos} bytes remain)", "error"
         )
+        r.truncated(pos, t, len(data) - pos)
 
 
 def read_bin_param(r, data, pos, layout):
@@ -624,36 +1077,68 @@ def read_bin_fix(r, t, msgid, name, data, pos, layout):
     column = next((k for k in ("I", "Instance") if layout.get(k, (None,))[0] == "B"), None)
     instance = data[pos + layout[column][1]] if column else None
     role = "fused" if name == "POS" else "gps2" if name == "GPS2" or instance == 1 else "gps"
+    receiver = "gnss_secondary" if role == "gps2" else "gnss"
     if "Status" in layout:
         if layout["Status"][0] != "B":
             return
         status = data[pos + layout["Status"][1]]
+        if instance in (0, 1, None):
+            r.gnss_fix(t, status, receiver)
         if status < 3:
-            r.subsystem(t, "GNSS_FIX_LOSS", f"{name} receiver fix status {status}.",
-                        target_role="gnss_secondary" if role == "gps2" else "gnss")
+            r.subsystem(t, "GNSS_FIX_LOSS", f"{name} receiver fix status {status}.", target_role=receiver)
             return
+        if instance in (0, 1, None):
+            r.gnss_hdop(t, bin_value(r, t, data, pos, layout, "HDop"), receiver)
     lat, lon = [struct.unpack_from("<i", data, pos + layout[k][1])[0] / 1e7 for k in ("Lat", "Lng")]
     alt = (struct.unpack_from("<f", data, pos + alt_offset)[0] if alt_type == "f" else
            struct.unpack_from("<i", data, pos + alt_offset)[0] / 100)
     r.position(t, lat, lon, alt, (msgid, instance), role if instance in (0, 1, None) else None)
 
 
+BIN_NUMBERS = {"f": "f", "d": "d", "B": "B", "b": "b", "h": "h", "H": "H", "i": "i", "I": "I",
+               "c": "h", "C": "H", "e": "i", "E": "I"}
+# ArduPilot ERR subsystem codes (LogErrorSubsystem).
+AP_ERR_SUBSYSTEMS = {1: "MAIN", 2: "RADIO", 3: "COMPASS", 4: "OPTFLOW", 5: "FAILSAFE_RADIO", 6: "FAILSAFE_BATT",
+                     7: "FAILSAFE_GPS", 8: "FAILSAFE_GCS", 9: "FAILSAFE_FENCE", 10: "FLIGHT_MODE", 11: "GPS",
+                     12: "CRASH_CHECK", 13: "FLIP", 14: "AUTOTUNE", 15: "PARACHUTES", 16: "EKFCHECK",
+                     17: "FAILSAFE_EKFINAV", 18: "BARO", 19: "CPU", 20: "FAILSAFE_ADSB", 21: "TERRAIN",
+                     22: "NAVIGATION", 23: "FAILSAFE_TERRAIN", 24: "EKF_PRIMARY", 25: "THRUST_LOSS_CHECK",
+                     26: "FAILSAFE_SENSORS", 27: "FAILSAFE_LEAK", 28: "PILOT_INPUT", 29: "FAILSAFE_VIBE",
+                     30: "INTERNAL_ERROR", 31: "FAILSAFE_DEADRECKON"}
+AP_TEXT = re.compile(r"failsafe|ekf|compass|bad|prearm|crash|thrust|error|fail|critical|emergency|lost|glitch"
+                     r"|vibe|clip|brownout|reboot", re.I)
+AP_TEXT_ERROR = re.compile(r"crash|failsafe|critical|emergency|error|fail|lost|brownout", re.I)
+
+
+def bin_value(r, t, data, pos, layout, key):
+    """A numeric DataFlash column in its logged unit, or None when absent or not finite."""
+    char, at = layout.get(key, (None, 0))
+    if char not in BIN_NUMBERS:
+        return None
+    value = struct.unpack_from("<" + BIN_NUMBERS[char], data, pos + at)[0]
+    if not math.isfinite(value):
+        r.nonfinite_sample(t)
+        return None
+    return value / 100 if char in "cCeE" else value
+
+
 def read_bin_system(r, t, name, data, pos, layout):
     def number(key):
-        char, at = layout.get(key, (None, 0))
-        formats = {"f": "f", "d": "d", "B": "B", "b": "b", "H": "H", "I": "I",
-                   "c": "h", "C": "H", "e": "i", "E": "I"}
-        if char in formats:
-            value = struct.unpack_from("<" + formats[char], data, pos + at)[0]
-            if math.isfinite(value):
-                return value / 100 if char in "cCeE" else value
-        return None
+        return bin_value(r, t, data, pos, layout, key)
 
     if name == "CTUN":
         alt, desired = number("Alt"), number("DAlt")
         if alt is not None and desired is not None:
             r.retain(t, (alt, desired), name, "local_enu", "climb")
-    elif name == "BAT":
+        throttle = number("ThO")
+        if throttle is not None:
+            r.load(t, throttle=throttle)
+    elif name in ("BAT", "CURR"):
+        amps = number("Curr")
+        if amps is not None:
+            r.load(t, amps=amps / 100 if layout["Curr"][0] in "hi" else amps)
+        if name == "CURR":
+            return
         key = "Volt" if number("Volt") is not None else "VoltR"
         volts = number(key)
         if volts is not None and volts > 0:
@@ -661,13 +1146,27 @@ def read_bin_system(r, t, name, data, pos, layout):
             if volts < initial * .82:
                 r.subsystem(t, "BATTERY_SAG", f"Pack fell from {initial:g} to {volts:g} V.")
     elif name == "VIBE":
-        if any((number(k) or 0) > 30 for k in ("VibeX", "VibeY", "VibeZ")) or (number("Clip0") or 0) > 0:
+        vibes = [number(k) for k in ("VibeX", "VibeY", "VibeZ")]
+        per_axis = "Clip0" in layout
+        clips = [number(k) for k in (("Clip0", "Clip1", "Clip2") if per_axis else ("Clip",))]
+        r.clipping(t, ("VIBE", number("IMU") or 0), [0 if c is None else c for c in clips], cumulative=True,
+                   vibration=[v for v in vibes if v is not None])
+        if any((v or 0) > VIBE_LIMIT_MPS2 for v in vibes) or (number("Clip0") or 0) > 0:
             r.subsystem(t, "HIGH_VIBRATION", "Vibration or clipping exceeded the bench threshold.")
+    elif name.startswith("MAG"):
+        if all(k in layout for k in ("MagX", "MagY", "MagZ")):
+            r.magnetometer(t, (name, number("I") or 0), [number(k) for k in ("MagX", "MagY", "MagZ")])
+    elif name == "ERR":
+        subsystem, code = number("Subsys"), number("ECode")
+        if subsystem is not None and code:
+            # ECode 0 reports that the condition cleared.
+            label = AP_ERR_SUBSYSTEMS.get(int(subsystem), f"subsystem {int(subsystem)}")
+            r.subsystem(t, "FC_STATUSTEXT", f"ERR {label}: error code {int(code)}.", severity="error")
     elif layout.get("Message", (None,))[0] == "Z":
         at = pos + layout["Message"][1]
         message = text_field(data[at:at+64])
-        if re.search("failsafe|ekf|compass|bad|prearm|crash|thrust", message, re.I):
-            r.subsystem(t, "FC_STATUSTEXT", message)
+        if AP_TEXT.search(message):
+            r.subsystem(t, "FC_STATUSTEXT", message, severity="error" if AP_TEXT_ERROR.search(message) else "warn")
 
 
 ULOG_TYPES = dict(int8_t="b", uint8_t="B", char="c", bool="?", int16_t="h", uint16_t="H",
@@ -689,12 +1188,16 @@ def ulog_layout(form, nested=None):
         count = int(match[2] or 1)
         if match[1] in ULOG_TYPES:
             fmt = "<" + ULOG_TYPES[match[1]]
+            size = struct.calcsize(fmt)
             if match[1] == "float" and match[2] == "3" and match[3] == "position":
                 for i, axis in enumerate("xyz"):
                     layout["position_" + axis] = (fmt, offset + 4*i)
             if not match[2]:
                 layout[match[3]] = (fmt, offset)
-            size = struct.calcsize(fmt)
+            elif match[1] != "char" and not match[3].startswith("_") and count <= 16:
+                # Short numeric arrays (clip counters, field vectors, control groups) by element.
+                for i in range(count):
+                    layout[f"{match[3]}[{i}]"] = (fmt, offset + size * i)
         else:
             size = nested(match[1]) if nested else None
             if size is None:
@@ -772,6 +1275,53 @@ def ulog_position(r, topic, ident, t, layout, payload, instance=0):
         r.position(t, value("lat") / scale, value("lon") / scale, value("alt") / vertical, ident, role)
 
 
+def ulog_field(r, topic, instance, t, layout, payload):
+    """Field pathology inputs: magnetometers, battery current, throttle, IMU clipping and GNSS quality."""
+
+    def value(key):
+        fmt, at = layout[key]
+        return struct.unpack_from(fmt, payload, 2 + at)[0]
+
+    def present(*keys):
+        return all(k in layout for k in keys)
+
+    vector = [f"magnetometer_ga[{i}]" for i in range(3)]
+    if topic == "sensor_mag" and present("x", "y", "z"):
+        r.magnetometer(t, (topic, instance), [value(k) for k in "xyz"])
+    elif topic == "vehicle_magnetometer" and present(*vector):
+        r.magnetometer(t, (topic, instance), [value(k) for k in vector])
+    elif topic == "battery_status" and "current_a" in layout and instance == 0:
+        amps = value("current_a")
+        # PX4 reports -1 when the current is not measured.
+        if amps >= 0 or not math.isfinite(amps):
+            r.load(t, amps=amps)
+    elif topic in ("actuator_controls_0", "actuator_controls") and "control[3]" in layout and instance == 0:
+        r.load(t, throttle=value("control[3]"))
+    elif topic in ("vehicle_imu_status", "sensor_accel"):
+        prefix = "accel_clipping" if topic == "vehicle_imu_status" else "clip_counter"
+        counts = [f"{prefix}[{i}]" for i in range(3)]
+        vibe = [value("accel_vibration_metric")] if "accel_vibration_metric" in layout else []
+        if present(*counts):
+            r.clipping(t, (topic, instance), [value(k) for k in counts], cumulative=topic == "vehicle_imu_status",
+                       vibration=vibe)
+        elif vibe:
+            r.clipping(t, (topic, instance), [], cumulative=True, vibration=vibe)
+        high = bool(vibe) and math.isfinite(vibe[0]) and vibe[0] > VIBE_LIMIT_MPS2
+        key = topic, instance
+        if high and key not in r.vibe_high:
+            r.subsystem(t, "HIGH_VIBRATION", f"{topic} accel vibration metric {vibe[0]:.1f} m/s².")
+        if high:
+            r.vibe_high.add(key)
+        else:
+            r.vibe_high.discard(key)
+    elif topic in ("vehicle_gps_position", "sensor_gps") and "fix_type" in layout and instance in (0, 1):
+        role = "gnss_secondary" if instance == 1 else "gnss"
+        fix = value("fix_type")
+        r.gnss_fix(t, fix, role)
+        if fix >= 3 and "hdop" in layout:
+            r.gnss_hdop(t, value("hdop"), role)
+
+
 def ulog_param(r, payload, default):
     """P (parameter) or Q (default parameter: one extra default_types byte) as "<type> NAME" + value."""
     skip = 1 if default else 0
@@ -791,6 +1341,7 @@ def ulog_param(r, payload, default):
 
 def read_ulog(r):
     r.format = "px4_ulog"
+    r.clock_guard = True
     data = r.data
     if len(data) < 16:
         r.issue(0, 0, "TRUNCATED_TAIL", "Incomplete ULog header", "error")
@@ -837,6 +1388,7 @@ def read_ulog(r):
                         r.issue(pos + 5 + offset, t, "CLOCK_JUMP", f"{name} timestamp moved backwards")
                     stamps[ident] = us
                     ulog_position(r, topic, ident, t, layout, payload, instance)
+                    ulog_field(r, topic, instance, t, layout, payload)
             elif tag == b"B":
                 # Flag bits: compat[8], incompat[8], appended_offsets[3]. Bit 0 of incompat[0] is DATA_APPENDED.
                 if len(payload) < 40:
@@ -862,18 +1414,15 @@ def read_ulog(r):
                 name = "INFO " + text_field(payload[2 : 2 + n]).split()[-1]
             elif tag in (b"P", b"Q"):
                 ulog_param(r, payload, tag == b"Q")
-            elif tag == b"L":
-                (us,) = struct.unpack_from("<Q", payload, 1)
+            elif tag in (b"L", b"C"):
+                # Logged text: level, (tag for C), timestamp, message. Identical messages are counted once.
+                head = 9 if tag == b"L" else 11
+                (us,) = struct.unpack_from("<Q", payload, head - 8)
                 t = r.time(us)
                 level = payload[0]
                 if level in b"01234":
-                    r.issue(
-                        pos,
-                        t,
-                        "LOG_MESSAGE",
-                        payload[9:265].decode("utf-8", "replace"),
-                        "warn" if level == ord("4") else "error",
-                    )
+                    r.log_text(pos, t, payload[head:head + 256].decode("utf-8", "replace"),
+                               "warn" if level == ord("4") else "error")
             elif tag == b"O":
                 (duration,) = struct.unpack("<H", payload)
                 r.issue(pos, t, "DROPOUT", f"Logger reported {duration} ms of lost data", start_s=t - duration / 1000)
@@ -883,6 +1432,7 @@ def read_ulog(r):
         pos = end
     if pos < limit:
         r.issue(pos, t, "TRUNCATED_TAIL", "Incomplete ULog message", "error")
+        r.truncated(pos, t, limit - pos)
 
 
 def read_ocean(r):
