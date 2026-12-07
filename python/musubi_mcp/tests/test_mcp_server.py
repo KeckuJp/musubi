@@ -40,7 +40,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 15)
+        self.assertEqual(len(listing["result"]["tools"]), 16)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -163,6 +163,41 @@ class ToolTest(unittest.TestCase):
         (self.root / "log.csv").write_bytes(raw)
         run = self.success("analyze_flight_log",path="log.csv",bind_current_rig=False)
         self.assertEqual(self.success("inspect_run",run_id=run["run_id"])["rig"]["authored_by"],"log")
+
+    def test_headless_drc_round_trip(self):
+        self.session.studio_dir = self.root / "drc session"
+        rules = ["rotor_mount_clearance", "mass_cog_thrust", "bus_port_conflict", "frame_param_completeness",
+                 "sensor_fov_occlusion", "compass_magnetic_keepout"]
+        report = self.success("run_drc", run_id=sample_id(1))
+        self.assertEqual((report["schema"], report["passed"], report["exit_code"]), ("musubi.uxv.drc/1", True, 0))
+        self.assertEqual([r["rule_id"] for r in report["rules"]], rules)
+        self.assertEqual(report, self.success("inspect_run", run_id=sample_id(1))["drc_report"])
+        self.assertEqual(self.success("run_drc")["rig_id"], self.success("inspect_run")["rig"]["rig_id"])
+        exported = self.success("export_rig_config", target="px4", run_id=sample_id(1))
+        audited = self.success("run_drc", run_id=sample_id(1), param_text=exported["content"])
+        self.assertTrue(audited["passed"])
+        self.assertEqual(audited["rules"][3]["metrics"]["detected_stack"], "px4")
+        drift = self.success("run_drc", run_id=sample_id(1), param_text="SENS_BOARD_ROT 6\nEKF2_GPS_POS_Y 0.052")
+        self.assertFalse(drift["passed"])
+        self.assertEqual({v["code"] for v in drift["violations"]}, {"DRC_PARAM_MISMATCH"})
+        patch = self.success("export_rig_config", target="px4_patch", run_id=sample_id(1))
+        self.assertTrue(patch["content"].startswith("# Musubi Studio Safe QGC Parameter Patch (PX4)\n"))
+        self.assertEqual(patch["filename"], "quadrotor-rev1-qgc-diff.params")
+        rig = self.success("inspect_run", run_id=sample_id(1))["rig"]
+        battery = next(p for p in rig["parts"] if p["part_id"] == "battery")
+        battery["mount_xyz_m"] = [-.11, .1, .1]
+        (self.root / "rig-drc.json").write_text(json.dumps(rig))
+        moved = self.success("run_drc", rig_path="rig-drc.json")
+        self.assertFalse(moved["passed"])
+        keepout = moved["rules"][5]
+        self.assertEqual((keepout["rule_id"], keepout["status"]), ("compass_magnetic_keepout", "fail"))
+        self.assertIn("gnss-left", keepout["affected_parts"])
+        for args in (dict(rig_path="../rig-drc.json"), dict(rig_path=str(self.root / "rig-drc.json")),
+                     dict(rig_path="rig-drc.txt"), dict(rig_path="missing.json"),
+                     dict(rig_path="rig-drc.json", run_id=sample_id(1)), dict(run_id="../x"),
+                     dict(run_id=sample_id(1), param_text=""), dict(run_id=sample_id(1), param_text="NOT A ROW"),
+                     dict(run_id=sample_id(1), extra=True)):
+            self.rejected("run_drc", **args)
 
     def test_capture_file_boundaries_and_anchored_io(self):
         self.session.studio_dir = self.root.parent / "separate session"

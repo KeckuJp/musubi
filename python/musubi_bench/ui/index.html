@@ -31,7 +31,9 @@
     <div class="toggles" id="layers" aria-label="Layers">
       <button data-layer="ghost" aria-pressed="true" hidden><i class="dot ghost"></i><span class="lt" id="ghostLabel">Compared Stream</span></button>
       <button data-layer="cage" aria-pressed="true"><i class="dot cage"></i>Safety Cage</button>
-      <button data-layer="cones" aria-pressed="true"><i class="dot cones"></i>Cones &amp; Axes</button>
+      <button data-layer="cones" aria-pressed="true" title="Sensor FOV volumes, GNSS sky cones and IMU axes; DRC-occluded cones turn amber / red"><i class="dot cones"></i>Cones &amp; DRC</button>
+      <button data-layer="keepout" aria-pressed="true" hidden title="Compass magnetic keep-out spheres with the measured distance to the nearest high-current part"><i class="dot keepout"></i>Mag Keep-Out</button>
+      <button data-layer="revGhost" aria-pressed="true" hidden title="Rev N → Rev N+1 placement diff: previous pose wireframe and movement vectors"><i class="dot revghost"></i>Rev Δ Ghost</button>
       <button data-layer="baseline" aria-pressed="true"><i class="dot base"></i>Baseline</button>
     </div>
     <div class="right">
@@ -45,16 +47,19 @@
   </header>
 
   <aside id="rail" class="panel">
-    <section class="runs">
+    <section class="runs" id="runsSec">
       <div class="sechead">
-        <span>AGENT RUNS</span>
+        <button type="button" class="secbtn" id="runsToggle" aria-expanded="true" aria-controls="runList" title="Collapse or expand the run list; UxV Parts keeps the freed height">
+          <svg class="chev" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>
+          <span>Agent Runs</span><span class="rcount" id="runCount">0</span>
+        </button>
         <button class="mini" id="samplesBtn" aria-expanded="false">Sample Logs</button>
       </div>
       <div id="samples" class="popover" hidden></div>
       <ul id="runList" class="list"></ul>
     </section>
     <section class="parts">
-      <div class="sechead"><span id="partsHead">UXV PARTS</span></div>
+      <div class="sechead"><span id="partsHead">UxV Parts</span></div>
       <ul id="partList" class="list"></ul>
     </section>
   </aside>
@@ -97,6 +102,23 @@
     </div>
   </footer>
 
+  <div id="benchModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="benchTitle" hidden>
+    <div class="msheet" id="benchSheet">
+      <header class="mhead">
+        <div class="mtitle">
+          <h2 id="benchTitle">1-Page Bench Wiring &amp; Caliper Sheet</h2>
+          <p id="benchSub">FC center reference [0, 0, 0] FLU</p>
+        </div>
+        <div class="mactions" role="group" aria-label="Bench sheet actions">
+          <button type="button" data-bench="md">Download .md</button>
+          <button type="button" data-bench="html">Download .html</button>
+          <button type="button" data-bench="print">Print Sheet</button>
+          <button type="button" class="mclose" data-bench="close" id="benchClose">Close</button>
+        </div>
+      </header>
+      <div class="mbody" id="benchBody"></div>
+    </div>
+  </div>
   <div id="tip" class="tip" hidden></div>
   <div id="toast" class="toast" hidden></div>
   <div id="dropzone" hidden>

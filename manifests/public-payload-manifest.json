@@ -1,15 +1,20 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "e2b7cd8612400633b02f96f2b432991f0e4910ed",
-  "payloadGitTreeOid": "2da35950e6f16e56ba51b9e2333f9cb2ed1c8f25",
-  "payloadTreeDigest": "sha256:9bf3294bd34dba76e2e1f2ab317e455206141e1aa5b3dc49c83c4869a6dc1c6c",
+  "payloadCommit": "a00c25ff08b306e551ec14550f1d9e1ffb9bf8b7",
+  "payloadGitTreeOid": "781e931b77c848e52f1aa67bfa9f579ecb9d01d0",
+  "payloadTreeDigest": "sha256:53bee615ff759b477d2997a839ef8c9332d3cc918639d02ee8bb50a032305849",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1553,
+  "fileCount": 1566,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
-      "contentDigest": "sha256:1fc79f24315ede866116a68f3c59b9c25b84a74cfb19240f1d89a468cfec42e4",
+      "contentDigest": "sha256:3d21374c8563fe427b4f3712939f93b9a558b9ac51de291c59214bf35f367626",
+      "mode": "100644"
+    },
+    {
+      "path": ".github/workflows/pages.yml",
+      "contentDigest": "sha256:619c1d40d65f533bbbadfa720bd51543f92e765b7eadbbedf321d1e35a006409",
       "mode": "100644"
     },
     {
@@ -19,12 +24,12 @@
     },
     {
       "path": "AGENTS.md",
-      "contentDigest": "sha256:2da24d149eaeca2d4854b4874719dde7f7655cc2f71bdc50dbc192b07a71ef5b",
+      "contentDigest": "sha256:6c6df56f8f99d5d9777b80319bff9c2aef1f671d62dd514299cbaaf77f2d5781",
       "mode": "100644"
     },
     {
       "path": "CHANGELOG.md",
-      "contentDigest": "sha256:29eaca43cedb949941f85de355aeb1db0e0c0a022f52f41c6bd31c950ff26917",
+      "contentDigest": "sha256:006127bfcf06e1693c7b43593c5f51e28c440a2468db3a5dbce07e019a464e95",
       "mode": "100644"
     },
     {
@@ -64,7 +69,7 @@
     },
     {
       "path": "README.md",
-      "contentDigest": "sha256:c5c62ba1620f175be264f6091a62065bdb2b647b2587f813611ec49cba0d9649",
+      "contentDigest": "sha256:0b1a84ab83ae4dce18ff042b808a15b61bb0b8a9e5ec41e4bba5b99e3873dbaa",
       "mode": "100644"
     },
     {
@@ -1669,7 +1674,32 @@
     },
     {
       "path": "docs/mcp-server.md",
-      "contentDigest": "sha256:a3c23281cee1159f9f2e80064fb3ab8946e92aacc4bb9001927297608a8c0c2a",
+      "contentDigest": "sha256:a5e1632cbd59b4a1761f1e2421f093aa0328f7c621ec227a340e377c87a7930e",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/media/hero-studio-loop.gif",
+      "contentDigest": "sha256:b15571257a69e4cce232c38e903cb745292d6a71ed82e0158a23cb007acf7f18",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/media/musubi-banner.png",
+      "contentDigest": "sha256:75a027b814b0ddc9bf79b08ce9e670dd22034a71699f4222a2c33d7f6efa60ce",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/media/studio-build-prearm.png",
+      "contentDigest": "sha256:3dfbaf4dbf8bf875e996a1a4e0c305bf7cf1cbf83696d48db23489bb1269c9a3",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/media/studio-flight-replay.png",
+      "contentDigest": "sha256:15f3916882b17146572c51814f082a2c7e6ff46cfb2de6ae5c2d5a65d4c465ab",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/media/studio-vtol-asset.png",
+      "contentDigest": "sha256:5913338e13fea6e71dd6175679a6b6368fd809f69fc074d8c9950df1b960a45c",
       "mode": "100644"
     },
     {
@@ -1679,7 +1709,7 @@
     },
     {
       "path": "docs/musubi-bench.md",
-      "contentDigest": "sha256:96d3efeef36e806b9895e7fef74c914fc1a839218d45bdb81175407301da6690",
+      "contentDigest": "sha256:5d1f2756c85e405f3144909912cabde7576b719f8249e0d2ad259ae39d00bf84",
       "mode": "100644"
     },
     {
@@ -1690,6 +1720,11 @@
     {
       "path": "docs/offline-components.md",
       "contentDigest": "sha256:cc058f526e07ed95f7c17f83f1bad6bb7feeccfc6cb2f307f1ec63bc11a2bec6",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/qgc-workflow.md",
+      "contentDigest": "sha256:20ee40f4ee6c249e53d64649471e4fca8ab763669b8a92c85529014b90f21f60",
       "mode": "100644"
     },
     {
@@ -4898,6 +4933,11 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/bench_sheet.py",
+      "contentDigest": "sha256:84c206edea1a310f7515fcc451994f1acc4336dbbafdb90280753f2a83f7d231",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/chassis/fixed_wing.json",
       "contentDigest": "sha256:5df490b6c33d76dc0e59d471b43c78831c3630c69fa7eba20314809b02e9660b",
       "mode": "100644"
@@ -5009,7 +5049,12 @@
     },
     {
       "path": "python/musubi_bench/cli.py",
-      "contentDigest": "sha256:3d22488356f853d9c210b9338f1c303005c138c32a6d7887aa94ea4ccceedcd0",
+      "contentDigest": "sha256:997e0de2acdcca5d03172ff46bc10b9150e0bd675123fb7d82a2bdbc291984ca",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/drc.py",
+      "contentDigest": "sha256:506c0071c585fec03eaeabd3109f0815f41f74c355bf12149ee54e1bfc3e32cf",
       "mode": "100644"
     },
     {
@@ -5019,7 +5064,7 @@
     },
     {
       "path": "python/musubi_bench/fc_params.py",
-      "contentDigest": "sha256:dc5f26d77cee30b65343e2dbe4d8b154a40355259df09d3e102f1893bdac1d6e",
+      "contentDigest": "sha256:be5777ad87d502ed7066e462651097b2cf784e2111f09e3cf0ca3a372b7e5f2c",
       "mode": "100644"
     },
     {
@@ -5099,7 +5144,7 @@
     },
     {
       "path": "python/musubi_bench/studio_store.py",
-      "contentDigest": "sha256:9222e843578dac4f17a2aabeed9e6e39ed7d5061afe60b63de9453542f357a79",
+      "contentDigest": "sha256:0077d18c549b802f4a19c5a1444379f9499095d7896d673cadca660604dc2afd",
       "mode": "100644"
     },
     {
@@ -5109,7 +5154,7 @@
     },
     {
       "path": "python/musubi_bench/ui/api.js",
-      "contentDigest": "sha256:21b52de92cb75a4e80dc1b20921ff608e404fdafdd42eb4a91050cf69844b4a6",
+      "contentDigest": "sha256:1ad05d813a949267836d346a05285678df550a9864bc9edd78856646f902119c",
       "mode": "100644"
     },
     {
@@ -5124,7 +5169,7 @@
     },
     {
       "path": "python/musubi_bench/ui/geo.js",
-      "contentDigest": "sha256:115b399c1b9974b3acbc7d66175ed79d0eb466b497282dfc079d2fe5248e9615",
+      "contentDigest": "sha256:d3d93ea9878e5a018973b88cadf03b6aa94b7694eb49f23bcece131898250b96",
       "mode": "100644"
     },
     {
@@ -5134,7 +5179,7 @@
     },
     {
       "path": "python/musubi_bench/ui/index.html",
-      "contentDigest": "sha256:c2935133d1d083ed79a091161fb4d4366fc5b5ae8a4b6b2e9f1db1a6197583b2",
+      "contentDigest": "sha256:ec8a5d772c384f2ebc0a3af0cf99a2e7788b63aff1203b076e075409bc001596",
       "mode": "100644"
     },
     {
@@ -5149,17 +5194,17 @@
     },
     {
       "path": "python/musubi_bench/ui/main.js",
-      "contentDigest": "sha256:ecac824c2dfae3e363353a62a2ba2b4a451e98e8f9d5740b637caedb5b4bac4d",
+      "contentDigest": "sha256:6fa0f76c271653f6020021ea553a4221fab8ec14095fc8f460726212d8e51978",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bench/ui/scene.js",
-      "contentDigest": "sha256:01a0be12a8061b2aacb507518d6b911ece69f6938e5fea6430c3da31dbdfdda2",
+      "contentDigest": "sha256:ca9d83a7f4d15e91fddb2b2769e6ce5e62bbd770a858c976132d6f1c4f6d64b3",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bench/ui/styles.css",
-      "contentDigest": "sha256:a71da122ee5d0f84397be1d9aa65dbd238545bf32209eadf43d7d3fc9bb892cf",
+      "contentDigest": "sha256:cd9269e11f3be81dad0b87e2a27394b742325fd1e254b4618e3c82b903a41c5d",
       "mode": "100644"
     },
     {
@@ -5169,7 +5214,7 @@
     },
     {
       "path": "python/musubi_bench/ui/ui.js",
-      "contentDigest": "sha256:e96b20012fee1424a6cc3ae662bfee5be7ec80d17e2d157522c541e77568c786",
+      "contentDigest": "sha256:4f57384476e7589d76f874c2b190d75157042a8ee64323547d05824f3a52fb0d",
       "mode": "100644"
     },
     {
@@ -5184,7 +5229,7 @@
     },
     {
       "path": "python/musubi_bridges/cli.py",
-      "contentDigest": "sha256:6581c679d7f980ddf63c44b9fbf0dea0cd82193b8af0728797b7903dde0978a0",
+      "contentDigest": "sha256:04ad51b3078df58d0fd9b19c50ce0a3661187a14d79671f979d8e2412b5f6778",
       "mode": "100644"
     },
     {
@@ -5219,12 +5264,12 @@
     },
     {
       "path": "python/musubi_mcp/tests/test_mcp_server.py",
-      "contentDigest": "sha256:c6155b581857a6c790005f683192b9d483da878233abdccba3d10ae78cfeed68",
+      "contentDigest": "sha256:01e466d00bb6e0eef04461239a88754447919a2bebddd69cd2be3e4515e88e7e",
       "mode": "100644"
     },
     {
       "path": "python/musubi_mcp/tools.py",
-      "contentDigest": "sha256:7ffd66c51787b65b8d96c2fd9796011c6c09c2fc0c59bf2ad29a4e8ff5e6da4d",
+      "contentDigest": "sha256:a284f5689bc8762117d795c3de9f01ae0a027d18e44ffe10a788cc45118f7882",
       "mode": "100644"
     },
     {
@@ -5274,7 +5319,7 @@
     },
     {
       "path": "python/pyproject.toml",
-      "contentDigest": "sha256:040eeb47395ff621465b253f72abe55f98611e836ebc5fa7e2b53960b121db39",
+      "contentDigest": "sha256:6ec31ea79ef0439e5a559a15326ec0c7122d4c32fa47e857b2e6018e2831b9c8",
       "mode": "100644"
     },
     {
@@ -5299,7 +5344,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:910057c9ad0227566b4fe15d2c8cccad50736cffbeaa11ae92f249f3e0847457",
+      "contentDigest": "sha256:bafc47a0a07dbb96772cdd6c6432910dfe425c8b18598377050d7642f789090a",
       "mode": "100644"
     },
     {
@@ -6118,6 +6163,11 @@
       "mode": "100644"
     },
     {
+      "path": "scripts/export_studio_demo.py",
+      "contentDigest": "sha256:1ceab0339f69eb1f8f080d39742dc877854bc2fb56c2dcee3c6b8d2bd9a29043",
+      "mode": "100755"
+    },
+    {
       "path": "scripts/ingest_point_cloud_chunks.py",
       "contentDigest": "sha256:c71c4a37941a25c63323ba0ec4cf48dfd9cc914c43d4d50739d7bcc72c8e8563",
       "mode": "100644"
@@ -6233,8 +6283,18 @@
       "mode": "100644"
     },
     {
+      "path": "tests/bench/test_drc_and_qgc.py",
+      "contentDigest": "sha256:eb611ac98dc69fdd8643bf62e217fa303e83a7f6d30a3b6becf8c99883d0b4f4",
+      "mode": "100644"
+    },
+    {
       "path": "tests/bench/test_musubi_bench.py",
       "contentDigest": "sha256:4eea112ac9d082af7e348d39ab89fe89c1f8169dd9a6cea79402886a33c7df61",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/bench/test_studio_ui_layout.py",
+      "contentDigest": "sha256:4e1ae0c5af953ea993ccf06fcb861c23445a55d7a411ef5eba943f27b43bd874",
       "mode": "100644"
     },
     {
@@ -7660,6 +7720,11 @@
     {
       "path": "tests/test_strace_storage.py",
       "contentDigest": "sha256:4b43d440fa9e2f1c39cd316104e9f7332277e52916c22142875f229aa9a2e97a",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/test_studio_static_demo.py",
+      "contentDigest": "sha256:1113bd33c5780dc8eb95549aa541953621003625585306498a64ed379638dae1",
       "mode": "100644"
     },
     {

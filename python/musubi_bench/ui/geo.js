@@ -1,4 +1,4 @@
-// Procedural CAD-style geometry: chamfered lofts, seven UXV chassis presets,
+// Procedural CAD-style geometry: chamfered lofts, seven UxV chassis presets,
 // fourteen snap-on part presets, a declarative primitive compiler for catalog
 // manifests, sensor volumes, rotor keep-out shells and auto-generated masts.
 // Everything is built in metres in the body frame (+X nose, +Y port, +Z up).
@@ -1205,6 +1205,59 @@ export function buildMounts(parts, supports, halves) {
     g.rod(sub(end, scale(dir, cl * 1.45)), sub(end, scale(dir, cl * 1.1)), r * 1.6, C.anod, SATIN, { n: 14 });
   }
   return g;
+}
+
+// ---------- UxV review overlays (body frame, metres) ----------
+// Agent DRC sensor / sky cones, magnetic keep-out measurement lines and Rev N -> Rev N+1
+// movement arrows. Built once per run into batches; nothing here animates.
+
+function perp(a) {
+  const ref = Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const u = unit(cross(ref, a));
+  return [u, cross(a, u)];
+}
+
+// Cone of `halfDeg` around the unit `axis` from `origin`, slant length `range`:
+// translucent fan + rim / mid rings + eight generatrix lines. `strong` for DRC findings.
+export function buildConeVolume(fill, lines, origin, axis, halfDeg, range, rgb, strong = false) {
+  const a = unit(axis), [u, v] = perp(a);
+  const th = Math.min(Math.max(halfDeg, 1), 89) * DEG;
+  const ring = (s) => {
+    const h = range * s * Math.cos(th), r = range * s * Math.sin(th), pts = [];
+    for (let i = 0; i <= 48; i++) {
+      const q = (i / 48) * Math.PI * 2;
+      pts.push(add(add(origin, scale(a, h)), add(scale(u, Math.cos(q) * r), scale(v, Math.sin(q) * r))));
+    }
+    return pts;
+  };
+  const c = (al) => [rgb[0], rgb[1], rgb[2], al];
+  const rim = ring(1), mid = ring(0.55);
+  for (let i = 0; i < 48; i++) fill.tri(origin, rim[i], rim[i + 1], c(strong ? 0.2 : 0.05), c(strong ? 0.06 : 0.01), c(strong ? 0.06 : 0.01));
+  lines.poly(rim, c(strong ? 0.95 : 0.3), strong ? 1.6 : 1);
+  lines.poly(mid, c(strong ? 0.5 : 0.14), 0.9, 1);
+  for (let k = 0; k < 8; k++) lines.seg(origin, rim[k * 6], c(strong ? 0.85 : 0.3), c(strong ? 0.3 : 0.05), strong ? 1.3 : 1);
+}
+
+// Dashed measurement line a -> b with end ticks (tick length t).
+export function buildMeasure(lines, a, b, rgb, t = 0.008) {
+  const d = sub(b, a), L = norm(d);
+  if (L < 1e-6) return;
+  const [u] = perp(scale(d, 1 / L));
+  const c = [rgb[0], rgb[1], rgb[2], 0.95];
+  lines.seg(a, b, c, c, 1.6, 1, 0, L);
+  for (const p of [a, b]) lines.seg(add(p, scale(u, -t)), add(p, scale(u, t)), c, c, 1.6);
+}
+
+// Movement vector a -> b: shaft into `lines`, cone arrowhead into `heads` (Geo mesh).
+export function buildArrow(lines, heads, a, b, rgb, w = 2.2) {
+  const d = sub(b, a), L = norm(d);
+  if (L < 1e-6) return;
+  const z = scale(d, 1 / L), [x, y] = perp(z);
+  const hl = Math.min(Math.max(L * 0.32, 0.006), 0.03), base = sub(b, scale(z, hl));
+  lines.seg(a, base, [rgb[0], rgb[1], rgb[2], 0.35], [rgb[0], rgb[1], rgb[2], 1], w);
+  const m = ident();
+  m.set([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, base[0], base[1], base[2], 1]);
+  heads.push(m).cone(hl * 0.42, 0, hl, rgb, GLOW, { n: 16 }).pop();
 }
 
 export { MATTE, SATIN, METAL, GLOW, Z2X, Z2Y };
