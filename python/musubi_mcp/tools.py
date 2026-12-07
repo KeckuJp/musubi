@@ -15,10 +15,12 @@ import time
 
 from musubi_bench.asset_files import create_asset, directory, read_bytes, read_source
 from musubi_bench.asset_builder import check_asset, default_folder, scaffold_source
-from musubi_bench.catalog_loader import DOMAINS, SLUG
+from musubi_bench.catalog_loader import DOMAINS, SLUG, catalog, parse_asset
+from musubi_bench.drc import run_drc
+from musubi_bench.fc_params import audit_fc_params
 from musubi_bench.log_xray import MAX_LOG
 from musubi_bench.provenance import MODES
-from musubi_bench.spatial import assets
+from musubi_bench.spatial import assets, normalize_rig
 from musubi_bench.studio_store import StudioStore
 from musubi_py import MusubiNodeClient
 
@@ -52,7 +54,8 @@ TOOLS = {
         "comparison_mode": choice(*MODES), "reference_label": STRING, "secondary_label": STRING,
         "basis_note": STRING}, ["title", "frames_json"]),
     "musubi_export_rig_config": tool("Export the selected rig in controller or ROS body coordinates.", {
-        "target": choice("ardupilot", "px4", "ros2_urdf"), "run_id": STRING}, ["target"]),
+        "target": choice("ardupilot", "px4", "ros2_urdf", "px4_patch", "ardupilot_patch"), "run_id": STRING},
+        ["target"]),
     "musubi_audit_fc_params": tool("Compare saved flight controller parameters with the rig.", {
         "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "run_id": STRING,
         "record_run": {"type": "boolean"}, "record_in_studio": {"type": "boolean"}}, ["param_text"]),
@@ -86,6 +89,9 @@ TOOLS = {
                                          "built-in conformance suite.", {
         "path": STRING, "run_conformance": {"type": "boolean"},
     }, ["path"]),
+    "musubi_run_drc": tool("Run the headless UxV ERC/DRC on a saved run or a checkout rig JSON file. "
+                           "Advisory only; a person signs off parameter writes and bench checks.", {
+        "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}}),
 }
 
 
@@ -334,8 +340,28 @@ def call(root, name, args, studio_dir=None):
         if Path(args["path"]).is_absolute() or path.suffix != ".json":
             raise ValueError("expected a checkout-relative JSON file")
         return check_asset(read_source(root, path), path, studio_dir)
+    if name == "musubi_run_drc" and "rig_path" in args:
+        if "run_id" in args:
+            raise ValueError("choose run_id or rig_path")
+        path = relative(root, args["rig_path"])
+        if Path(args["rig_path"]).is_absolute() or path.suffix != ".json":
+            raise ValueError("expected a checkout-relative JSON rig file")
+        obj = parse_asset(read_source(root, path))
+        if not isinstance(obj, dict) or "parts" not in obj or "chassis" not in obj:
+            raise ValueError("expected a rig object with chassis and parts")
+        definitions = catalog(studio_dir)
+        rig = normalize_rig(obj, asset_catalog=definitions)
+        audit = audit_fc_params(rig, args["param_text"], asset_catalog=definitions) if "param_text" in args else None
+        return run_drc(rig, asset_catalog=definitions, param_audit=audit)
     store = StudioStore(studio_dir)
     try:
+        if name == "musubi_run_drc":
+            run = store.get(args.get("run_id"))
+            if "param_text" not in args:
+                return run["drc_report"]
+            definitions = catalog(store.root)
+            audit = audit_fc_params(run["rig"], args["param_text"], asset_catalog=definitions)
+            return run_drc(run["rig"], asset_catalog=definitions, param_audit=audit)
         if name == "musubi_export_rig_config":
             return store.export(**args)
         if name == "musubi_audit_fc_params":

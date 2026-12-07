@@ -14,7 +14,8 @@ import { Timeline } from './timeline.js';
 import { count, clamp, add, scale, xformPoint, smoothstep } from './m3.js';
 import {
   esc, rich, ICON, iconFor, chassisLabel, VERDICT, STATUS_LABEL, humanKind, fmt, vec, shortTag, detailHtml, comparisonView, clip,
-  buildHtml, iterationHtml, notesHtml,
+  iterationHtml, notesHtml, budgetView, preArmView, EXPORTS, isStaticRun, drcView, qgcDiffView, revDiffView, benchSheetView,
+  signoffView, reviewBarHtml, drcPanelHtml, signoffPanelHtml, benchModalHtml, revTag, revChangeText,
 } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,9 +25,12 @@ const FOG = [0.034, 0.044, 0.06];
 const S = {
   meta: null, st: null, run: null, rigKey: '', compareKey: '', catalog: null, cmp: comparisonView(null),
   t: 0, playing: false, speed: 1, mode: 'world', focusPart: null, sel: null, hover: null,
-  layers: { ghost: true, cage: true, cones: true, baseline: true },
+  layers: { ghost: true, cage: true, cones: true, baseline: true, keepout: true, revGhost: true },
   briefs: new Map(), briefOpen: false, followYaw: 0.55, first: true, partsKey: '', copied: '', epoch: 0,
   checksOpen: null, exportBusy: '', noteBusy: false, notesKey: '', intro: null,
+  // UxV review inspector: Agent ERC/DRC (automated) vs Human Sign-Off (browser-only state).
+  review: null, reviewKey: '', runsCollapsed: false, drcPanelOpen: false, qgcStack: null, qgcGuideOpen: false,
+  subOpen: { rev: null, qgc: true, bench: true }, rigExports: new Map(), humanChecked: new Map(), copiedKey: '', benchOpen: false,
 };
 const NOTE_MAX = 280;
 
@@ -104,8 +108,10 @@ const events = () => (S.run?.events || []).filter((e) => e && typeof e.t_s === '
 const partById = (id) => (S.run?.rig?.parts || []).find((p) => p.part_id === id);
 const partDef = (kind) => S.catalog?.part_defs?.[kind] || null;
 const curFrame = () => (stage ? stage.frameAt(S.t) : frames()[0]);
-// Effective layers: the compared-stream layer only exists when the run has one.
-const viewLayers = () => ({ ...S.layers, ghost: S.layers.ghost && S.cmp.hasSec });
+// Effective layers: the compared-stream, keep-out and Rev ghost layers only exist when the run has them.
+const hasKeepouts = () => !!count(S.review?.drc?.keepouts || []);
+const hasRevGhost = () => !!S.review?.rev?.hasDiff && S.review.rev.diffs.some((d) => d.ghost || d.arrow);
+const viewLayers = () => ({ ...S.layers, ghost: S.layers.ghost && S.cmp.hasSec, keepout: S.layers.keepout && hasKeepouts(), revGhost: S.layers.revGhost && hasRevGhost() });
 
 function headlineEvent(run) {
   const ev = (run?.events || []).filter((e) => e && typeof e.t_s === 'number');
@@ -153,7 +159,9 @@ function applyState(st) {
   const run = st.active_run;
   if (!run) {
     S.run = null;
+    S.review = null;
     S.cmp = comparisonView(null);
+    closeBench();
     renderTop(); renderParts(); renderNotes();
     $('cardBody').innerHTML = '<p class="headline">No run loaded yet. Drop a flight log or pick a sample.</p>';
     return;
@@ -162,7 +170,11 @@ function applyState(st) {
   const rigKey = JSON.stringify(run.rig || {}) + '|' + count(run.frames || []) + '|' + JSON.stringify(run.events || []) + '|' + JSON.stringify(run.comparison || null) + '|' + catalogKey(run.rig);
   S.run = run;
   S.cmp = comparisonView(run);
-  if (stage && (isNew || rigKey !== S.rigKey)) {
+  if (rigKey !== S.rigKey) S.rigExports = new Map(); // FC exports follow the rig
+  S.review = { drc: drcView(run, S.catalog), rev: revDiffView(run, st.compare_run) };
+  const reviewKey = JSON.stringify([S.review.drc?.cones || [], S.review.drc?.keepouts || [], S.review.rev.diffs, S.review.rev.fromRev, S.review.rev.toRev]);
+  const rebuild = !!stage && (isNew || rigKey !== S.rigKey);
+  if (rebuild) {
     stage.setRun(run, st.compare_run, S.catalog);
     S.compareKey = st.compare_run?.run_id || '';
     S.sceneB = stage.bounds(true);
@@ -170,6 +182,9 @@ function applyState(st) {
     stage.setCompare(st.compare_run);
     S.compareKey = st.compare_run?.run_id || '';
   }
+  // Agent DRC cones, magnetic keep-out and the Rev ghost are static per run: rebuilt only on change.
+  if (stage && (rebuild || reviewKey !== S.reviewKey)) stage.setReview({ cones: S.review.drc?.cones || [], keepouts: S.review.drc?.keepouts || [], diffs: S.review.rev.diffs });
+  S.reviewKey = reviewKey;
   S.rigKey = rigKey;
   if (isNew) {
     S.sel = null;
@@ -177,6 +192,9 @@ function applyState(st) {
     S.hover = null;
     S.briefOpen = false;
     S.checksOpen = null;
+    S.qgcStack = null;
+    S.subOpen.rev = null;
+    $('card').scrollTop = 0;
     S.intro = null;
     S.t = defaultTime(run);
     // First open lands on the headline event, selected, so the stage pin, the timeline
@@ -195,6 +213,7 @@ function applyState(st) {
   renderTop();
   renderParts();
   renderCard();
+  if (S.benchOpen) renderBench();
   document.body.dataset.run = run.run_id || '';
   document.body.dataset.ready = '1';
 }
@@ -233,6 +252,12 @@ function renderTop() {
   }
   for (const b of $('speed').querySelectorAll('button')) b.classList.toggle('on', Number(b.dataset.speed) === S.speed);
   for (const b of $('layers').querySelectorAll('button')) b.setAttribute('aria-pressed', S.layers[b.dataset.layer] ? 'true' : 'false');
+  // Agent DRC magnetic keep-out and Rev N -> Rev N+1 ghost: shown only when the run carries them
+  const kb = $('layers').querySelector('[data-layer="keepout"]');
+  kb.hidden = kb.disabled = !hasKeepouts();
+  const rb = $('layers').querySelector('[data-layer="revGhost"]');
+  rb.hidden = rb.disabled = !hasRevGhost();
+  rb.title = hasRevGhost() ? `${revTag(S.review.rev)} placement diff: previous pose wireframe and movement vectors` : '';
   // compared-stream layer: named after the run's secondary track, absent for single streams
   const gb = $('layers').querySelector('[data-layer="ghost"]');
   gb.hidden = !cmp.hasSec;
@@ -249,10 +274,16 @@ function renderTop() {
 function renderRuns() {
   const runs = S.st?.runs || [];
   const active = S.st?.active_run_id;
+  const activeRun = S.st?.active_run;
+  $('runCount').textContent = String(count(runs));
+  $('runsSec').classList.toggle('collapsed', S.runsCollapsed);
+  $('runsToggle').setAttribute('aria-expanded', S.runsCollapsed ? 'false' : 'true');
   $('runList').innerHTML = runs.map((r) => {
     const v = VERDICT[r.verdict] || { cls: 'silent', label: r.verdict };
-    return `<li data-run="${esc(r.run_id)}" class="${r.run_id === active ? 'on' : ''}" title="${esc(v.label)}">
-      <i class="vdot ${v.cls}"></i><div class="rt"><b>${esc(r.title)}</b><small>${esc(r.subtitle || '')}</small></div></li>`;
+    // Rail entries carry no frames: the active row is also judged on its full run.
+    const still = isStaticRun(r) || (!!activeRun && r.run_id === activeRun.run_id && isStaticRun(activeRun));
+    return `<li data-run="${esc(r.run_id)}" class="${r.run_id === active ? 'on' : ''}" title="${esc(v.label)}${still ? ' · bench / static check, no flight drift comparison' : ''}">
+      <i class="vdot ${v.cls}"></i><div class="rt"><b>${esc(r.title)}</b><small>${esc(r.subtitle || '')}</small></div>${still ? '<span class="rtag static">STATIC CHECK</span>' : ''}</li>`;
   }).join('');
 }
 
@@ -268,7 +299,7 @@ function renderParts() {
   const key = (S.run?.run_id || '') + parts.map((p) => statusAt(p, f)).join(',') + '|' + (S.sel?.type === 'part' ? S.sel.id : '') + '|' + S.epoch;
   if (key === S.partsKey) return;
   S.partsKey = key;
-  $('partsHead').textContent = `UXV PARTS (${count(parts)})`;
+  $('partsHead').textContent = `UxV Parts (${count(parts)})`;
   $('partList').innerHTML = parts.map((p) => {
     const st = statusAt(p, f);
     const on = S.sel?.type === 'part' && S.sel.id === p.part_id;
@@ -309,24 +340,28 @@ async function getBrief() {
   return S.briefs.get(k);
 }
 
+async function copyText(text) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    ok = document.execCommand('copy');
+    ta.remove();
+  }
+  if (!ok) throw new Error('Clipboard is unavailable');
+}
+
 async function copyBrief(btn) {
   try {
     const text = briefText(await getBrief());
     if (!text) throw new Error('Brief is empty');
-    let ok = false;
-    try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }
-    if (!ok) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.append(ta);
-      ta.select();
-      ok = document.execCommand('copy');
-      ta.remove();
-    }
-    if (!ok) throw new Error('Clipboard is unavailable');
+    await copyText(text);
     S.copied = JSON.stringify(briefQuery());
     btn.classList.add('done');
     btn.innerHTML = ICON.check + '<span>Brief Copied — paste into your agent</span>';
@@ -387,12 +422,130 @@ function alsoHtml(exclude) {
   }).join('')}</div>`;
 }
 
-// Build budget + pre-arm gate + config export, then the iteration diff.
-// Prominent in Inspect Rig mode and on bench inspections, one line otherwise.
+// ---------------- UxV review: Agent ERC/DRC vs Human Sign-Off ----------------
+// Prominent in Inspect Rig mode, on bench inspections or when expanded; one summary bar
+// otherwise. The iteration diff follows either way.
 function closedLoopHtml(run) {
-  const prominent = S.mode === 'inspect' || run.source === 'rig_inspection';
-  const exports = !!run.rig && !!(run.rig.budget || run.pre_arm);
-  return buildHtml(run, { prominent, checksOpen: S.checksOpen, exports, busy: S.exportBusy }) + iterationHtml(run.iteration_diff);
+  const iter = iterationHtml(run.iteration_diff, run);
+  const drc = S.review?.drc;
+  if (!drc) return iter;
+  const so = signoffView(run, S.humanChecked.get(run.run_id));
+  const bv = budgetView(run.rig?.budget);
+  const inspect = S.mode === 'inspect' || run.source === 'rig_inspection';
+  if (!inspect && !S.drcPanelOpen) return reviewBarHtml(drc, so, bv) + iter;
+  const qgc = qgcView(run);
+  const rev = S.review.rev;
+  const pv = preArmView(run.pre_arm);
+  const checksOpen = S.checksOpen ?? false;
+  const open = { rev: S.subOpen.rev ?? rev.hasDiff, qgc: S.subOpen.qgc, bench: S.subOpen.bench };
+  return drcPanelHtml(drc, { bv, pv, checksOpen, layers: viewLayers(), collapsible: !inspect, copied: S.copiedKey === 'drc' })
+    + signoffPanelHtml(so, rev, qgc, benchSheetView(run, S.catalog, qgc), {
+      open, layers: S.layers, inspect: S.mode === 'inspect', guideOpen: S.qgcGuideOpen, busy: S.exportBusy, copiedKey: S.copiedKey, exports: EXPORTS,
+    })
+    + iter;
+}
+
+// QGC diff for the chosen stack. Bundles without `qgc_diff` read the rig's own FC export once.
+function qgcView(run) {
+  const exps = { px4: S.rigExports.get(run.run_id + '|px4'), ardupilot: S.rigExports.get(run.run_id + '|ardupilot') };
+  const v = qgcDiffView(run, exps, S.qgcStack);
+  if (v.source === 'export' && exps[v.stack] === undefined) loadRigExport(run.run_id, v.stack);
+  return v;
+}
+
+function loadRigExport(runId, stack) {
+  const cache = S.rigExports, k = runId + '|' + stack;
+  if (cache.has(k)) return;
+  cache.set(k, 'loading');
+  api.rigExport(stack, runId)
+    .then((res) => cache.set(k, res && typeof res.content === 'string' ? res : { error: 'Export returned no file' }))
+    .catch((e) => cache.set(k, { error: e?.message || 'Export failed' }))
+    .finally(() => {
+      if (cache !== S.rigExports || S.run?.run_id !== runId) return;
+      renderCard();
+      if (S.benchOpen) renderBench();
+    });
+}
+
+function flashCopied(key) {
+  S.copiedKey = key;
+  renderCard();
+  clearTimeout(flashCopied.h);
+  flashCopied.h = setTimeout(() => { S.copiedKey = ''; renderCard(); }, 1800);
+}
+
+async function copyCommand(key) {
+  const g = S.run ? qgcView(S.run).guide : null;
+  const text = key === 'drc' ? S.review?.drc?.cli : key === 'bridge' ? g?.bridge : key === 'studio' ? g?.studio : '';
+  if (!text) return;
+  try {
+    await copyText(text);
+    flashCopied(key);
+    toast(key === 'drc' ? 'Headless DRC command copied' : 'Read-only co-observe command copied (egress=0)');
+  } catch (e) {
+    toast(e?.message || 'Could not copy the command', 'err');
+  }
+}
+
+function setLayer(k, on) {
+  if (!(k in S.layers)) return;
+  S.layers[k] = on;
+  renderTop();
+  if (S.run) renderCard();
+  invalidate();
+}
+
+// Safe patch from the QGC diff when the bundle has one, else the full rig-derived FC file.
+function downloadPatch() {
+  if (!S.run) return;
+  const q = qgcView(S.run);
+  if (!q.patch) { exportConfig(q.stack); return; }
+  download(q.patch.filename, q.patch.content, 'text/plain');
+  toast(`Downloaded ${q.patch.filename}${q.rebootRequired ? ' — reboot the FC in QGC after loading it' : ''}`);
+}
+
+function toggleSignoff(box) {
+  const run = S.run;
+  if (!run) return;
+  const key = box.dataset.signoff;
+  let m = S.humanChecked.get(run.run_id);
+  if (!m) S.humanChecked.set(run.run_id, (m = Object.create(null)));
+  if (box.checked) m[key] = true;
+  else delete m[key];
+  renderCard();
+  const again = [...$('cardBody').querySelectorAll('input[data-signoff]')].find((x) => x.dataset.signoff === key);
+  again?.focus({ preventScroll: true });
+}
+
+// ---------------- 1-page bench wiring & caliper sheet ----------------
+function benchView() {
+  return S.run ? benchSheetView(S.run, S.catalog, qgcView(S.run)) : null;
+}
+
+function renderBench() {
+  const v = benchView();
+  if (!v) { closeBench(); return; }
+  const chassis = v.chassis ? chassisLabel(v.chassis, S.catalog?.chassis_defs?.[v.chassis]) : '';
+  $('benchSub').textContent = [v.rigName, chassis, v.rev != null ? `Rev ${v.rev}` : '', v.massG != null ? `${fmt(v.massG, 0)} g` : ''].filter(Boolean).join(' · ');
+  $('benchBody').innerHTML = benchModalHtml(v);
+}
+
+function openBench() {
+  if (!S.run) return;
+  S.benchOpen = true;
+  renderBench();
+  if (!S.benchOpen) return;
+  $('benchModal').hidden = false;
+  document.body.classList.add('modal-open');
+  $('benchClose').focus({ preventScroll: true });
+}
+
+function closeBench() {
+  if (!S.benchOpen) return;
+  S.benchOpen = false;
+  $('benchModal').hidden = true;
+  document.body.classList.remove('modal-open');
+  $('cardBody').querySelector('[data-act="bench"]')?.focus({ preventScroll: true });
 }
 
 function renderCard() {
@@ -414,19 +567,24 @@ function renderCard() {
   }
   if (!html) {
     if (run.verdict === 'NOMINAL') {
+      const drc = S.review?.drc;
+      const drcFail = drc?.status === 'fail';
+      const topPill = drcFail ? { cls: 'err', label: 'DRC Fail' } : v;
       const parts = run.rig?.parts || [];
       const healthy = parts.filter((p) => (p.status || 'ok') === 'ok').reduce((n) => n + 1, 0);
       const maxErr = typeof summary.max_divergence_m === 'number' ? summary.max_divergence_m : stage?.maxDiv || 0;
-      const aligned = c.hasSec
-        ? `<b>All Systems Aligned — Bench Checks Nominal</b><small>${esc(c.secShort)} tracked ${esc(c.refShort)} within ${fmt(maxErr, 2)} m for the whole run.</small>`
-        : `<b>No Issues Found</b><small>${esc(c.refShort)} · single stream, no compared track to align against.</small>`;
+      const aligned = drcFail
+        ? `<b>Headless DRC Violations Found</b><small>${drc.fail} design rule violation${drc.fail === 1 ? '' : 's'} must be resolved before bench sign-off.</small>`
+        : c.hasSec
+          ? `<b>All Systems Aligned — Bench Checks Nominal</b><small>${esc(c.secShort)} tracked ${esc(c.refShort)} within ${fmt(maxErr, 2)} m for the whole run.</small>`
+          : `<b>No Issues Found</b><small>${esc(c.refShort)} · single stream, no compared track to align against.</small>`;
       const trackStats = c.hasSec
         ? `<div class="stat good"><span title="Max ${esc(c.deltaLabel)}">Max ${esc(c.deltaLabel)}</span><b>${fmt(maxErr, 2)}<small>m</small></b></div>
           <div class="stat"><span title="Mean ${esc(c.deltaLabel)}">Mean ${esc(c.deltaLabel)}</span><b>${fmt(summary.mean_divergence_m, 2)}<small>m</small></b></div>`
         : `<div class="stat"><span>Observed frames</span><b>${fmt(count(run.frames || []), 0)}</b></div>
           <div class="stat"><span>Duration</span><b>${fmt(duration(), 1)}<small>s</small></b></div>`;
-      html = `<div class="chead"><span class="pill ok">${esc(v.label)}</span>${back}</div>
-        <div class="aligned"><span class="ring">${ICON.check}</span><div>${aligned}</div></div>
+      html = `<div class="chead"><span class="pill ${topPill.cls}">${esc(topPill.label)}</span>${back}</div>
+        <div class="aligned"><span class="ring">${drcFail ? ICON.alert : ICON.check}</span><div>${aligned}</div></div>
         ${closedLoopHtml(run)}
         <div class="stats">
           ${trackStats}
@@ -509,6 +667,21 @@ async function pinNote() {
 }
 
 // ---------------- one-click FC / URDF config export ----------------
+// Local download of text the page already holds (Blob URL; nothing is uploaded).
+function download(filename, content, type) {
+  const name = String(filename || 'musubi-export.txt').replace(/[^\w.\-]+/g, '_');
+  const url = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return name;
+}
+
 async function exportConfig(target) {
   if (!S.run || S.exportBusy) return;
   S.exportBusy = target;
@@ -518,15 +691,7 @@ async function exportConfig(target) {
     if (!res || typeof res.content !== 'string') throw new Error('Export returned no file');
     const name = String(res.filename || `rig-${target}.txt`).replace(/[^\w.\-]+/g, '_');
     const type = target === 'ros2_urdf' || /\.urdf$/i.test(name) ? 'application/xml' : 'text/plain';
-    const url = URL.createObjectURL(new Blob([res.content], { type: type + ';charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.hidden = true;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    download(name, res.content, type);
     try { await navigator.clipboard?.writeText(res.content); } catch { /* clipboard is optional */ }
     toast(`Exported ${res.filename || name} (${res.frame_convention || target})`);
   } catch (e) {
@@ -710,6 +875,7 @@ function buildLabels(W, H) {
         leader: lv === 'error' ? 'rgba(255,94,97,0.85)' : lv === 'warn' ? 'rgba(255,179,66,0.85)' : 'rgba(69,222,158,0.75)',
       });
     }
+    reviewLabels(out, L, true, dirFrom);
     return out;
   }
   const real = f.real_xyz_m;
@@ -745,6 +911,7 @@ function buildLabels(W, H) {
     const pin = (stage.pins || []).find((p) => p.ev.event_id === S.sel.id);
     if (pin && pin.ev.kind !== 'SAFETY_CAGE_BLOCK') out.push({ id: 'pin', p: pin.head, text: String(pin.ev.kind).replace(/_/g, ' '), sub: `${fmt(pin.ev.t_s, 1)} s`, cls: 'pin ' + (pin.ev.severity === 'error' ? 'error' : pin.ev.severity === 'warn' ? 'warn' : ''), pri: 80, dir: [-1, -1], r0: 22 });
   }
+  reviewLabels(out, L, false, dirFrom);
   if (S.mode === 'world') {
     const b = S.sceneB || stage.bounds();
     const ext = Math.max(b.hi[0], 4);
@@ -763,6 +930,40 @@ function buildLabels(W, H) {
   return out;
 }
 
+// Agent DRC keep-out / occluded cones (Inspect Rig) and Rev N -> Rev N+1 move tags.
+const LEADER = { error: 'rgba(255,94,97,0.85)', warn: 'rgba(255,179,66,0.85)', ok: 'rgba(115,224,255,0.75)' };
+function reviewLabels(out, L, inspect, dirFrom) {
+  const w = (p) => stage.bodyWorld(p);
+  const lv = (s) => (s === 'fail' ? 'error' : s === 'warn' ? 'warn' : '');
+  if (inspect && stage.detail > 0.5 && L.keepout) {
+    for (const k of stage.keepouts) {
+      const p = w([k.center[0], k.center[1], k.center[2] + k.radius]), v = lv(k.status);
+      out.push({
+        id: 'keep:' + k.part_id, p, text: `Mag Keep-Out · ${fmt(k.measuredMm, 0)} / ${fmt(k.limitMm, 0)} mm`,
+        sub: k.source ? `${v ? 'too close to' : 'nearest'} ${clip(partById(k.source)?.label || k.source, 18)}` : '',
+        cls: 'keep ' + v, pri: v === 'error' ? 87 : v === 'warn' ? 79 : 44, dir: dirFrom(p), r0: 30, leader: LEADER[v || 'ok'],
+      });
+    }
+  }
+  if (inspect && stage.detail > 0.5 && L.cones) {
+    for (const c of stage.fovCones) {
+      if (c.status === 'pass') continue;
+      const p = w(add(c.origin, scale(c.axis, c.range * 0.8))), v = lv(c.status) || 'warn';
+      out.push({
+        id: 'cone:' + c.part_id, p, text: `${c.kind === 'sky_cone' ? 'Sky cone' : 'FOV'} ${fmt(c.occlusion, 1)}% occluded`,
+        sub: clip(c.occluders.map((id) => partById(id)?.label || id).join(', '), 26), cls: 'part ' + v, pri: 86, dir: dirFrom(p), r0: 30, leader: LEADER[v],
+      });
+    }
+  }
+  if (L.revGhost && (inspect ? stage.detail > 0.35 : S.review?.rev?.hasDiff && stage.detail > 0.35)) {
+    const tag = revTag(S.review.rev);
+    for (const d of stage.revDiffs) {
+      const p = w(d.arrow ? scale(add(d.from, d.to), 0.5) : d.from || d.to);
+      out.push({ id: 'rev:' + d.part_id, p, text: `${tag} · ${revChangeText(d)}`, sub: clip(d.label, 22), cls: 'rev', pri: 77, dir: dirFrom(p), r0: 28, leader: 'rgba(115,224,255,0.75)' });
+    }
+  }
+}
+
 // ---------------- events wiring ----------------
 // Any click in the chrome may change what the stage shows.
 document.addEventListener('click', () => invalidate(), true);
@@ -777,9 +978,7 @@ $('modes').addEventListener('click', (e) => {
 $('layers').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-layer]');
   if (!b || b.disabled) return;
-  S.layers[b.dataset.layer] = !S.layers[b.dataset.layer];
-  renderTop();
-  invalidate();
+  setLayer(b.dataset.layer, !S.layers[b.dataset.layer]);
 });
 $('speed').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-speed]');
@@ -808,6 +1007,10 @@ function step(dir) {
   invalidate();
 }
 
+$('runsToggle').addEventListener('click', () => {
+  S.runsCollapsed = !S.runsCollapsed;
+  renderRuns();
+});
 $('runList').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-run]');
   if (li && li.dataset.run !== S.st?.active_run_id) act(api.select(li.dataset.run));
@@ -843,10 +1046,43 @@ $('card').addEventListener('click', (e) => {
   else if (b.dataset.act === 'preview') { S.briefOpen = !S.briefOpen; renderCard(); }
   else if (b.dataset.act === 'back') clearSel();
   else if (b.dataset.act === 'checks') { S.checksOpen = b.getAttribute('aria-expanded') !== 'true'; renderCard(); }
-  else if (b.dataset.act === 'build') { if (S.sel?.type !== 'part') S.focusPart = null; setMode('inspect'); }
+  else if (b.dataset.act === 'drcOpen') { S.drcPanelOpen = true; renderCard(); }
+  else if (b.dataset.act === 'drcClose') { S.drcPanelOpen = false; renderCard(); }
+  else if (b.dataset.act === 'copyDrc') copyCommand('drc');
+  else if (b.dataset.act === 'revFocus') {
+    S.layers.revGhost = true;
+    if (S.sel?.type !== 'part') S.focusPart = null;
+    setMode('inspect');
+    renderTop();
+    renderCard();
+  }
+  else if (b.dataset.act === 'patch') downloadPatch();
+  else if (b.dataset.act === 'guide') { S.qgcGuideOpen = !S.qgcGuideOpen; renderCard(); }
+  else if (b.dataset.act === 'bench') openBench();
+  else if (b.dataset.layerChip) setLayer(b.dataset.layerChip, !S.layers[b.dataset.layerChip]);
+  else if (b.dataset.stack) { S.qgcStack = b.dataset.stack; renderCard(); }
+  else if (b.dataset.sub) { S.subOpen[b.dataset.sub] = b.getAttribute('aria-expanded') !== 'true'; renderCard(); }
+  else if (b.dataset.copy) copyCommand(b.dataset.copy);
   else if (b.dataset.export) exportConfig(b.dataset.export);
   else if (b.dataset.note) focusNote(b.dataset.note);
   else if (b.dataset.ev) selectEvent(b.dataset.ev);
+});
+// Human sign-off boxes live only in this browser tab; no payload can tick them.
+$('card').addEventListener('change', (e) => {
+  const box = e.target.closest('input[data-signoff]');
+  if (box) toggleSignoff(box);
+});
+$('benchModal').addEventListener('click', (e) => {
+  if (e.target === $('benchModal')) { closeBench(); return; }
+  const b = e.target.closest('button[data-bench]');
+  if (!b) return;
+  const act = b.dataset.bench;
+  if (act === 'close') { closeBench(); return; }
+  if (act === 'print') { window.print(); return; }
+  const v = benchView();
+  if (!v) return;
+  const name = act === 'md' ? download(v.filenameMd, v.markdown, 'text/markdown') : download(v.filenameHtml, v.html, 'text/html');
+  toast(`Downloaded ${name}`);
 });
 $('noteForm').addEventListener('submit', (e) => { e.preventDefault(); pinNote(); });
 $('noteInput').addEventListener('input', (e) => {
@@ -900,6 +1136,10 @@ window.addEventListener('drop', (e) => {
 
 // keyboard
 window.addEventListener('keydown', (e) => {
+  if (S.benchOpen) {
+    if (e.key === 'Escape') { e.preventDefault(); closeBench(); }
+    return;
+  }
   if (e.target.closest && e.target.closest('input, textarea')) {
     if (e.key === 'Escape') e.target.blur();
     return;

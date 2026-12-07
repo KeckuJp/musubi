@@ -8,12 +8,20 @@ from .mavlink_udp import MavlinkUdpBridge
 from .nmea0183 import Nmea0183Bridge
 from .ros2_ws import DEFAULT_TOPICS, Ros2WsBridge
 
+MAVLINK_BIND = ("127.0.0.1", 14550)
+# QGroundControl MAVLink Forwarding target for read-only co-observation next to QGC's own link.
+QGC_FORWARDING_BIND = ("127.0.0.1", 14445)
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="musubi-bridge")
     commands = parser.add_subparsers(dest="command", required=True)
     mav = commands.add_parser("mavlink-udp")
-    mav.add_argument("--bind", type=endpoint, default=("127.0.0.1", 14550))
+    mav.add_argument("--bind", type=endpoint, default=None,
+                     help="UDP HOST:PORT to receive on (default 127.0.0.1:14550)")
+    mav.add_argument("--qgc-forwarding", action="store_true",
+                     help="receive QGC MAVLink Forwarding on 127.0.0.1:14445 unless --bind is given; "
+                          "receive-only, egress=0")
     mav.add_argument("--platform-prefix", default="uav")
     mav.add_argument("--max-frames", type=int)
     nmea = commands.add_parser("nmea0183")
@@ -40,7 +48,8 @@ def main(argv=None):
             bridge = MavlinkUdpBridge(client, args.platform_prefix)
             if args.max_frames is not None and args.max_frames < 0:
                 parser.error("--max-frames must be nonnegative")
-            bridge.run(*args.bind, max_frames=args.max_frames)
+            bind = args.bind or (QGC_FORWARDING_BIND if args.qgc_forwarding else MAVLINK_BIND)
+            bridge.run(*bind, max_frames=args.max_frames)
         elif args.command == "nmea0183":
             bridge = Nmea0183Bridge(client, args.platform_id)
             if args.tcp:
@@ -70,3 +79,7 @@ def main(argv=None):
         parser.exit(2, f"{parser.prog}: {exc}\n")
     print(json.dumps(asdict(bridge.stats), sort_keys=True))
     return int(bool(bridge.stats.node_errors or bridge.stats.refused_frames))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

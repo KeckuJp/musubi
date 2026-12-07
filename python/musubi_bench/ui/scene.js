@@ -1,7 +1,8 @@
 // Per-run 3D scene: vehicle (reference + compared stream), parts, wiring,
 // sensor volumes, rotor keep-out shells, centre of gravity vs thrust centre,
 // trajectories, divergence ladder, safety cage, guard beacons and event pins. Chassis and part geometry come
-// from the asset catalog when the server provides it.
+// from the asset catalog when the server provides it. UxV review overlays (Agent DRC cones,
+// compass magnetic keep-out, Rev N -> Rev N+1 ghost diff) are static per run.
 
 import {
   count, clamp, mix, smoothstep, add, sub, scale, norm, dist, unit, cross, lerp3, dot,
@@ -10,6 +11,7 @@ import {
 import { LineBatch, FillBatch, SpriteBatch } from './gl.js';
 import {
   Geo, buildChassis, buildPart, buildSensor, sensorSpec, buildMounts, buildProp, buildDisc, buildDiscFill, buildKeepout, rotorStrike, attachPoint, Z2X,
+  buildConeVolume, buildMeasure, buildArrow,
 } from './geo.js';
 
 // clip-space depth bias so ground-level tracks never sink into the grid / water plane
@@ -29,7 +31,10 @@ export const COL = {
   sensor: [0.78, 0.86, 0.96],
   thermal: [1.0, 0.7, 0.42],
   edge: [0.86, 0.9, 0.96],
+  revGhost: [1.0, 0.76, 0.36],
 };
+// Agent DRC status -> overlay colour.
+const DRC_COL = { pass: COL.sensor, warn: COL.warn, fail: COL.error, pending: COL.silent };
 // Domain for servers that predate the asset catalog.
 const LEGACY_DOMAIN = { usv: 'surface', ugv: 'ground', rov: 'subsurface' };
 const A = (c, a) => [c[0], c[1], c[2], a];
@@ -74,6 +79,9 @@ export class Stage {
     ring.poly(pts, [1, 1, 1, 1], 1.4);
     this.unitRing = R.upload(R.linesHandle(), ring);
     this.state = {};
+    this.fovCones = [];
+    this.keepouts = [];
+    this.revDiffs = [];
   }
 
   // ---------------- build ----------------
@@ -113,6 +121,7 @@ export class Stage {
     this.h.ghostEdges = R.upload(R.linesHandle(), edgesToLines(ch.geo.edges, A(COL.ghost, 0.75), 1.1));
     const halves = {};
     const kinds = {};
+    this.kinds = kinds;
     this.partObjs = this.parts.map((p) => {
       const pdef = cat?.part_defs?.[p.kind] || null;
       if (!kinds[p.kind]) {
@@ -310,6 +319,54 @@ export class Stage {
     this.h.corridor = R.upload(R.linesHandle(), corridor);
     this.h.curtain = R.upload(R.fillHandle(), curtain);
     this.trackLen = d;
+  }
+
+  // ---------------- UxV review overlays ----------------
+  // rv: { cones, keepouts, diffs } from the Agent DRC report and the Rev diff (body frame).
+  // Pass cones draw only for GNSS sky cones (FOV frusta already have sensor volumes);
+  // occluded cones of any kind draw amber / red.
+  setReview(rv = {}) {
+    const R = this.R;
+    const okF = new FillBatch(), okL = new LineBatch(), badF = new FillBatch(), badL = new LineBatch();
+    this.fovCones = (rv.cones || []).filter((c) => c.status !== 'pass' || c.kind === 'sky_cone');
+    for (const c of this.fovCones) {
+      const bad = c.status === 'warn' || c.status === 'fail';
+      buildConeVolume(bad ? badF : okF, bad ? badL : okL, c.origin, c.axis, c.half, c.range, DRC_COL[c.status] || COL.sensor, bad);
+    }
+    this.h.conesOkF = R.upload(this.h.conesOkF || R.fillHandle(), okF);
+    this.h.conesOkL = R.upload(this.h.conesOkL || R.linesHandle(), okL);
+    this.h.conesBadF = R.upload(this.h.conesBadF || R.fillHandle(), badF);
+    this.h.conesBadL = R.upload(this.h.conesBadL || R.linesHandle(), badL);
+    // magnetic keep-out: sphere around the compass + dashed line to the nearest high-current box
+    const kL = new LineBatch();
+    this.keepouts = (rv.keepouts || []).map((k) => {
+      const src = k.source ? this.byId[k.source] : null;
+      let to = null;
+      if (src) {
+        const m = src.part.mount_xyz_m || [0, 0, 0], h = this.halves[k.source] || [0, 0, 0];
+        to = [0, 1, 2].map((i) => clamp(k.center[i], m[i] - h[i], m[i] + h[i]));
+        buildMeasure(kL, k.center, to, DRC_COL[k.status] || COL.sensor, Math.max(0.006, k.radius * 0.08));
+      }
+      return { ...k, to, ball: mul(translation(...k.center), scaling(k.radius)) };
+    });
+    this.h.keepL = R.upload(this.h.keepL || R.linesHandle(), kL);
+    // Rev N -> Rev N+1: previous-pose wireframe ghosts + movement vectors
+    const aL = new LineBatch(), heads = new Geo();
+    this.revDiffs = (rv.diffs || []).filter((d) => d.ghost || d.arrow).map((d) => ({ ...d }));
+    for (const d of this.revDiffs) {
+      if (d.arrow) buildArrow(aL, heads, d.from, d.to, COL.ghost);
+      if (!d.ghost) continue;
+      let k = this.kinds?.[d.kind];
+      if (!k) {
+        const b = buildPart(d.kind, this.catalog?.part_defs?.[d.kind] || null);
+        k = this.kinds[d.kind] = { ...b, mesh: R.meshFrom(b.geo), edges: R.upload(R.linesHandle(), edgesToLines(b.geo.edges, A(COL.edge, 0.32), 0.8)) };
+      }
+      if (!k.ghostEdges) k.ghostEdges = R.upload(R.linesHandle(), edgesToLines(k.geo.edges, A(COL.revGhost, 0.95), 1.3));
+      d.k = k;
+      d.prev = mul(translation(...d.from), rpyMatrix(d.fromRpy || [0, 0, 0]));
+    }
+    this.h.revArrows = R.upload(this.h.revArrows || R.linesHandle(), aL);
+    this.h.revHeads = heads.nv ? R.meshFrom(heads) : null;
   }
 
   setCompare(compare) {
@@ -652,6 +709,39 @@ export class Stage {
         }
       }
     }
+    // Agent DRC: GNSS sky cones (pass, subtle) and occluded cones (amber / red, x-ray)
+    if (layers.cones && count(this.fovCones)) {
+      const fade = clamp(this.detail * 1.2, 0, 1);
+      if (fade > 0.01) {
+        R.drawFill(this.h.conesOkF, { model: M, alpha: fade * (opts.inspect ? 1 : 0.6) });
+        R.drawLines(this.h.conesOkL, { model: M, alpha: fade * (opts.inspect ? 1 : 0.6), dash: 0.02 });
+        R.drawFill(this.h.conesBadF, { model: M, alpha: fade });
+        R.drawLines(this.h.conesBadL, { model: M, alpha: fade, noDepth: true, dash: 0.02 });
+      }
+    }
+    // compass magnetic keep-out spheres + measured distance to the nearest high-current part
+    if (layers.keepout && count(this.keepouts) && this.detail > 0.02) {
+      const ka = clamp(this.detail * 1.2, 0, 1);
+      for (const k of this.keepouts) {
+        const c = DRC_COL[k.status] || COL.sensor, m = mul(M, k.ball);
+        R.drawMesh(this.sphere, { model: m, mode: 2, alpha: (k.status === 'pass' ? 0.1 : 0.22) * ka, tint: A(c, 1) });
+        R.drawLines(this.unitRing, { model: m, alpha: 0.7 * ka });
+        R.drawLines(this.unitRing, { model: mul(m, rotX(Math.PI / 2)), alpha: 0.35 * ka });
+      }
+      R.drawLines(this.h.keepL, { model: M, alpha: ka, noDepth: true, dash: 0.012 });
+    }
+    // Rev N -> Rev N+1 ghost diff: previous pose (amber holo wireframe) + movement vectors
+    if (layers.revGhost && count(this.revDiffs) && this.detail > 0.02) {
+      const ga = clamp(this.detail * 1.3, 0, 1);
+      for (const d of this.revDiffs) {
+        if (!d.k) continue;
+        const m = mul(M, d.prev);
+        R.drawMesh(d.k.mesh, { model: m, mode: 1, alpha: 0.55 * ga, holo: COL.revGhost });
+        R.drawLines(d.k.ghostEdges, { model: m, alpha: 0.9 * ga, noDepth: true });
+      }
+      R.drawLines(this.h.revArrows, { model: M, alpha: ga, noDepth: true });
+      if (this.h.revHeads) R.drawMesh(this.h.revHeads, { model: M, tint: A(COL.ghost, 1), emis: scale(COL.ghost, 0.35), alpha: ga, noDepth: true });
+    }
     // centre of gravity vs thrust centre (x-ray, Inspect Rig only)
     if (opts.inspect && layers.cones && this.cog && this.detail > 0.45) {
       const ca = smoothstep(0.45, 0.62, this.detail);
@@ -725,6 +815,11 @@ export class Stage {
     const o = this.byId?.[id];
     if (!o) return null;
     return xformPoint(this.realModel, o.part.mount_xyz_m || [0, 0, 0]);
+  }
+
+  // Body-frame point (metres) -> world, on the reference vehicle.
+  bodyWorld(p) {
+    return this.realModel ? xformPoint(this.realModel, p) : p;
   }
 
   cogWorld() {

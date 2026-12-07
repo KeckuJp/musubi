@@ -9,8 +9,10 @@ from pathlib import Path
 import shlex
 import tempfile
 
+from .bench_sheet import build_bench_sheet
 from .catalog_loader import PRIVATE, catalog
-from .fc_params import audit_fc_params, export_rig_config
+from .drc import build_human_signoff, run_drc
+from .fc_params import audit_fc_params, build_qgc_diff, export_rig_config
 from .pre_arm import pre_arm
 from .rig_revisions import iteration_diff, rig_changes
 from .studio_replay import log_run
@@ -37,6 +39,105 @@ def load(path):
         raise ValueError("expected a local studio file")
     with path.open(encoding="utf-8") as stream:
         return json.load(stream)
+
+
+# Computed on every read and never trusted from a saved file.
+ATTACHED = ("drc_report", "qgc_diff", "rev_diff", "bench_sheet", "run_comparison", "human_signoff_checklist")
+STATIC_TRAVEL_M = .05
+UNCHANGED_DRIFT_M = .01
+
+
+def travel_distance(frames):
+    return sum(math.dist(a["real_xyz_m"], b["real_xyz_m"]) for a, b in zip(frames, frames[1:]))
+
+
+def is_static_check(run):
+    """Bench inspections and runs that never moved are not flight trajectories."""
+    frames = run["frames"]
+    return run["source"] == "rig_inspection" or len(frames) <= 1 or travel_distance(frames) < STATIC_TRAVEL_M
+
+
+def run_kind(run):
+    return "static_check" if is_static_check(run) else "flight"
+
+
+def r4(value):
+    return round(value, 4) + 0.
+
+
+def build_rev_diff(before, after, *, asset_catalog=None):
+    """Per-part placement deltas from the previous rig revision to this one."""
+    definitions = asset_catalog if asset_catalog is not None else catalog()
+    if before is None:
+        cog = [r4(v) for v in after["budget"]["cog_xyz_m"]]
+        return dict(schema="musubi.studio.rev-diff/1", has_diff=False, from_rig_id=None, to_rig_id=after["rig_id"],
+                    from_revision=None, to_revision=after.get("revision_num", 1), part_diffs=[],
+                    cog_diff=dict(from_xyz_m=cog, to_xyz_m=list(cog), delta_mm=0.))
+    old = {p["part_id"]: p for p in before["parts"]}
+    new = {p["part_id"]: p for p in after["parts"]}
+    order = [p["part_id"] for p in after["parts"]] + [p["part_id"] for p in before["parts"] if p["part_id"] not in new]
+    diffs = []
+    for pid in order:
+        a, b = old.get(pid), new.get(pid)
+        moved = rotated = False
+        if a and b:
+            moved = any(abs(x - y) > 1e-9 for x, y in zip(a["mount_xyz_m"], b["mount_xyz_m"]))
+            rotated = any(abs(x - y) > 1e-9 for x, y in zip(a["mount_rpy_deg"], b["mount_rpy_deg"]))
+            if not moved and not rotated:
+                continue
+            change = "moved_and_rotated" if moved and rotated else "moved" if moved else "rotated"
+        else:
+            change = "added" if b else "removed"
+        part = b or a
+        defs = definitions["part_defs"].get(part["kind"])
+        row = dict(part_id=pid, kind=part["kind"], label=part["label"], change=change,
+                   from_xyz_m=[r4(v) for v in a["mount_xyz_m"]] if a else None,
+                   to_xyz_m=[r4(v) for v in b["mount_xyz_m"]] if b else None,
+                   delta_xyz_m=None, delta_xyz_mm=None, distance_mm=None,
+                   from_rpy_deg=[r4(v) for v in a["mount_rpy_deg"]] if a else None,
+                   to_rpy_deg=[r4(v) for v in b["mount_rpy_deg"]] if b else None, delta_rpy_deg=None,
+                   half_extents_m=list(defs["half_extents_m"]) if defs else None)
+        if a and b:
+            delta = [y - x for x, y in zip(a["mount_xyz_m"], b["mount_xyz_m"])]
+            row.update(delta_xyz_m=[r4(v) for v in delta], delta_xyz_mm=[round(v * 1000, 1) + 0. for v in delta],
+                       distance_mm=round(math.hypot(*delta) * 1000, 1) + 0.,
+                       delta_rpy_deg=[r4(y - x) for x, y in zip(a["mount_rpy_deg"], b["mount_rpy_deg"])])
+        diffs.append(row)
+    cog_a, cog_b = before["budget"]["cog_xyz_m"], after["budget"]["cog_xyz_m"]
+    shift = round(math.dist(cog_a, cog_b) * 1000, 1) + 0.
+    return dict(schema="musubi.studio.rev-diff/1", has_diff=bool(diffs) or shift > 0, from_rig_id=before["rig_id"],
+                to_rig_id=after["rig_id"], from_revision=before.get("revision_num", 1),
+                to_revision=after.get("revision_num", 1), part_diffs=diffs,
+                cog_diff=dict(from_xyz_m=[r4(v) for v in cog_a], to_xyz_m=[r4(v) for v in cog_b], delta_mm=shift))
+
+
+def build_run_comparison(run, before):
+    """Drift verdicts only between two flights. Static checks never count as better or worse."""
+    static = is_static_check(run)
+    travel = travel_distance(run["frames"])
+    before_kind = None if before is None else run_kind(before)
+    to_gap = run["summary"]["max_divergence_m"]
+    row = dict(schema="musubi.studio.run-comparison/1", run_kind="static_check" if static else "flight",
+               is_static_check=static, travel_distance_m=r4(travel),
+               compared_run_id=None if before is None else before["run_id"], compared_run_kind=before_kind,
+               comparable_drift=False, from_max_divergence_m=None, to_max_divergence_m=None, delta_divergence_m=None)
+    if static:
+        return row | dict(status="STATIC_CHECK", badge_label="STATIC CHECK",
+                          reason=f"Static inspection / bench run ({travel:.2f} m travel) is excluded from flight "
+                                 "trajectory drift comparison.")
+    row["to_max_divergence_m"] = to_gap
+    if before is None:
+        return row | dict(status="FLIGHT_SINGLE", badge_label="FLIGHT · NO BASELINE",
+                          reason="No earlier flight run to compare trajectory drift against.")
+    if before_kind == "static_check":
+        return row | dict(status="BASELINE_STATIC", badge_label="BASELINE STATIC",
+                          reason="The selected baseline is a static check, so trajectory drift is not comparable.")
+    from_gap = before["summary"]["max_divergence_m"]
+    delta = to_gap - from_gap
+    status = "UNCHANGED" if abs(delta) <= UNCHANGED_DRIFT_M else "IMPROVED" if delta < 0 else "REGRESSED"
+    return row | dict(status=status, badge_label=status, comparable_drift=True, from_max_divergence_m=from_gap,
+                      delta_divergence_m=r4(delta),
+                      reason=f"Maximum divergence {from_gap:g} m -> {to_gap:g} m between two flight runs.")
 
 
 def brief(run, directory, part_id=None, event_id=None):
@@ -152,7 +253,9 @@ class StudioStore:
     @staticmethod
     def entry(run):
         row = {k: run[k] for k in ("run_id", "title", "subtitle", "verdict", "source", "created_at_ms")}
-        return row | dict(chassis=run["rig"]["chassis"], rig_id=run["rig"]["rig_id"])
+        static = is_static_check(run)
+        return row | dict(chassis=run["rig"]["chassis"], rig_id=run["rig"]["rig_id"],
+                          run_kind="static_check" if static else "flight", is_static_check=static)
 
     def _read(self, index, run_id):
         ident(run_id)
@@ -180,9 +283,29 @@ class StudioStore:
             run["pre_arm"] = pre_arm(run["source"], static, run["events"], run["frames"])
         return run
 
+    def _static_entry(self, index, entry):
+        if "is_static_check" in entry:
+            return entry["is_static_check"]
+        return is_static_check(self._read(index, entry["run_id"]))
+
+    def _parent_rig(self, rig_id, definitions):
+        if not rig_id:
+            return None
+        try:
+            path = self.rig_path(rig_id)
+            if not path.exists():
+                return None
+            rig = load(path)
+            return rig if "budget" in rig else normalize_rig(rig, asset_catalog=definitions)
+        except (ValueError, OSError, KeyError):
+            return None
+
     def _get(self, index, run_id):
         run = self._read(index, run_id)
         run.pop("iteration_diff", None)
+        for key in ATTACHED:
+            run.pop(key, None)
+        static = is_static_check(run)
         compare = index["compare_run_id"] if run_id == index["active_run_id"] else None
         compare = compare or run.get("compare_run_id") or run.get("baseline_run_id")
         parent = run["rig"].get("parent_rig_id")
@@ -192,11 +315,33 @@ class StudioStore:
                     continue
                 if entry.get("rig_id") == parent or ("rig_id" not in entry and
                     self._read(index, entry["run_id"])["rig"]["rig_id"] == parent):
+                    # A flight on a new revision compares against earlier flights, never a bench check.
+                    if not static and self._static_entry(index, entry):
+                        continue
                     compare = entry["run_id"]
                     break
-        if compare:
-            run["iteration_diff"] = iteration_diff(self._read(index, compare), run)
+        before = self._read(index, compare) if compare else None
+        if before is not None:
+            run["iteration_diff"] = iteration_diff(before, run)
+        self._attach(run, before)
         return run
+
+    def _attach(self, run, before):
+        definitions = catalog(self.root)
+        rig = run["rig"]
+        parent = self._parent_rig(rig.get("parent_rig_id"), definitions)
+        audit = run.get("param_audit")
+        drc = run_drc(rig, asset_catalog=definitions, param_audit=audit)
+        qgc = build_qgc_diff(rig, asset_catalog=definitions, prev_rig=parent,
+                             active_stack=(audit or {}).get("detected_stack", "px4"))
+        rev = build_rev_diff(parent or (before["rig"] if before is not None else None), rig, asset_catalog=definitions)
+        comparison = build_run_comparison(run, before)
+        run.update(drc_report=drc, qgc_diff=qgc, rev_diff=rev,
+                   bench_sheet=build_bench_sheet(rig, asset_catalog=definitions, qgc_diff=qgc, drc_report=drc),
+                   run_comparison=comparison, human_signoff_checklist=build_human_signoff(rig, qgc, rev))
+        if run.get("iteration_diff"):
+            run["iteration_diff"].update(comparison_status=comparison["status"],
+                                         comparable_drift=comparison["comparable_drift"])
 
     def get(self, run_id=None):
         with self.lock():
@@ -303,7 +448,12 @@ class StudioStore:
         return notes[-1]
 
     def export(self, target="ardupilot", run_id=None):
-        return export_rig_config(self.get(run_id)["rig"], target, asset_catalog=catalog(self.root))
+        definitions = catalog(self.root)
+        rig = self.get(run_id)["rig"]
+        # Safe patches diff against the previous rig revision, as in run["qgc_diff"].
+        prev = (self._parent_rig(rig.get("parent_rig_id"), definitions)
+                if isinstance(target, str) and target.endswith("_patch") else None)
+        return export_rig_config(rig, target, asset_catalog=definitions, prev_rig=prev)
 
     def audit(self, param_text, run_id=None, record_run=False):
         with self.lock():

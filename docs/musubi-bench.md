@@ -29,14 +29,15 @@ Either process accepts an explicit `--studio-dir DIR`. Without a configured dire
 | `musubi_scaffold_uxv_asset` | Creates an editable chassis or part manifest. |
 | `musubi_check_uxv_asset` | Checks a manifest or inspects a saved rig. |
 | `musubi_record_run` | Takes a title and JSON frame list. Evaluates recorded poses against the supplied or last composed rig and optional baseline. |
-| `musubi_export_rig_config` | Exports FRD controller parameters or a FLU robot model. |
+| `musubi_export_rig_config` | Exports FRD controller parameters, safe QGC diff patches (`px4_patch`, `ardupilot_patch`) or a FLU robot model. |
+| `musubi_run_drc` | Runs the six deterministic UxV ERC/DRC checks (including GNSS sky-cone occlusion and compass magnetic keep-out) on the selected or composed rig. |
 | `musubi_audit_fc_params` | Compares saved parameters against a selected rig and optionally records findings. |
 | `musubi_analyze_flight_log` | Imports a local capture with optional rig binding and baseline comparison. |
 | `musubi_inspect_run` | Returns the diagnosis, agent brief and verification command for a selected run or the active run. |
 
 Body axes point forward, left and up. Local world axes point east, north and up. Positions use meters and mount angles use roll, pitch and yaw in degrees. A camera at pitch −30° looks downward. An IMU at yaw +90° points left.
 
-Both the state and metadata endpoints return `asset_catalog`. Its `chassis_defs` and `part_defs` map slugs to manifests, including overrides under the session's `catalog/chassis` and `catalog/parts` directories. The rig uses its chassis's default span unless you supply `chassis_span_m`. [Build a UXV asset](build-a-uxv-asset.md)
+Both the state and metadata endpoints return `asset_catalog`. Its `chassis_defs` and `part_defs` map slugs to manifests, including overrides under the session's `catalog/chassis` and `catalog/parts` directories. The rig uses its chassis's default span unless you supply `chassis_span_m`. [Build a UxV asset](build-a-uxv-asset.md) · [QGroundControl and Mission Planner workflow](qgc-workflow.md)
 
 Every run carries a `comparison` with track labels, a delta label and a measurement basis. The two quadrotor samples use `sensor_cross_check` for the fused barometer and port GNSS versus the starboard receiver. The rover fixture uses `sim_ground_truth` for a prescribed physics path versus an estimator. The boat uses `command_vs_estimate` for a reconstructed track versus a dead-reckoned hold. Node fixes, static inspections and single-stream captures use `single_observation`. Paired captures on a bound rig identify both streams and their common coordinate basis. The brief describes each source and reports separation only for a two-track comparison.
 

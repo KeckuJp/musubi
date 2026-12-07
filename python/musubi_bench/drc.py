@@ -1,0 +1,400 @@
+"""Headless UxV ERC/DRC: deterministic design-rule checks over one assembled rig.
+
+The report is advisory evidence for a human. It reads the rig only and never approves a
+parameter write, a reboot or a physical bench check on anyone's behalf.
+"""
+
+from copy import deepcopy
+import math
+
+from .catalog_loader import catalog, rotation_rows
+from .fc_params import rotation_code, uart_allocations
+from .spatial import inspect_mounts
+
+SCHEMA = "musubi.uxv.drc/1"
+CLI_COMMAND = "PYTHONPATH=python python3 -m musubi_bench.cli --drc --json"
+RULES = (
+    ("rotor_mount_clearance", "clearance", "Rotor & mount clearance"),
+    ("mass_cog_thrust", "balance", "Mass, CoG & hover thrust margin"),
+    ("bus_port_conflict", "ports", "UART / I2C / CAN port & address allocation"),
+    ("frame_param_completeness", "fc_sync", "FLU <-> FRD transform & parameter completeness"),
+    ("sensor_fov_occlusion", "occlusion", "GNSS sky cone & sensor FOV occlusion"),
+    ("compass_magnetic_keepout", "emi_keepout", "Compass x high-current magnetic keep-out"),
+)
+OVERLAP_M = 1e-4
+OVERLAP_ERROR_M = .003
+SKY_HALF_ANGLE_DEG, SKY_RANGE_M = 65., .35
+DOWN_RANGE_M, FORWARD_RANGE_M, FORWARD_MAX_HALF_DEG = .30, .35, 45.
+OCCLUSION_FAIL_PCT = 15.
+RAYS = 256
+KEEPOUT_MM, KEEPOUT_WARN_MM = 100., 125.
+HIGH_CURRENT_W = 25.
+
+
+def r4(value):
+    return round(value, 4) + 0.
+
+
+def r1(value):
+    return round(value, 1) + 0.
+
+
+def spec(part, definitions):
+    return definitions["part_defs"][part["kind"]]
+
+
+def half_extents(part, definitions):
+    """Axis-aligned half sizes of the mounted part after its roll, pitch and yaw."""
+    half = spec(part, definitions)["half_extents_m"]
+    rows = rotation_rows(part["mount_rpy_deg"])
+    return [sum(abs(rows[i][j]) * half[j] for j in range(3)) for i in range(3)]
+
+
+def aabb(part, definitions):
+    ext = half_extents(part, definitions)
+    return ([c - e for c, e in zip(part["mount_xyz_m"], ext)], [c + e for c, e in zip(part["mount_xyz_m"], ext)])
+
+
+def rotate(rpy, vector):
+    rows = rotation_rows(rpy)
+    return [sum(rows[i][j] * vector[j] for j in range(3)) for i in range(3)]
+
+
+def unit(vector):
+    norm = math.sqrt(sum(v * v for v in vector)) or 1.
+    return [v / norm for v in vector]
+
+
+def cross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def point_box_distance(point, box):
+    lo, hi = box
+    return math.dist(point, [min(h, max(l, p)) for p, l, h in zip(point, lo, hi)])
+
+
+def ray_box(origin, direction, box, reach):
+    """Entry distance of a ray into a box within reach, or None (slab method)."""
+    near, far = 0., reach
+    for o, d, lo, hi in zip(origin, direction, *box):
+        if abs(d) < 1e-12:
+            if o < lo or o > hi:
+                return None
+            continue
+        a, b = (lo - o) / d, (hi - o) / d
+        if a > b:
+            a, b = b, a
+        near, far = max(near, a), min(far, b)
+        if near > far:
+            return None
+    return near if far > 1e-9 else None
+
+
+def cone_rays(axis, half_angle_deg):
+    """A fixed golden-angle bundle of equal solid-angle rays covering the cone, axis included."""
+    axis = unit(axis)
+    helper = [1., 0., 0.] if abs(axis[0]) < .9 else [0., 1., 0.]
+    u = unit(cross(axis, helper))
+    v = cross(axis, u)
+    low = math.cos(math.radians(half_angle_deg))
+    golden = math.pi * (3. - math.sqrt(5.))
+    rays = []
+    for k in range(RAYS):
+        cos_t = 1. - (k + .5) / RAYS * (1. - low)
+        sin_t = math.sqrt(max(0., 1. - cos_t * cos_t))
+        c, s = math.cos(k * golden) * sin_t, math.sin(k * golden) * sin_t
+        rays.append([cos_t * a + c * x + s * y for a, x, y in zip(axis, u, v)])
+    return rays
+
+
+def violation(rule_id, code, severity, part_id, other, title, detail, hint, **metrics):
+    return dict(rule_id=rule_id, code=code, severity=severity, part_id=part_id, interfering_part_id=other,
+                title=title, detail=detail, fix_hint=hint, metrics=metrics)
+
+
+def clearance_rule(rig, definitions, events):
+    found = []
+    parts = rig["parts"]
+    for e in events:
+        if e["kind"] == "ROTOR_INTERFERENCE":
+            found.append(violation("rotor_mount_clearance", "DRC_ROTOR_STRIKE", "error", e["part_id"], None,
+                                   "Rotor keep-out strike", f"{e['part_id']}: {e['detail']}", e["fix_hint"]))
+    boxes = [(p, aabb(p, definitions)) for p in parts]
+    for i, (a, box_a) in enumerate(boxes):
+        for b, box_b in boxes[i + 1:]:
+            depth = min(min(ha, hb) - max(la, lb) for la, ha, lb, hb in zip(box_a[0], box_a[1], box_b[0], box_b[1]))
+            same = a["mount_xyz_m"] == b["mount_xyz_m"]
+            if depth <= OVERLAP_M and not same:
+                continue
+            severity = "error" if same or depth >= OVERLAP_ERROR_M else "warn"
+            mm = r1(max(depth, 0.) * 1000)
+            found.append(violation("rotor_mount_clearance", "DRC_PART_OVERLAP", severity, a["part_id"], b["part_id"],
+                                   f"Mounted parts overlap ({mm} mm)",
+                                   f"{a['part_id']} and {b['part_id']} bounding boxes intersect by {mm} mm.",
+                                   "Separate the two mounts or add a spacer so the bodies clear each other.",
+                                   overlap_mm=mm))
+    detail = "All mounted parts and support masts clear rotor keep-out zones."
+    return found, detail, dict(rotor_strikes=sum(v["code"] == "DRC_ROTOR_STRIKE" for v in found),
+                               overlap_count=sum(v["code"] == "DRC_PART_OVERLAP" for v in found))
+
+
+def balance_rule(rig, definitions, budget, events):
+    found = []
+    for e in events:
+        if e["kind"] == "THRUST_SHORTFALL":
+            found.append(violation("mass_cog_thrust", "DRC_THRUST_MARGIN", e["severity"], None, None,
+                                   "Low hover thrust margin", e["detail"], e["fix_hint"]))
+        elif e["kind"] == "COG_IMBALANCE":
+            found.append(violation("mass_cog_thrust", "DRC_COG_OFFSET", e["severity"], None, None,
+                                   "Off-center CoG", e["detail"], e["fix_hint"]))
+    ratio = budget["thrust_to_weight"]
+    metrics = dict(total_mass_g=r1(budget["total_mass_g"]),
+                   thrust_to_weight=None if ratio is None else round(ratio, 2),
+                   cog_offset_mm=r1(budget["cog_offset_xy_m"] * 1000), cog_limit_mm=r1(budget["cog_limit_m"] * 1000))
+    margin = "no vertical lift" if ratio is None else f"thrust/weight {ratio:.2f}"
+    detail = (f"Total {metrics['total_mass_g']:g} g, {margin}, CoG XY offset {metrics['cog_offset_mm']:g} mm "
+              f"within {metrics['cog_limit_mm']:g} mm.")
+    return found, detail, metrics
+
+
+def ports_rule(rig, definitions, events):
+    found = []
+    for e in events:
+        if e["kind"] == "MOUNT_WARNING" and "wiring destination" in e["detail"]:
+            found.append(violation("bus_port_conflict", "DRC_UNWIRED_SENSOR", "warn", e["part_id"], None,
+                                   "Sensor has no wiring destination", f"{e['part_id']} has no connected_to host.",
+                                   "Set connected_to and binding for the sensor."))
+    conflicts = uart_allocations(rig, definitions)["port_conflicts"]
+    for c in conflicts:
+        code = "DRC_PORT_EXHAUSTED" if c["kind"] == "port_exhausted" else "DRC_PORT_CONFLICT"
+        ids = c["part_ids"]
+        found.append(violation("bus_port_conflict", code, "error", ids[0], c["host_id"] if len(ids) == 1 else ids[1],
+                               "Host bus capacity exceeded" if code == "DRC_PORT_EXHAUSTED" else "Port or address collision",
+                               c["detail"], "Move one device to a free port, address or bus.",
+                               conflict_kind=c["kind"]))
+    detail = "Wiring fits host ports with no UART, I2C or URI collision."
+    return found, detail, dict(conflict_count=len(conflicts),
+                               unwired_count=sum(v["code"] == "DRC_UNWIRED_SENSOR" for v in found))
+
+
+def frame_rule(rig, definitions, events, param_audit):
+    found = []
+    for p in rig["parts"]:
+        if p["kind"] in ("flight_controller", "imu"):
+            try:
+                rotation_code(p)
+            except ValueError as exc:
+                found.append(violation("frame_param_completeness", "DRC_BOARD_ROTATION", "error", p["part_id"], None,
+                                       "No standard FRD board rotation", str(exc),
+                                       "Mount the board at a 45 or 90 degree step the controller can express."))
+    for e in events:
+        if e["kind"] == "MOUNT_WARNING" and "sideways" in e["detail"]:
+            found.append(violation("frame_param_completeness", "DRC_IMU_SIDEWAYS", "warn", e["part_id"], None,
+                                   "IMU forward axis points sideways", e["detail"], e["fix_hint"]))
+    cage = rig["safety_cage"]
+    bounds = cage["bounds_m"]
+    radius = min(v for axis in "xy" for v in (-bounds[axis][0], bounds[axis][1]))
+    if cage["enabled"] and (radius <= 0 or bounds["z"][1] <= 0):
+        found.append(violation("frame_param_completeness", "DRC_CAGE_LIMIT", "warn", None, None,
+                               "Cage not expressible as a home-centered geofence",
+                               "The enabled cage needs a positive radius and ceiling around home.",
+                               "Include the takeoff point inside the cage bounds."))
+    metrics = dict(param_audit=param_audit is not None)
+    if param_audit is not None:
+        metrics.update(detected_stack=param_audit["detected_stack"], checked_count=param_audit["checked_count"],
+                       complete=param_audit["complete"])
+        for f in param_audit["findings"]:
+            found.append(violation("frame_param_completeness", "DRC_PARAM_MISMATCH", f["severity"], f["part_id"], None,
+                                   f["title"], f["detail"], f["fix_hint"], parameter=f["parameter"],
+                                   reboot_required=bool(f.get("reboot_required"))))
+        if param_audit["passed"] and not param_audit["complete"]:
+            found.append(violation("frame_param_completeness", "DRC_PARAM_INCOMPLETE", "warn", None, None,
+                                   "Saved parameters cover only part of the rig",
+                                   "The saved parameters do not include every rig-derived key.",
+                                   "Compare a full parameter backup with the rig."))
+    detail = "FC/IMU rotations map to standard FRD board codes and the cage is expressible."
+    if param_audit is None:
+        detail += " No saved parameters audited yet."
+    return found, detail, metrics
+
+
+def cone_specs(part, definitions):
+    """Sensor cones for one part: (kind, origin offset, base axis, half angle, range)."""
+    row = spec(part, definitions)
+    half = row["half_extents_m"]
+    volume = row["sensor_volume"] or {}
+    fov = part["fov_deg"] if part["fov_deg"] is not None else volume.get("default_fov_deg")
+    if part["kind"] in ("gnss", "rtk_antenna"):
+        return ("sky_cone", [0., 0., half[2]], [0., 0., 1.], SKY_HALF_ANGLE_DEG, SKY_RANGE_M)
+    if part["kind"] == "optical_flow" or volume.get("kind") == "downward_beam":
+        return ("downward_cone", [0., 0., -half[2]], [0., 0., -1.], fov / 2 if fov else 21., DOWN_RANGE_M)
+    if volume.get("kind") in ("frustum", "cone"):
+        angle = min(fov / 2, FORWARD_MAX_HALF_DEG) if fov else FORWARD_MAX_HALF_DEG
+        return ("frustum", [half[0], 0., 0.], [1., 0., 0.], angle, FORWARD_RANGE_M)
+    return None
+
+
+def occlusion_rule(rig, definitions):
+    found, cones = [], []
+    parts = rig["parts"]
+    boxes = {p["part_id"]: aabb(p, definitions) for p in parts}
+    for p in parts:
+        cone = cone_specs(p, definitions)
+        if cone is None:
+            continue
+        kind, offset, base, angle, reach = cone
+        rpy = p["mount_rpy_deg"]
+        # The origin sits on the unrotated face; only the axis follows the mount rotation.
+        origin = [c + o for c, o in zip(p["mount_xyz_m"], offset)]
+        axis = unit(rotate(rpy, base))
+        near = [(pid, box) for pid, box in boxes.items()
+                if pid != p["part_id"] and point_box_distance(origin, box) <= reach]
+        hits = {}
+        rays = cone_rays(axis, angle)
+        for ray in rays:
+            best = None
+            for pid, box in near:
+                t = ray_box(origin, ray, box, reach)
+                if t is not None and (best is None or t < best[0]):
+                    best = (t, pid)
+            if best:
+                hits[best[1]] = hits.get(best[1], 0) + 1
+        pct = r1(100. * sum(hits.values()) / len(rays))
+        status = "fail" if pct > OCCLUSION_FAIL_PCT else "warn" if pct > 0 else "pass"
+        ranked = sorted(hits, key=lambda pid: (-hits[pid], pid))
+        cones.append(dict(part_id=p["part_id"], kind=kind, origin_xyz_m=[r4(v) for v in origin],
+                          axis_xyz=[r4(v) for v in axis], half_angle_deg=r1(angle), range_m=reach, status=status,
+                          occlusion_pct=pct, occluding_parts=ranked))
+        if ranked:
+            label = dict(sky_cone="GNSS sky cone", downward_cone="Downward sensor cone", frustum="Sensor FOV")[kind]
+            where = dict(sky_cone="upper sky cone", downward_cone="downward beam", frustum="field of view")[kind]
+            hint = dict(sky_cone="Raise GNSS mast or relocate occluding payload outside upper sky cone.",
+                        downward_cone="Move the occluding part out of the downward beam or relocate the sensor.",
+                        frustum="Move the occluding part out of the sensor field of view.")[kind]
+            found.append(violation("sensor_fov_occlusion", "DRC_SENSOR_OCCLUSION",
+                                   "error" if status == "fail" else "warn", p["part_id"], ranked[0],
+                                   f"{label} occluded ({pct}%)",
+                                   f"{', '.join(ranked)} intersects {p['part_id']} {where} ({pct}% occluded).",
+                                   hint, occlusion_pct=pct))
+    worst = max((c["occlusion_pct"] for c in cones), default=0.)
+    detail = f"{len(cones)} sensor cone(s) clear of mounted parts (max occlusion {worst}%)."
+    if not cones:
+        detail = "No GNSS sky cone or sensor field of view to test."
+    return found, detail, dict(max_occlusion_pct=worst, cone_count=len(cones)), cones
+
+
+def high_current(part, definitions):
+    row = spec(part, definitions)
+    binding = (part["binding"] or "").lower()
+    return (part["kind"] == "battery" or row["bus_kind"] == "power" or binding.startswith(("power://", "smbus://"))
+            or part.get("power_w", row["power_w"]) >= HIGH_CURRENT_W)
+
+
+def keepout_rule(rig, definitions):
+    found, zones = [], []
+    parts = rig["parts"]
+    sources = [p for p in parts if high_current(p, definitions)]
+    external = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna")]
+    internal = [p for p in parts if p["kind"] in ("flight_controller", "imu")]
+    measured = []
+    for p in external + internal:
+        role = ("external_gnss_mag" if p in external else
+                "internal_fc_mag_backup" if external else "internal_fc_mag")
+        center = p["mount_xyz_m"]
+        nearest = min(((point_box_distance(center, aabb(s, definitions)), s["part_id"]) for s in sources
+                       if s["part_id"] != p["part_id"]), default=None)
+        distance, source = nearest if nearest else (None, None)
+        mm = None if distance is None else r1(distance * 1000)
+        status = "pass"
+        if role != "internal_fc_mag_backup" and mm is not None:
+            measured.append(mm)
+            status = "fail" if mm < KEEPOUT_MM else "warn" if mm < KEEPOUT_WARN_MM else "pass"
+        zones.append(dict(compass_part_id=p["part_id"], compass_role=role, center_xyz_m=[r4(v) for v in center],
+                          keepout_radius_m=KEEPOUT_MM / 1000, keepout_radius_mm=KEEPOUT_MM, nearest_source_id=source,
+                          measured_distance_m=None if distance is None else r4(distance),
+                          measured_distance_mm=mm, status=status))
+        if status != "pass":
+            found.append(violation("compass_magnetic_keepout", "DRC_MAG_KEEPOUT",
+                                   "error" if status == "fail" else "warn", p["part_id"], source,
+                                   f"Compass keep-out violated ({mm} mm < {KEEPOUT_WARN_MM:g} mm)",
+                                   f"{source} is {mm} mm from the {p['part_id']} magnetometer "
+                                   f"(keep-out {KEEPOUT_MM:g} mm, margin {KEEPOUT_WARN_MM:g} mm).",
+                                   "Move the compass or GNSS mast, or route battery and ESC leads at least "
+                                   f"{KEEPOUT_WARN_MM:g} mm away.", measured_distance_mm=mm))
+    least = min(measured, default=None)
+    if not zones:
+        detail = "No magnetometer modeled."
+    elif least is None:
+        detail = "No high-current source near an active magnetometer."
+    else:
+        detail = f"Active magnetometers clear high-current sources (min {least} mm, keep-out {KEEPOUT_MM:g} mm)."
+    return found, detail, dict(keepout_radius_mm=KEEPOUT_MM, min_measured_mm=least), zones
+
+
+def run_drc(rig, *, asset_catalog=None, param_audit=None):
+    """Evaluate the six agent DRC rules in fixed order. Same rig, same bytes."""
+    definitions = asset_catalog if asset_catalog is not None else catalog()
+    copy = deepcopy(rig)
+    _, events = inspect_mounts(copy, definitions)
+    results = [clearance_rule(copy, definitions, events), balance_rule(copy, definitions, copy["budget"], events),
+               ports_rule(copy, definitions, events), frame_rule(copy, definitions, events, param_audit)]
+    found, detail, metrics, cones = occlusion_rule(copy, definitions)
+    results.append((found, detail, metrics))
+    found, detail, metrics, zones = keepout_rule(copy, definitions)
+    results.append((found, detail, metrics))
+    order = [p["part_id"] for p in copy["parts"]]
+    rules, violations = [], []
+    for (rule_id, category, label), (found, detail, metrics) in zip(RULES, results):
+        severity = "error" if any(v["severity"] == "error" for v in found) else "warn" if found else "ok"
+        status = dict(error="fail", warn="warn", ok="pass")[severity]
+        if found:
+            detail = " ".join(dict.fromkeys(v["detail"] for v in found))
+        affected = {v[k] for v in found for k in ("part_id", "interfering_part_id")} & set(order)
+        rules.append(dict(rule_id=rule_id, category=category, label=label, status=status, severity=severity,
+                          detail=detail, affected_parts=[pid for pid in order if pid in affected], metrics=metrics))
+        violations.extend(found)
+    errors = sum(v["severity"] == "error" for v in violations)
+    passed = not errors
+    return dict(schema=SCHEMA, rig_id=rig["rig_id"], revision_num=rig.get("revision_num", 1), chassis=rig["chassis"],
+                passed=passed, exit_code=0 if passed else 1,
+                summary=dict(error_count=errors, warn_count=sum(v["severity"] == "warn" for v in violations),
+                             pass_count=sum(r["status"] == "pass" for r in rules), total_rules=len(rules)),
+                cli_command=CLI_COMMAND, rules=rules, violations=violations,
+                overlays=dict(fov_cones=cones, magnetic_keepouts=zones))
+
+
+def build_human_signoff(rig, qgc_diff, rev_diff):
+    """The checklist only a person may complete. Agents never pre-check or approve it."""
+    moves = len(rev_diff["part_diffs"]) if rev_diff and rev_diff.get("has_diff") else 0
+    geometry = (f"Inspect 3D ghost wireframe and movement delta vectors ({moves} part change(s) from "
+                f"Rev {rev_diff['from_revision']} to Rev {rev_diff['to_revision']})." if moves else
+                "Inspect 3D ghost wireframe and movement delta vectors.")
+    reboot = bool(qgc_diff and qgc_diff.get("reboot_required"))
+    params = ", ".join(qgc_diff["reboot_params"]) if reboot else "none"
+    return dict(
+        schema="musubi.studio.human-signoff/1", status="HUMAN_REVIEW_REQUIRED", agent_auto_pass_allowed=False,
+        authority_note=("Exclusive human sign-off. Agents resolve Agent ERC/DRC items above and must never "
+                        "auto-approve QGC parameter writes, reboots, or physical bench checks."),
+        sections=[
+            dict(id="rev_geometry_intent", title="Rev N -> Rev N+1 3D Placement Intent", requires_reboot=False,
+                 summary=geometry,
+                 items=[dict(id="confirm_3d_moves",
+                             label="3D placement & rotation deltas match mechanical design intent", checked=False)]),
+            dict(id="qgc_param_reboot", title="QGC Safe Patch & Reboot Approval", requires_reboot=reboot,
+                 summary=("Verify parameter diff table, UART mapping, and [REBOOT REQUIRED] flags "
+                          f"(reboot: {params})."),
+                 items=[dict(id="confirm_qgc_diff",
+                             label="Approve QGC diff patch (existing calibration/RC/PID preserved)", checked=False),
+                        dict(id="confirm_fc_reboot",
+                             label="Acknowledge [REBOOT REQUIRED] parameters and FC reboot in QGC", checked=False)]),
+            dict(id="physical_bench_props_off", title="Physical Bench & Props-Off Check", requires_reboot=False,
+                 summary="Verify caliper offsets, wiring slack, anti-vibration mount, and attitude signs.",
+                 items=[dict(id="caliper_dims", label="Caliper X/Y/Z offsets match 1-Page Bench Sheet (+/- 5 mm)",
+                             checked=False),
+                        dict(id="wiring_antivib",
+                             label="Wiring slack, connector locks & FC anti-vibration pad checked", checked=False),
+                        dict(id="props_off_tilt_heading",
+                             label="Props OFF: Nose up = Pitch +, Right bank = Roll +, NED/ENU heading aligned",
+                             checked=False)]),
+        ])
