@@ -31,6 +31,8 @@ const S = {
   // UxV review inspector: Agent ERC/DRC (automated) vs Human Sign-Off (browser-only state).
   review: null, reviewKey: '', runsCollapsed: false, drcPanelOpen: false, qgcStack: null, qgcGuideOpen: false,
   subOpen: { rev: null, qgc: true, bench: true }, rigExports: new Map(), humanChecked: new Map(), copiedKey: '', benchOpen: false,
+  // The last .params file read in this tab, so "Reconstruct 3D Rig" is one click after an audit.
+  lastParamFile: null,
 };
 const NOTE_MAX = 280;
 
@@ -205,7 +207,7 @@ function applyState(st) {
       S.intro = h.event_id;
     }
     setPlaying(false);
-    setMode('world', { snap: S.first });
+    setMode(run.source === 'rig_inspection' ? 'inspect' : 'world', { snap: true });
     S.first = false;
   }
   tl.setRun(run, frames(), run.rig?.safety_cage?.max_divergence_m, S.cmp.hasSec);
@@ -441,6 +443,7 @@ function closedLoopHtml(run) {
   return drcPanelHtml(drc, { bv, pv, checksOpen, layers: viewLayers(), collapsible: !inspect, copied: S.copiedKey === 'drc' })
     + signoffPanelHtml(so, rev, qgc, benchSheetView(run, S.catalog, qgc), {
       open, layers: S.layers, inspect: S.mode === 'inspect', guideOpen: S.qgcGuideOpen, busy: S.exportBusy, copiedKey: S.copiedKey, exports: EXPORTS,
+      lastParam: S.lastParamFile?.name || '',
     })
     + iter;
 }
@@ -814,7 +817,7 @@ function setMode(m, o = {}) {
         if (Math.hypot(mp[0], mp[1]) > span * 0.12) yaw = heading(f) + Math.atan2(mp[1], mp[0]);
         d = clamp(span * 1.25, 0.55, 2.4);
       }
-      cam.set({ dist: d, pitch: 0.48, yaw }, o.snap);
+      cam.set({ target: f.real_xyz_m, dist: d, pitch: 0.48, yaw }, o.snap);
     }
   }
   renderTop();
@@ -1057,6 +1060,8 @@ $('card').addEventListener('click', (e) => {
     renderCard();
   }
   else if (b.dataset.act === 'patch') downloadPatch();
+  else if (b.dataset.act === 'reconstructPick') pickReconstruct();
+  else if (b.dataset.act === 'reconstructLast') reconstructParams(S.lastParamFile);
   else if (b.dataset.act === 'guide') { S.qgcGuideOpen = !S.qgcGuideOpen; renderCard(); }
   else if (b.dataset.act === 'bench') openBench();
   else if (b.dataset.layerChip) setLayer(b.dataset.layerChip, !S.layers[b.dataset.layerChip]);
@@ -1109,18 +1114,57 @@ async function auditParams(file) {
   } catch (e) {
     toast(e?.message || 'Parameter audit failed', 'err');
   }
+  rememberParams(file);
 }
+function rememberParams(file) {
+  S.lastParamFile = file;
+  if (S.run) renderCard();
+}
+// Zero-authoring import: the server rebuilds chassis, board rotation, GNSS lever arms, ports and
+// geofence from the backup, saves the rig as the next revision and runs Agent ERC/DRC on it.
+async function reconstructParams(file) {
+  if (!file) return;
+  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
+  if (!PARAMS.test(file.name)) { toast('Choose a .param or .params file to reconstruct a rig', 'err'); return; }
+  if (file.size > 1024 * 1024) { toast('Parameter file is larger than 1 MiB', 'err'); return; }
+  toast(`Reconstructing a 3D rig from ${file.name}…`);
+  try {
+    const res = await api.rigReconstruct(await file.text(), file.name);
+    const st = stateOf(res);
+    if (st) applyState(st);
+    S.lastParamFile = file;
+    S.sel = null;
+    setMode('inspect');
+    renderCard();
+    const slug = res?.reconstruction?.chassis || st?.active_run?.rig?.chassis || '';
+    const chassis = slug ? chassisLabel(slug, S.catalog?.chassis_defs?.[slug]).toLowerCase() : 'UxV';
+    toast(`Reconstructed ${chassis} rig from ${file.name} — Agent ERC/DRC updated`);
+  } catch (e) {
+    toast(e?.message || 'Rig reconstruction failed', 'err');
+  }
+}
+function pickReconstruct() {
+  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
+  $('reconstructInput').click();
+}
+// The bundled sample and capture-only rigs are not the builder's own, so a dropped backup rebuilds a rig.
+const unauthoredRig = () => ['studio', 'log'].includes(S.run?.rig?.authored_by);
 function upload(file) {
   if (!file) return;
   if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
   if (!ACCEPT.test(file.name)) { toast('Unsupported file type — use .tlog .bin .ulg .nc .jsonl .raw .param or .params', 'err'); return; }
-  if (PARAMS.test(file.name)) { auditParams(file); return; }
+  if (PARAMS.test(file.name)) {
+    if (unauthoredRig()) reconstructParams(file);
+    else auditParams(file);
+    return;
+  }
   if (file.size > 32 * 1024 * 1024) { toast('Log is larger than 32 MiB', 'err'); return; }
   toast(`Parsing ${file.name}…`);
   act(api.drop(file), `Loaded ${file.name}`);
 }
 $('dropBtn').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', (e) => { upload(e.target.files?.[0]); e.target.value = ''; });
+$('reconstructInput').addEventListener('change', (e) => { reconstructParams(e.target.files?.[0]); e.target.value = ''; });
 let dragDepth = 0;
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('dropzone').hidden = false; });

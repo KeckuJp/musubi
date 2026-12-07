@@ -831,7 +831,8 @@ class AssetCatalogTests(unittest.TestCase):
                     "fixed_wing": (1.8, "air", 1), "vtol": (1.8, "air", 5),
                     "ugv": (.92, "ground", 0), "usv": (1.4, "surface", 0), "rov": (.58, "subsurface", 0)}
         parts = set("compute_box flight_controller gnss rtk_antenna mcu_node camera thermal_gimbal "
-                    "lidar lidar_dome optical_flow sonar imu radio battery".split())
+                    "lidar lidar_dome optical_flow sonar imu radio battery "
+                    "fc_h7_redundant gnss_rtk_dualband lidar_dome_360 rangefinder_laser".split())
         self.assertEqual(set(defs["chassis"]), set(expected))
         self.assertEqual(set(defs["parts"]), parts)
         self.assertEqual(set(defs["part_defs"]), parts)

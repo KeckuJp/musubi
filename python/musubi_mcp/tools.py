@@ -18,8 +18,9 @@ from musubi_bench.asset_builder import check_asset, default_folder, scaffold_sou
 from musubi_bench.catalog_loader import DOMAINS, SLUG, catalog, parse_asset
 from musubi_bench.drc import run_drc
 from musubi_bench.fc_params import audit_fc_params
-from musubi_bench.log_xray import MAX_LOG
+from musubi_bench.log_xray import MAX_LOG, inspect_log
 from musubi_bench.provenance import MODES
+from musubi_bench.rig_reconstruct import reconstruct_rig
 from musubi_bench.spatial import assets, normalize_rig
 from musubi_bench.studio_store import StudioStore
 from musubi_py import MusubiNodeClient
@@ -92,7 +93,15 @@ TOOLS = {
     "musubi_run_drc": tool("Run the headless UxV ERC/DRC on a saved run or a checkout rig JSON file. "
                            "Advisory only; a person signs off parameter writes and bench checks.", {
         "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}}),
+    "musubi_reconstruct_rig": tool("Reconstruct a 3D UxV rig from PX4 .params, ArduPilot .param, or an embedded "
+                                   "flight log and run headless ERC/DRC.", {
+        "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "path": STRING,
+        "save_in_studio": {"type": "boolean"}}),
 }
+CAPTURES = (".bin", ".ulg", ".tlog", ".jsonl", ".csv", ".nc")
+PARAM_FILES = (".param", ".params")
+PARAM_LOGS = (".ulg", ".bin", ".tlog", ".mavlink")
+RECONSTRUCTED = ("detected_stack", "chassis", "parameter_count", "recognized_keys", "notes", "provenance")
 
 
 def validate(name, args):
@@ -127,9 +136,9 @@ def relative(root, value):
     return path
 
 
-def capture_bytes(root, studio, value):
+def capture_bytes(root, studio, value, suffixes=CAPTURES):
     path = relative(root, value)
-    if Path(value).is_absolute() or path.suffix.lower() not in (".bin", ".ulg", ".tlog", ".jsonl", ".csv", ".nc"):
+    if Path(value).is_absolute() or path.suffix.lower() not in suffixes:
         raise ValueError("expected a relative capture filename")
     for base in dict.fromkeys((root, studio)):
         try:
@@ -312,6 +321,24 @@ def scan(root, path, run_conformance=False):
     return report
 
 
+def reconstruct_source(root, studio, args):
+    """Parameter text, or a log's embedded parameters, and the source name for one reconstruction."""
+    if ("param_text" in args) == ("path" in args):
+        raise ValueError("provide param_text or path")
+    if "param_text" in args:
+        return args["param_text"], "fc.params"
+    name = Path(args["path"]).name
+    data = capture_bytes(root, studio, args["path"], PARAM_FILES + PARAM_LOGS)
+    if Path(name).suffix.lower() in PARAM_FILES:
+        if len(data) > LIMIT:
+            raise ValueError("parameter file exceeds 1 MiB")
+        return data.decode("utf-8-sig"), name
+    params = inspect_log(data, name, paired=False)["extracted_params"]
+    if not params:
+        raise ValueError("the log carries no embedded controller parameters")
+    return params, name
+
+
 def call(root, name, args, studio_dir=None):
     validate(name, args)
     if name == "musubi_list_capabilities":
@@ -353,8 +380,22 @@ def call(root, name, args, studio_dir=None):
         rig = normalize_rig(obj, asset_catalog=definitions)
         audit = audit_fc_params(rig, args["param_text"], asset_catalog=definitions) if "param_text" in args else None
         return run_drc(rig, asset_catalog=definitions, param_audit=audit)
+    if name == "musubi_reconstruct_rig":
+        source, filename = reconstruct_source(root, studio_dir, args)
+        if not args.get("save_in_studio", True):
+            # Preview only: nothing is written, so no Studio index is created either.
+            result = reconstruct_rig(source, source_name=filename, asset_catalog=catalog(studio_dir))
+            return {k: result[k] for k in RECONSTRUCTED} | dict(
+                rig_id=result["rig"]["rig_id"], run_id=None, saved_in_studio=False, rig=result["rig"],
+                drc_report=result["drc_report"], param_audit=result["param_audit"])
     store = StudioStore(studio_dir)
     try:
+        if name == "musubi_reconstruct_rig":
+            meta = store.reconstruct(source, filename=filename)["reconstruction"]
+            run = store.get(meta["run_id"])
+            return {k: meta[k] for k in RECONSTRUCTED} | dict(
+                rig_id=meta["rig_id"], run_id=meta["run_id"], revision_num=meta["revision_num"], saved_in_studio=True,
+                rig=run["rig"], drc_report=run["drc_report"], param_audit=run.get("param_audit"))
         if name == "musubi_run_drc":
             run = store.get(args.get("run_id"))
             if "param_text" not in args:

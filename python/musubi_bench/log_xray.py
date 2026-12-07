@@ -19,6 +19,9 @@ from ._mavlink_table import MESSAGES
 from .log_samples import ULOG_MAGIC, crc16
 
 MAX_LOG = 32 * 1024 * 1024
+MAX_PARAMS = 4096
+PARAM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
+MAVLINK_MARKERS = (0xFD, 0xFE)
 
 
 class Track:
@@ -100,7 +103,25 @@ class Report:
         self.systems_lost = {}
         self.current_system = None
         self.first_voltage = {}
+        self.extracted_params = {}
+        self.default_params = set()
 
+    def param(self, key, value, *, default=False):
+        """Keep one decoded controller parameter. Saved defaults never replace a logged value."""
+        if not isinstance(key, str) or not PARAM_NAME.fullmatch(key):
+            return
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return
+        params = self.extracted_params
+        if default and key in params and key not in self.default_params:
+            return
+        if key not in params and len(params) >= MAX_PARAMS:
+            return
+        params[key] = value
+        if default:
+            self.default_params.add(key)
+        else:
+            self.default_params.discard(key)
 
     def position(self, t, lat, lon, alt, source, role=None, group=None):
         try:
@@ -278,26 +299,118 @@ class Report:
             anomalies=self.anomalies,
             timeline_buckets=buckets,
             adapter_handoff=handoff,
+            extracted_params=dict(self.extracted_params),
+            extracted_param_count=len(self.extracted_params),
         )
 
 
-def read_tlog(r):
+def float32_value(value):
+    """The shortest decimal that names the same 32-bit float, so 0.1 stays 0.1."""
+    if not math.isfinite(value):
+        return value
+    packed = struct.pack("<f", value)
+    for digits in range(6, 10):
+        text = f"{value:.{digits}g}"
+        if struct.pack("<f", float(text)) == packed:
+            return float(text)
+    return value
+
+
+# MAV_PARAM_TYPE codes: struct letter of the integer carried in the 4-byte value field.
+MAV_INT_TYPES = {1: "B", 2: "b", 3: "H", 4: "h", 5: "I", 6: "i", 7: "I", 8: "i"}
+
+
+def param_value(payload):
+    """Decode PARAM_VALUE (#22): float param_value, uint16 count, uint16 index, char[16] id, uint8 type.
+
+    Byte-wise encoders (PX4) put integer bits in the float field; C-cast encoders (ArduPilot) send
+    the integer as a float. Integer bits read as NaN, infinity or a tiny subnormal, so those are
+    unpacked again as the declared integer type.
+    """
+    raw, kind = payload[:4], payload[24]
+    (value,) = struct.unpack("<f", raw)
+    key = text_field(payload[8:24])
+    if kind in MAV_INT_TYPES:
+        if not math.isfinite(value) or 0 < abs(value) < 1e-30:
+            letter = MAV_INT_TYPES[kind]
+            value = struct.unpack_from("<" + letter, raw)[0]
+        else:
+            value = round(value)
+    elif kind in (9, 10):
+        value = float32_value(value)
+    else:
+        return key, None
+    return key, value
+
+
+def mavlink_frame_end(data, at):
+    """End offset of the MAVLink frame whose marker byte is at `at`, or None for an incomplete header."""
+    if at >= len(data) or data[at] not in MAVLINK_MARKERS:
+        return None
+    if data[at] == 0xFD:
+        if at + 10 > len(data):
+            return None
+        return at + 12 + data[at + 1] + (13 if data[at + 2] & 1 else 0)
+    if at + 6 > len(data):
+        return None
+    return at + 8 + data[at + 1]
+
+
+def tlog_chain(data):
+    """A timestamped first frame that ends at EOF or right before the next timestamped frame."""
+    end = mavlink_frame_end(data, 8)
+    return end is not None and (end == len(data) or (end + 8 < len(data) and data[end + 8] in MAVLINK_MARKERS))
+
+
+def raw_mavlink(data):
+    """Un-timestamped MAVLink: a checksum-valid first frame followed by EOF or another frame marker."""
+    end = mavlink_frame_end(data, 0)
+    if end is None or end > len(data) or (end < len(data) and data[end] not in MAVLINK_MARKERS):
+        return False
+    v2 = data[0] == 0xFD
+    base = 10 if v2 else 6
+    msgid = int.from_bytes(data[7:10], "little") if v2 else data[5]
+    spec = MESSAGES.get(msgid)
+    if spec is None:
+        # Without a CRC extra, require a second well-formed frame instead.
+        second = mavlink_frame_end(data, end) if end < len(data) else None
+        return second is not None and second <= len(data)
+    crc_pos = base + data[1]
+    return struct.unpack_from("<H", data, crc_pos)[0] == crc16(data[1:crc_pos], spec[2])
+
+
+# Messages whose first field is the sender's time since boot in milliseconds.
+BOOT_MS = frozenset({30, 32, 33, 85})
+
+
+def read_tlog(r, stamped=True):
+    """QGC .tlog records (8-byte big-endian host time + frame) or a raw MAVLink v1/v2 stream."""
     data = r.data
-    r.format = "mavlink_tlog"
-    r.summary["clock_basis"] = "host_received"
+    r.format = "mavlink_tlog" if stamped else "mavlink_raw"
+    r.summary["clock_basis"] = "host_received" if stamped else "unknown"
+    lead = 8 if stamped else 0
     seqs, arrivals, dialects = {}, {}, set()
     pos, prev_us, t = 0, None, 0.0
+    us = None
     intervals = deque(maxlen=32)
+    clock_system = param_system = None
     while pos < len(data):
         r.current_system = None
-        if pos + 9 > len(data):
+        if pos + lead + 1 > len(data):
             break
-        magic = data[pos + 8]
+        magic = data[pos + lead]
         v2 = magic == 0xFD
-        if magic not in (0xFD, 0xFE):
-            r.issue(pos + 8, t, "INVALID_FRAME", "Expected a MAVLink frame marker", "error")
-            return
-        head = pos + 9
+        if magic not in MAVLINK_MARKERS:
+            if stamped:
+                r.issue(pos + 8, t, "INVALID_FRAME", "Expected a MAVLink frame marker", "error")
+                return
+            # Serial captures can hold line noise between frames: resynchronize on the next marker.
+            found = [i for i in (data.find(b"\xfd", pos), data.find(b"\xfe", pos)) if i >= 0]
+            skip = (min(found) if found else len(data)) - pos
+            r.issue(pos, t, "RESYNC", f"Skipped {skip} bytes without a MAVLink frame marker")
+            pos += skip
+            continue
+        head = pos + lead + 1
         base = head + (9 if v2 else 5)
         if base > len(data):
             break
@@ -310,17 +423,18 @@ def read_tlog(r):
         end = crc_pos + 2 + (13 if flags & 1 else 0)
         if end > len(data):
             break
-        us = struct.unpack_from(">Q", data, pos)[0]
-        t = r.time(us)
-        if prev_us is not None and us < prev_us:
-            r.issue(pos, t, "CLOCK_JUMP", "Host receipt timestamp moved backwards")
-        if prev_us is not None and us > prev_us:
-            interval = (us - prev_us) / 1e6
-            if intervals and interval >= 2 and interval > 3 * max(intervals):
-                r.issue(pos, t, "SILENCE_WINDOW", f"All recorded traffic paused for {interval:.3f}s", start_s=t - interval)
-            else:
-                intervals.append(interval)
-        prev_us = us
+        if stamped:
+            us = struct.unpack_from(">Q", data, pos)[0]
+            t = r.time(us)
+            if prev_us is not None and us < prev_us:
+                r.issue(pos, t, "CLOCK_JUMP", "Host receipt timestamp moved backwards")
+            if prev_us is not None and us > prev_us:
+                interval = (us - prev_us) / 1e6
+                if intervals and interval >= 2 and interval > 3 * max(intervals):
+                    r.issue(pos, t, "SILENCE_WINDOW", f"All recorded traffic paused for {interval:.3f}s", start_s=t - interval)
+                else:
+                    intervals.append(interval)
+            prev_us = us
         seqpos = head + (3 if v2 else 1)
         seq, system, component = data[seqpos : seqpos + 3]
         msgid = int.from_bytes(data[seqpos + 3 : base], "little")
@@ -337,7 +451,8 @@ def read_tlog(r):
             expected = crc16(data[head:crc_pos], extra)
             actual = struct.unpack_from("<H", data, crc_pos)[0]
             ok = actual == expected
-            role = {24: "gnss", 33: "flight_controller", 241: "imu", 1: "battery"}.get(msgid, "flight_controller")
+            role = {24: "gnss", 124: "gnss_secondary", 33: "flight_controller", 241: "imu", 1: "battery"}.get(
+                msgid, "flight_controller")
             if not ok:
                 r.issue(
                     crc_pos,
@@ -350,8 +465,21 @@ def read_tlog(r):
             if not v2 and size != size_expected:
                 r.issue(head, t, "SIZE_MISMATCH", f"{name} requires {size_expected} payload bytes", "error")
             valid_size = size > 0 if v2 else size == size_expected
-            if ok and valid_size and msgid in (1, 24, 32, 33, 85, 241, 253):
-                payload = data[base:crc_pos].ljust(size_expected, b"\0")
+            payload = data[base:crc_pos].ljust(size_expected, b"\0") if ok and valid_size else None
+            if payload is not None and not stamped and msgid in BOOT_MS | {2}:
+                boot_ms = struct.unpack_from("<I", payload, 8 if msgid == 2 else 0)[0]
+                if clock_system is None:
+                    clock_system = system
+                if system == clock_system and (msgid != 2 or boot_ms):
+                    t = r.time(boot_ms * 1000)
+                    r.summary["clock_basis"] = "onboard_boot"
+            if payload is not None and msgid == 22 and component == 1:
+                # Autopilot parameters from the first system that reports any.
+                param_system = system if param_system is None else param_system
+                if system == param_system:
+                    key, value = param_value(payload)
+                    r.param(key, value)
+            if payload is not None and msgid in (1, 24, 32, 33, 85, 124, 241, 253):
                 if msgid == 1:
                     mv = struct.unpack_from("<H", payload, 14)[0]
                     remaining = struct.unpack_from("<b", payload, 30)[0]
@@ -373,12 +501,16 @@ def read_tlog(r):
                                     "local" if msgid == 32 else "target", system)
                 elif msgid == 24 and payload[28] < 3:
                     r.subsystem(t, "GNSS_FIX_LOSS", f"Raw GNSS fix type {payload[28]}.", system)
+                elif msgid == 124 and payload[32] < 3:
+                    r.subsystem(t, "GNSS_FIX_LOSS", f"Secondary GNSS fix type {payload[32]}.", system,
+                                target_role="gnss_secondary")
                 else:
                     lat, lon, alt = struct.unpack_from("<iii", payload, 4 if msgid == 33 else 8)
                     r.position(t, lat / 1e7, lon / 1e7, alt / 1000, (sender, msgid),
-                               "fused" if msgid == 33 else "gps", system)
+                               {33: "fused", 24: "gps", 124: "gps2"}[msgid], system)
             if ok and msgid == 2 and size >= 8 and any(data[base : base + 8]):
-                r.summary["clock_basis"] = "host_received + system_time_anchor"
+                r.summary["clock_basis"] = ("host_received + system_time_anchor" if stamped else
+                                            "onboard_boot + system_time_anchor")
         else:
             name, dialect = f"MSGID {msgid} (unqualified)", "UNQUALIFIED"
             r.summary["unqualified_msgids"] += 1
@@ -393,18 +525,20 @@ def read_tlog(r):
             )
         seqs[sender] = seq
         key = system, component, msgid
-        if key in arrivals:
-            prev, cadence = arrivals[key]
-            gap = (us - prev) / 1e6
-            if gap >= 2 and (cadence is None or gap > 3 * cadence):
-                r.issue(pos, t, "ABSENCE_WINDOW", f"{name} from {system}/{component} silent for {gap:.3f}s", start_s=t - gap, channel=(sender, msgid),
-                        target_role={24: "gnss", 241: "imu", 1: "battery"}.get(msgid, "flight_controller"))
-            elif gap > 0:
-                cadence = gap if cadence is None else 0.8 * cadence + 0.2 * gap
-        else:
-            cadence = None
-        if key in arrivals or len(arrivals) < 16384:
-            arrivals[key] = us, cadence
+        # Absence windows need the host receipt clock, which raw streams do not carry.
+        if stamped:
+            if key in arrivals:
+                prev, cadence = arrivals[key]
+                gap = (us - prev) / 1e6
+                if gap >= 2 and (cadence is None or gap > 3 * cadence):
+                    r.issue(pos, t, "ABSENCE_WINDOW", f"{name} from {system}/{component} silent for {gap:.3f}s", start_s=t - gap, channel=(sender, msgid),
+                            target_role={24: "gnss", 124: "gnss_secondary", 241: "imu", 1: "battery"}.get(msgid, "flight_controller"))
+                elif gap > 0:
+                    cadence = gap if cadence is None else 0.8 * cadence + 0.2 * gap
+            else:
+                cadence = None
+            if key in arrivals or len(arrivals) < 16384:
+                arrivals[key] = us, cadence
         pos = end
     if pos < len(data):
         r.issue(pos, t, "TRUNCATED_TAIL", "Incomplete timestamp, frame, checksum or signature", "error")
@@ -447,6 +581,13 @@ def read_bin(r):
                 offset += sizes[char]
             formats[key] = size, text_field(ident), stamp
             gps_fields[key] = layout
+        elif name == "PARM":
+            # Older firmware logs PARM without a time column; read it either way.
+            if clock:
+                at, width, scale = clock
+                t = r.time(int.from_bytes(data[pos + at : pos + at + width], "little") * scale)
+                r.summary["clock_basis"] = "onboard_boot"
+            read_bin_param(r, data, pos, gps_fields[msgid])
         elif clock:
             at, width, scale = clock
             us = int.from_bytes(data[pos + at : pos + at + width], "little") * scale
@@ -465,11 +606,23 @@ def read_bin(r):
         )
 
 
+def read_bin_param(r, data, pos, layout):
+    """PARM rows: char[16] Name and float Value (a trailing Default column is ignored)."""
+    if layout.get("Name", (None,))[0] != "N" or layout.get("Value", (None,))[0] not in ("f", "d"):
+        return
+    at = pos + layout["Name"][1]
+    char, offset = layout["Value"]
+    (value,) = struct.unpack_from("<" + char, data, pos + offset)
+    r.param(text_field(data[at : at + 16]), float32_value(value) if char == "f" else value)
+
+
 def read_bin_fix(r, t, msgid, name, data, pos, layout):
     alt_type, alt_offset = layout.get("Alt", (None, 0))
     if any(layout.get(k, (None,))[0] != "L" for k in ("Lat", "Lng")) or alt_type not in ("f", "e"):
         return
-    instance = data[pos + layout["I"][1]] if layout.get("I", (None,))[0] == "B" else None
+    # ArduPilot 4.4+ logs both receivers in one GPS format with an instance column.
+    column = next((k for k in ("I", "Instance") if layout.get(k, (None,))[0] == "B"), None)
+    instance = data[pos + layout[column][1]] if column else None
     role = "fused" if name == "POS" else "gps2" if name == "GPS2" or instance == 1 else "gps"
     if "Status" in layout:
         if layout["Status"][0] != "B":
@@ -517,26 +670,67 @@ def read_bin_system(r, t, name, data, pos, layout):
             r.subsystem(t, "FC_STATUSTEXT", message)
 
 
-def ulog_layout(form):
-    formats = dict(int8_t="b", uint8_t="B", char="c", bool="?", int16_t="h", uint16_t="H",
-                   int32_t="i", uint32_t="I", float="f", int64_t="q", uint64_t="Q", double="d")
+ULOG_TYPES = dict(int8_t="b", uint8_t="B", char="c", bool="?", int16_t="h", uint16_t="H",
+                  int32_t="i", uint32_t="I", float="f", int64_t="q", uint64_t="Q", double="d")
+ULOG_FIELD = re.compile(r"(\w+)(?:\[(\d{1,6})\])? (\w+)")
+
+
+def ulog_layout(form, nested=None):
+    """Scalar field offsets. Arrays, padding and nested message types are skipped by their size."""
     offset = 0
     layout = {}
     for field in form.split(";"):
-        match = re.fullmatch(r"(\w+)(?:\[(\d{1,6})\])? (\w+)", field.strip())
-        if not match or match[1] not in formats:
+        field = field.strip()
+        if not field:
+            continue
+        match = ULOG_FIELD.fullmatch(field)
+        if not match:
             break
-        fmt = "<" + formats[match[1]]
-        if match[1] == "float" and match[2] == "3" and match[3] == "position":
-            for i, axis in enumerate("xyz"):
-                layout["position_" + axis] = (fmt, offset + 4*i)
-        if not match[2]:
-            layout[match[3]] = (fmt, offset)
-        offset += struct.calcsize(fmt) * int(match[2] or 1)
+        count = int(match[2] or 1)
+        if match[1] in ULOG_TYPES:
+            fmt = "<" + ULOG_TYPES[match[1]]
+            if match[1] == "float" and match[2] == "3" and match[3] == "position":
+                for i, axis in enumerate("xyz"):
+                    layout["position_" + axis] = (fmt, offset + 4*i)
+            if not match[2]:
+                layout[match[3]] = (fmt, offset)
+            size = struct.calcsize(fmt)
+        else:
+            size = nested(match[1]) if nested else None
+            if size is None:
+                break
+        offset += size * count
     return layout
 
 
-def ulog_position(r, topic, ident, t, layout, payload):
+def ulog_sizes(forms):
+    """Byte size of a message type from its format, resolving nested types once."""
+    sizes = {}
+
+    def size(name, depth=0):
+        if name in ULOG_TYPES:
+            return struct.calcsize("<" + ULOG_TYPES[name])
+        if name in sizes:
+            return sizes[name]
+        if name not in forms or depth > 8:
+            return None
+        total = 0
+        for field in forms[name].split(";"):
+            field = field.strip()
+            if not field:
+                continue
+            match = ULOG_FIELD.fullmatch(field)
+            inner = size(match[1], depth + 1) if match else None
+            if inner is None:
+                return None
+            total += inner * int(match[2] or 1)
+        sizes[name] = total
+        return total
+
+    return size
+
+
+def ulog_position(r, topic, ident, t, layout, payload, instance=0):
 
     def value(key):
         fmt, at = layout[key]
@@ -561,9 +755,14 @@ def ulog_position(r, topic, ident, t, layout, payload):
         return
     if topic not in ("vehicle_global_position", "vehicle_gps_position", "sensor_gps"):
         return
-    role = "fused" if topic == "vehicle_global_position" else "gps"
+    # Multi-instance receivers: instance 0 is the primary GNSS and instance 1 the secondary.
+    if topic == "vehicle_global_position":
+        role = "fused" if instance == 0 else None
+    else:
+        role = {0: "gps", 1: "gps2"}.get(instance)
     if "fix_type" in layout and value("fix_type") < 3:
-        r.subsystem(t, "GNSS_FIX_LOSS", f"{topic} fix type {value('fix_type')}.")
+        r.subsystem(t, "GNSS_FIX_LOSS", f"{topic} fix type {value('fix_type')}.",
+                    target_role="gnss_secondary" if role == "gps2" else None)
         return
     if {"latitude_deg", "longitude_deg", "altitude_msl_m"} <= layout.keys():
         r.position(t, value("latitude_deg"), value("longitude_deg"), value("altitude_msl_m"), ident, role)
@@ -571,6 +770,23 @@ def ulog_position(r, topic, ident, t, layout, payload):
         scale = 1e7 if layout["lat"][0] == "<i" else 1
         vertical = 1000 if layout["alt"][0] == "<i" else 1
         r.position(t, value("lat") / scale, value("lon") / scale, value("alt") / vertical, ident, role)
+
+
+def ulog_param(r, payload, default):
+    """P (parameter) or Q (default parameter: one extra default_types byte) as "<type> NAME" + value."""
+    skip = 1 if default else 0
+    n = payload[skip]
+    if not n or len(payload) < skip + 1 + n + 4:
+        raise ValueError("short parameter record")
+    kind, _, key = payload[skip + 1 : skip + 1 + n].decode("ascii").partition(" ")
+    raw = payload[skip + 1 + n : skip + 5 + n]
+    if kind == "float":
+        value = float32_value(struct.unpack("<f", raw)[0])
+    elif kind == "int32_t":
+        (value,) = struct.unpack("<i", raw)
+    else:
+        raise ValueError("unsupported parameter type")
+    r.param(key, value, default=default)
 
 
 def read_ulog(r):
@@ -582,21 +798,25 @@ def read_ulog(r):
     start = struct.unpack_from("<Q", data, 8)[0]
     r.time(start)
     r.summary.update(clock_basis="onboard_boot", header_timestamp_us=start)
-    layouts, topics, stamps = {}, {}, {}
-    pos, t = 16, 0.0
-    while pos + 3 <= len(data):
+    forms, layouts, topics, stamps = {}, {}, {}, {}
+    size_of = ulog_sizes(forms)
+    pos, t, limit = 16, 0.0, len(data)
+    while pos + 3 <= limit:
         size, tag = struct.unpack_from("<Hc", data, pos)
         end = pos + 3 + size
-        if end > len(data):
+        if end > limit:
             break
         payload = data[pos + 3 : end]
         name = tag.decode("ascii", "replace")
         try:
             if tag == b"F":
                 topic, form = payload.decode("ascii").split(":", 1)
-                if len(layouts) >= 65536 and topic not in layouts:
+                if len(forms) >= 65536 and topic not in forms:
                     raise ValueError
-                layouts[topic] = ulog_layout(form)
+                forms[topic] = form
+                # A new definition can change any nested size, so recompute layouts lazily.
+                layouts.clear()
+                size_of = ulog_sizes(forms)
             elif tag == b"A":
                 instance, ident = struct.unpack_from("<BH", payload)
                 topic = payload[3:].decode("ascii")
@@ -606,7 +826,9 @@ def read_ulog(r):
                 (ident,) = struct.unpack_from("<H", payload)
                 topic, instance = topics[ident]
                 name = f"{topic}[{instance}]" if instance else topic
-                layout = layouts[topic]
+                layout = layouts.get(topic)
+                if layout is None:
+                    layout = layouts[topic] = ulog_layout(forms[topic], size_of)
                 fmt, offset = layout.get("timestamp", (None, None))
                 if fmt == "<Q":
                     (us,) = struct.unpack_from("<Q", payload, 2 + offset)
@@ -614,12 +836,32 @@ def read_ulog(r):
                     if ident in stamps and us < stamps[ident]:
                         r.issue(pos + 5 + offset, t, "CLOCK_JUMP", f"{name} timestamp moved backwards")
                     stamps[ident] = us
-                    ulog_position(r, topic, ident, t, layout, payload)
+                    ulog_position(r, topic, ident, t, layout, payload, instance)
+            elif tag == b"B":
+                # Flag bits: compat[8], incompat[8], appended_offsets[3]. Bit 0 of incompat[0] is DATA_APPENDED.
+                if len(payload) < 40:
+                    raise ValueError
+                incompat = payload[8:16]
+                if incompat[0] & ~1 or any(incompat[1:]):
+                    r.issue(pos, t, "UNSUPPORTED_FLAGS", "Unknown ULog incompatibility flags", "error")
+                    r.record(name, t)
+                    return
+                appended = struct.unpack_from("<Q", payload, 16)[0]
+                if incompat[0] & 1 and end <= appended < limit:
+                    r.summary["appended_bytes"] = limit - appended
+                    limit = appended
             elif tag == b"I":
                 n = payload[0]
                 if not n or len(payload) < n + 1:
                     raise ValueError
                 name = "INFO " + text_field(payload[1 : 1 + n]).split()[-1]
+            elif tag == b"M":
+                n = payload[1]
+                if not n or len(payload) < n + 2:
+                    raise ValueError
+                name = "INFO " + text_field(payload[2 : 2 + n]).split()[-1]
+            elif tag in (b"P", b"Q"):
+                ulog_param(r, payload, tag == b"Q")
             elif tag == b"L":
                 (us,) = struct.unpack_from("<Q", payload, 1)
                 t = r.time(us)
@@ -635,11 +877,11 @@ def read_ulog(r):
             elif tag == b"O":
                 (duration,) = struct.unpack("<H", payload)
                 r.issue(pos, t, "DROPOUT", f"Logger reported {duration} ms of lost data", start_s=t - duration / 1000)
-        except (KeyError, IndexError, ValueError, struct.error):
+        except (KeyError, IndexError, ValueError, UnicodeDecodeError, struct.error):
             r.issue(pos, t, "INVALID_RECORD", f"Invalid {tag!r} message or missing topic definition", "error")
         r.record(name, t)
         pos = end
-    if pos < len(data):
+    if pos < limit:
         r.issue(pos, t, "TRUNCATED_TAIL", "Incomplete ULog message", "error")
 
 
@@ -811,8 +1053,10 @@ def inspect_log(data, filename="capture.log", *, paired=True):
         read_ocean(r)
     elif data.startswith(b"\xa3\x95"):
         read_bin(r)
-    elif data[8:9] in (b"\xfe", b"\xfd"):
+    elif data[8:9] in (b"\xfe", b"\xfd") and (tlog_chain(data) or not raw_mavlink(data)):
         read_tlog(r)
+    elif raw_mavlink(data):
+        read_tlog(r, stamped=False)
     else:
         read_text(r)
     return r.finish(paired)

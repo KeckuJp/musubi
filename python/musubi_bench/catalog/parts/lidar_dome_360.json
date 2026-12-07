@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_dome_360",
+  "label": "Mid-Range 360 3D LiDAR",
+  "category": "perception",
+  "mass_g": 265,
+  "power_w": 6.5,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Mid-range 3D LiDAR with a hemispherical optical window over an aluminum base and a rear cable gland.",
+  "half_extents_m": [0.033, 0.033, 0.030],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "cone", "default_fov_deg": 70, "default_range_m": 0.45},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.018], "material": "anod", "radius_m": 0.033, "height_m": 0.024},
+    {"op": "cyl", "pos_m": [0, 0, -0.004], "material": "graphite", "radius_m": 0.03, "height_m": 0.004},
+    {"op": "sphere", "pos_m": [0, 0, 0.004], "material": "glass", "radius_m": 0.026},
+    {"op": "box", "pos_m": [-0.026, 0, -0.022], "material": "rubber", "size_m": [0.012, 0.012, 0.012]}
+  ]
+}

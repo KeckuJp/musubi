@@ -6,7 +6,12 @@ from math import atan2, degrees, floor
 from .catalog_loader import catalog
 from .log_xray import Timeline, inspect_log, project
 from .provenance import comparison, observation_comparison
+from .rig_reconstruct import can_reconstruct_from_params, reconstruct_rig
 from .spatial import cage_reasons, event, frame, make_run, normalize_rig, part
+
+# Catalog models that play the same role as the generic flight controller and receivers.
+ROLE_KINDS = dict(flight_controller=("flight_controller", "fc_h7_redundant"),
+                  gnss=("gnss", "rtk_antenna", "gnss_rtk_dualband"))
 
 
 def observation_rig(name, source, chassis="quadrotor", studio_dir=None):
@@ -17,13 +22,14 @@ def observation_rig(name, source, chassis="quadrotor", studio_dir=None):
 
 def target_part(parts, role):
     if role in ("gnss", "gnss_secondary"):
-        receivers = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna")]
+        receivers = [p for p in parts if p["kind"] in ROLE_KINDS["gnss"]]
         if receivers:
             return receivers[min(int(role == "gnss_secondary"), len(receivers)-1)]
-    for kind in (role, "flight_controller", "compute_box"):
-        for p in parts:
-            if p["kind"] == kind:
-                return p
+    for name in (role, "flight_controller", "compute_box"):
+        for kind in ROLE_KINDS.get(name, (name,)):
+            for p in parts:
+                if p["kind"] == kind:
+                    return p
     return parts[0]
 
 
@@ -42,6 +48,23 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
     fmt, points = report["detected_format"], report["positions"]
     bound = bool(rig and points and (fmt != "netcdf3" or rig["chassis"] in ("usv", "rov")))
     definitions = catalog(studio_dir)
+    reconstruction = None
+    params = report.get("extracted_params") or {}
+    rebuild_error = None
+    if not bound and fmt != "netcdf3" and can_reconstruct_from_params(params):
+        # No composed rig to bind: rebuild one from the parameters the controller logged.
+        try:
+            rebuilt = reconstruct_rig(params, source_name=filename, asset_catalog=definitions)
+        except ValueError as exc:
+            rebuilt, rebuild_error = None, str(exc)
+        if rebuilt:
+            reconstruction = {k: rebuilt[k] for k in ("schema", "detected_stack", "chassis", "parameter_count",
+                                                      "recognized_keys", "notes")}
+            if points and rig is None:
+                # Pair the receivers again now that a rig will carry both tracks.
+                report = inspect_log(data, filename, paired=True)
+                points = report["positions"]
+            rig, bound = rebuilt["rig"], bool(points)
     if bound:
         rig = normalize_rig(deepcopy(rig), asset_catalog=definitions)
         for p in rig["parts"]:
@@ -51,7 +74,7 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
     parts = rig["parts"]
     sensor = target_part(parts, "gnss" if report["coordinate_frame"] == "geodetic" else "flight_controller")
     issues = report["anomalies"]
-    if bound and fmt == "mavlink_tlog":
+    if bound and fmt in ("mavlink_tlog", "mavlink_raw"):
         system = report["position_source"][0][0]
         issues = [item for item in issues if item.get("system_id") in (None, system)]
     systems = report["subsystem_events"] if bound else []
@@ -123,6 +146,11 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
             headline += f" {report['summary']['subsystem_events_omitted']} earlier subsystem messages omitted."
         if fmt == "netcdf3" or report["summary"]["clock_basis"] == "unknown":
             headline += " Playback uses sample order where timestamps are absent."
+        if reconstruction and bound:
+            headline += (f" 3D {reconstruction['chassis']} rig reconstructed from {reconstruction['parameter_count']} "
+                         f"embedded {reconstruction['detected_stack']} parameters.")
+    if rebuild_error:
+        headline += f" Embedded parameters could not rebuild a rig ({rebuild_error})."
     by_time = {f["t_s"]: f for f in frames}
     for issue in issues:
         f = by_time.get(max(0., issue["time_s"]), frames[0])
@@ -146,5 +174,8 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
                     f["part_statuses"][item["part_id"]] = item["severity"]
                 if owner["status"] != "error":
                     owner.update(status=item["severity"], issue_title=item["title"], issue_detail=item["detail"])
-    return make_run(report["filename"], rig, frames, events, source="log_drop", headline=headline,
-                    asset_catalog=definitions, comparison=measurement, verdict=None if points else "ADAPTER_NEEDED")
+    run = make_run(report["filename"], rig, frames, events, source="log_drop", headline=headline,
+                   asset_catalog=definitions, comparison=measurement, verdict=None if points else "ADAPTER_NEEDED")
+    if reconstruction and bound:
+        run["reconstruction"] = reconstruction
+    return run

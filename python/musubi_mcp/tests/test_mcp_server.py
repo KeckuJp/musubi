@@ -3,12 +3,14 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from musubi_bench.log_samples import ULOG_MAGIC, tlog_frame
 from musubi_bench.studio_samples import sample_id
 from musubi_mcp import server, tools
 
@@ -40,7 +42,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 16)
+        self.assertEqual(len(listing["result"]["tools"]), 17)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -110,7 +112,7 @@ class ToolTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="space ' here") as tmp, patch.dict(os.environ, MUSUBI_STUDIO_DIR=tmp):
             catalog = self.success("list_uxv_assets")
             self.assertEqual(len(catalog["chassis"]), 7)
-            self.assertEqual(len(catalog["parts"]), 14)
+            self.assertEqual(len(catalog["parts"]), 18)
             self.assertFalse((Path(tmp) / "index.json").exists())
             parts = [dict(part_id="computer", kind="compute_box", mount_xyz_m=[0, 0, .2]),
                      dict(part_id="imu", kind="imu", mount_xyz_m=[0, 0, .2], mount_rpy_deg=[0, 0, 90])]
@@ -198,6 +200,52 @@ class ToolTest(unittest.TestCase):
                      dict(run_id=sample_id(1), param_text=""), dict(run_id=sample_id(1), param_text="NOT A ROW"),
                      dict(run_id=sample_id(1), extra=True)):
             self.rejected("run_drc", **args)
+
+    def test_reconstruct_rig_from_params_and_log(self):
+        self.session.studio_dir = self.root / "recon session"
+        text = "SYS_AUTOSTART 4001\nSENS_BOARD_ROT 4\nGPS_1_CONFIG 201\nEKF2_GPS_POS_X -0.04\nEKF2_GPS_POS_Z -0.12\n"
+        preview = self.success("reconstruct_rig", param_text=text, save_in_studio=False)
+        self.assertEqual((preview["chassis"], preview["detected_stack"], preview["saved_in_studio"]),
+                         ("quadrotor", "px4", False))
+        self.assertIsNone(preview["run_id"])
+        self.assertFalse((self.session.studio_dir / "index.json").exists())
+        saved = self.success("reconstruct_rig", param_text=text)
+        self.assertTrue(saved["saved_in_studio"])
+        self.assertEqual(saved["revision_num"], 1)
+        self.assertEqual(self.success("inspect_run")["run_id"], saved["run_id"])
+        self.assertEqual(json.loads((self.session.studio_dir / "rig.json").read_text())["rig_id"], saved["rig_id"])
+        fc = next(p for p in saved["rig"]["parts"] if p["part_id"] == "fc-core")
+        self.assertEqual(fc["mount_rpy_deg"], [0, 0, 180])
+        self.assertTrue(saved["drc_report"]["passed"], saved["drc_report"]["violations"])
+        self.assertTrue(saved["param_audit"]["passed"])
+        (self.root / "bench.params").write_text(text)
+        from_file = self.success("reconstruct_rig", path="bench.params", save_in_studio=False)
+        self.assertEqual(from_file["rig"]["parts"], preview["rig"]["parts"])
+
+        def param(name, value):
+            key = (b"int32_t " if isinstance(value, int) else b"float ") + name.encode()
+            raw = struct.pack("<i" if isinstance(value, int) else "<f", value)
+            return struct.pack("<Hc", len(key) + 5, b"P") + bytes([len(key)]) + key + raw
+
+        header = ULOG_MAGIC + b"\x01" + struct.pack("<Q", 0)
+        (self.root / "flight.ulg").write_bytes(header + param("SYS_AUTOSTART", 4001) + param("SENS_BOARD_ROT", 4)
+                                               + param("EKF2_GPS_POS_X", -.04) + param("EKF2_GPS_POS_Z", -.12))
+        from_log = self.success("reconstruct_rig", path="flight.ulg", save_in_studio=False)
+        self.assertEqual((from_log["parameter_count"], from_log["chassis"]), (4, "quadrotor"))
+        gnss = next(p for p in from_log["rig"]["parts"] if p["part_id"] == "gnss-primary")
+        self.assertEqual(gnss["mount_xyz_m"], [-.04, 0, .12])
+        frames = [tlog_frame(22, i, 0, struct.pack("<fHH16sB", value, 2, i, name, 6))[8:]
+                  for i, (name, value) in enumerate(((b"SYS_AUTOSTART", 4001.), (b"SENS_BOARD_ROT", 4.)))]
+        (self.root / "serial.mavlink").write_bytes(b"".join(frames))
+        from_stream = self.success("reconstruct_rig", path="serial.mavlink", save_in_studio=False)
+        self.assertEqual((from_stream["parameter_count"], from_stream["chassis"]), (2, "quadrotor"))
+        (self.root / "empty.ulg").write_bytes(header)
+        (self.root / "notes.txt").write_text(text)
+        for args in (dict(), dict(param_text=text, path="bench.params"), dict(path="notes.txt"),
+                     dict(path="empty.ulg"), dict(path="../bench.params"), dict(path="/nonexistent/bench.params"),
+                     dict(param_text=text, save_in_studio="yes"), dict(param_text="NOT A ROW"),
+                     dict(param_text=text, extra=True)):
+            self.rejected("reconstruct_rig", **args)
 
     def test_capture_file_boundaries_and_anchored_io(self):
         self.session.studio_dir = self.root.parent / "separate session"

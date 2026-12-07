@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "rangefinder_laser",
+  "label": "Downward Laser Altimeter",
+  "category": "perception",
+  "mass_g": 18,
+  "power_w": 0.8,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Compact time-of-flight laser altimeter: sealed housing with emitter and receiver lenses on the downward face.",
+  "half_extents_m": [0.018, 0.015, 0.012],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 12, "default_range_m": 0.35},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.002], "material": "anod", "size_m": [0.036, 0.03, 0.02]},
+    {"op": "box", "pos_m": [0, 0, 0.0105], "material": "pcb", "size_m": [0.03, 0.024, 0.003]},
+    {"op": "cyl", "pos_m": [-0.008, 0, -0.0095], "material": "glass", "radius_m": 0.0055, "height_m": 0.005},
+    {"op": "cyl", "pos_m": [0.008, 0, -0.0095], "material": "glass", "radius_m": 0.0055, "height_m": 0.005}
+  ]
+}

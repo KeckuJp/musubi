@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "gnss_rtk_dualband",
+  "label": "Dual-Band RTK Helical GNSS",
+  "category": "navigation",
+  "mass_g": 54,
+  "power_w": 1.2,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Multi-band RTK receiver: quadrifilar helical antenna under a radome on a stub mast, over a receiver and magnetometer base puck.",
+  "half_extents_m": [0.024, 0.024, 0.032],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": "explicit_msl_or_hae",
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.0245], "material": "anod", "radius_m": 0.024, "height_m": 0.015},
+    {"op": "cyl", "pos_m": [0, 0, -0.0145], "material": "rubber", "radius_m": 0.012, "height_m": 0.005},
+    {"op": "cyl", "pos_m": [0, 0, 0.007], "material": "bone", "radius_m": 0.016, "height_m": 0.038},
+    {"op": "cyl", "pos_m": [0, 0, 0.007], "material": "copper", "radius_m": 0.0165, "height_m": 0.03},
+    {"op": "cone", "pos_m": [0, 0, 0.029], "material": "shell", "r0_m": 0.016, "r1_m": 0.011, "height_m": 0.006}
+  ]
+}

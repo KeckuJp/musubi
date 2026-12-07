@@ -14,6 +14,7 @@ from .catalog_loader import PRIVATE, catalog
 from .drc import build_human_signoff, run_drc
 from .fc_params import audit_fc_params, build_qgc_diff, export_rig_config
 from .pre_arm import pre_arm
+from .rig_reconstruct import reconstruct_rig
 from .rig_revisions import iteration_diff, rig_changes
 from .studio_replay import log_run
 from .provenance import observation_comparison, recording_comparison, sample_comparison
@@ -427,6 +428,46 @@ class StudioStore:
             self._save(index, run, compose=True)
         return dict(rig_id=rig["rig_id"], revision_num=rig["revision_num"], parent_rig_id=rig["parent_rig_id"],
                     run_id=run["run_id"], warnings=[e["detail"] for e in run["events"]])
+
+    def reconstruct(self, param_text, *, filename="fc.params"):
+        """Rebuild a rig from saved parameters (text, or a log's decoded mapping) as the next revision."""
+        if isinstance(param_text, str):
+            if not param_text.strip():
+                raise ValueError("expected parameter text")
+        elif not isinstance(param_text, dict):
+            raise ValueError("expected parameter text or a parameter mapping")
+        if not isinstance(filename, str) or not filename.strip() or len(filename) > 1024:
+            raise ValueError("expected a parameter filename")
+        name = Path(filename.replace("\\", "/")).name or "fc.params"
+        if PRIVATE.search(name):
+            raise ValueError("restricted public-surface text")
+        definitions = catalog(self.root)
+        result = reconstruct_rig(param_text, source_name=name, asset_catalog=definitions)
+        rig = deepcopy(result["rig"])
+        with self.lock():
+            index = load(self.index)
+            prev = normalize_rig(load(self.root / "rig.json"), asset_catalog=definitions)
+            if rig["rig_id"] == prev["rig_id"] or self.rig_path(rig["rig_id"]).exists():
+                rig["rig_id"] = new_id("rig")
+            same_lineage = prev.get("authored_by") != "studio" and prev.get("chassis") == rig["chassis"]
+            if same_lineage:
+                rig.update(revision_num=prev["revision_num"] + 1, parent_rig_id=prev["rig_id"], updated_at_ms=now_ms())
+            else:
+                rig.update(revision_num=1, parent_rig_id=None, updated_at_ms=now_ms())
+            rig = normalize_rig(rig, asset_catalog=definitions)
+            audit = result["param_audit"]
+            run = inspection(rig, asset_catalog=definitions, audit=audit)
+            run.update(title=f"Reconstructed Rig · {result['source_name']}", param_audit=deepcopy(audit))
+            if same_lineage:
+                run["rig_diff"] = rig_changes(prev, rig)
+                if not self.rig_path(prev["rig_id"]).exists():
+                    atomic_json(self.rig_path(prev["rig_id"]), prev)
+            meta = {k: result[k] for k in ("schema", "detected_stack", "chassis", "parameter_count",
+                                           "recognized_keys", "notes", "provenance")}
+            run["reconstruction"] = meta
+            self._save(index, run, compose=True)
+        return self.state() | dict(reconstruction=meta | dict(run_id=run["run_id"], rig_id=rig["rig_id"],
+                                                              revision_num=rig["revision_num"]))
 
     def add_note(self, run_id, text, t_s=0., part_id=None):
         if not isinstance(text, str) or not text.strip() or len(text) > 1024 or PRIVATE.search(text):

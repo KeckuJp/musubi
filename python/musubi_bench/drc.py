@@ -181,7 +181,7 @@ def ports_rule(rig, definitions, events):
 def frame_rule(rig, definitions, events, param_audit):
     found = []
     for p in rig["parts"]:
-        if p["kind"] in ("flight_controller", "imu"):
+        if p["kind"] in ("flight_controller", "fc_h7_redundant", "imu"):
             try:
                 rotation_code(p)
             except ValueError as exc:
@@ -225,7 +225,7 @@ def cone_specs(part, definitions):
     half = row["half_extents_m"]
     volume = row["sensor_volume"] or {}
     fov = part["fov_deg"] if part["fov_deg"] is not None else volume.get("default_fov_deg")
-    if part["kind"] in ("gnss", "rtk_antenna"):
+    if part["kind"] in ("gnss", "rtk_antenna", "gnss_rtk_dualband"):
         return ("sky_cone", [0., 0., half[2]], [0., 0., 1.], SKY_HALF_ANGLE_DEG, SKY_RANGE_M)
     if part["kind"] == "optical_flow" or volume.get("kind") == "downward_beam":
         return ("downward_cone", [0., 0., -half[2]], [0., 0., -1.], fov / 2 if fov else 21., DOWN_RANGE_M)
@@ -295,8 +295,8 @@ def keepout_rule(rig, definitions):
     found, zones = [], []
     parts = rig["parts"]
     sources = [p for p in parts if high_current(p, definitions)]
-    external = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna")]
-    internal = [p for p in parts if p["kind"] in ("flight_controller", "imu")]
+    external = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna", "gnss_rtk_dualband")]
+    internal = [p for p in parts if p["kind"] in ("flight_controller", "fc_h7_redundant", "imu")]
     measured = []
     for p in external + internal:
         role = ("external_gnss_mag" if p in external else

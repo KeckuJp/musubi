@@ -20,8 +20,9 @@ FOLDERS = {"chassis": "chassis", "part": "parts"}
 BUILTIN = Path(__file__).with_name("catalog")
 DISPLAY_ORDER = {
     "chassis": ("quadrotor", "hexacopter", "vtol", "fixed_wing", "ugv", "usv", "rov"),
-    "part": ("compute_box", "flight_controller", "gnss", "rtk_antenna", "mcu_node", "camera",
-             "thermal_gimbal", "lidar", "lidar_dome", "optical_flow", "sonar", "imu", "radio", "battery"),
+    "part": ("compute_box", "flight_controller", "fc_h7_redundant", "gnss", "rtk_antenna", "gnss_rtk_dualband",
+             "mcu_node", "camera", "thermal_gimbal", "lidar", "lidar_dome", "lidar_dome_360", "optical_flow",
+             "rangefinder_laser", "sonar", "imu", "radio", "battery"),
 }
 MATERIALS = ("carbon", "alu", "anod", "shell", "bone", "graphite", "rubber", "pcb", "glass",
              "copper", "hull", "safety_orange", "buoyancy_yellow", "glow_white", "glow_cyan", "glow_green")
