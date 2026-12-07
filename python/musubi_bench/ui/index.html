@@ -38,11 +38,12 @@
     </div>
     <div class="right">
       <span class="badge" id="badge"><i></i><span id="badgeText">SIM / REPLAY</span></span>
-      <button class="btn ghostbtn" id="dropBtn" title="Drop Flight Log or FC .param — flight logs (.tlog .bin .ulg .nc .jsonl .raw) replay on your composed rig; FC parameter files (.param .params) are audited against it">
+      <button class="btn ghostbtn" id="dropBtn" title="Drop Flight Log or FC .params — flight logs (.tlog .bin .ulg .nc .jsonl .raw) replay on your composed rig, or rebuild a 3D rig from their embedded PX4 / ArduPilot parameters when none is composed; FC parameter files (.param .params) are audited against your rig, or rebuild a 3D rig while the sample rig is active">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.4 8 10.6l3.2-3.2M2.5 12.5v1h11v-1"/></svg>
-        <span>Drop Log<span class="dl2"> / .param</span></span>
+        <span>Drop Log<span class="dl2"> / .params</span></span>
       </button>
       <input type="file" id="fileInput" accept=".tlog,.bin,.ulg,.nc,.jsonl,.raw,.param,.params" hidden>
+      <input type="file" id="reconstructInput" accept=".param,.params" hidden>
     </div>
   </header>
 
@@ -124,9 +125,9 @@
   <div id="dropzone" hidden>
     <div class="dz">
       <div class="dzring"></div>
-      <h2>Drop Flight Log or FC .param</h2>
+      <h2>Drop Flight Log or FC .params</h2>
       <p>.tlog · .bin · .ulg · .nc · .jsonl · .raw — parsed locally into a 3D run on your composed rig</p>
-      <p>.param · .params — audited against the 3D rig (FLU → FRD)</p>
+      <p>.param · .params — audited against the 3D rig (FLU → FRD), or rebuilt into a 3D rig while the sample rig is active</p>
     </div>
   </div>
   <div id="fallback" hidden>

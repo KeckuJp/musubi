@@ -352,7 +352,7 @@ function estimateCones(boxes) {
     const sv = def?.sensor_volume?.kind || null;
     const fov = num(p.fov_deg) ? p.fov_deg : num(def?.sensor_volume?.default_fov_deg) ? def.sensor_volume.default_fov_deg : null;
     let spec = null;
-    if (p.kind === 'gnss' || p.kind === 'rtk_antenna') spec = { kind: 'sky_cone', off: [0, 0, half[2]], ax: [0, 0, 1], half: 65, range: 0.35 };
+    if (p.kind === 'gnss' || p.kind === 'rtk_antenna' || p.kind === 'gnss_rtk_dualband') spec = { kind: 'sky_cone', off: [0, 0, half[2]], ax: [0, 0, 1], half: 65, range: 0.35 };
     else if (p.kind === 'optical_flow' || sv === 'downward_beam') spec = { kind: 'downward_cone', off: [0, 0, -half[2]], ax: [0, 0, -1], half: (fov ?? 42) / 2, range: 0.3 };
     else if (sv === 'frustum' || sv === 'cone') spec = { kind: 'frustum', off: [half[0], 0, 0], ax: [1, 0, 0], half: Math.min((fov ?? 60) / 2, 45), range: 0.35 };
     if (!spec) continue;
@@ -374,8 +374,8 @@ const isHighCurrent = (b) => {
 
 // Active magnetometers (external GNSS mags, else the FC / IMU) vs the nearest high-current box.
 function estimateKeepouts(boxes) {
-  const ext = boxes.filter((b) => b.p.kind === 'gnss' || b.p.kind === 'rtk_antenna');
-  const mags = count(ext) ? ext : boxes.filter((b) => b.p.kind === 'flight_controller' || b.p.kind === 'imu');
+  const ext = boxes.filter((b) => b.p.kind === 'gnss' || b.p.kind === 'rtk_antenna' || b.p.kind === 'gnss_rtk_dualband');
+  const mags = count(ext) ? ext : boxes.filter((b) => b.p.kind === 'flight_controller' || b.p.kind === 'fc_h7_redundant' || b.p.kind === 'imu');
   const src = boxes.filter(isHighCurrent);
   const out = [];
   for (const g of mags) {
@@ -661,7 +661,7 @@ function orientationText(rpy) {
 function sheetFallback(run, catalog, qgc) {
   const rig = run?.rig;
   const parts = (Array.isArray(rig?.parts) ? rig.parts : []).filter((p) => p?.part_id);
-  const fc = parts.find((p) => p.kind === 'flight_controller' && v3(p.mount_xyz_m));
+  const fc = parts.find((p) => (p.kind === 'flight_controller' || p.kind === 'fc_h7_redundant') && v3(p.mount_xyz_m));
   const ref = fc ? v3(fc.mount_xyz_m) : [0, 0, 0];
   const def = (k) => catalog?.part_defs?.[k] || null;
   const name = (id) => parts.find((p) => p.part_id === id)?.label || id;
@@ -671,7 +671,7 @@ function sheetFallback(run, catalog, qgc) {
     return { part_id: p.part_id, label: String(p.label || p.part_id), kind: String(p.kind || ''), x: r1((m[0] - ref[0]) * 1000), y: r1((m[1] - ref[1]) * 1000), z: r1((m[2] - ref[2]) * 1000), orientation: orientationText(rpy), mass: num(mg) ? mg : null };
   });
   // Only GNSS receivers wired to the FC map to GPS{n} port parameters; nothing else is guessed.
-  const fcGnss = parts.filter((p) => (p.kind === 'gnss' || p.kind === 'rtk_antenna') && fc && p.connected_to === fc.part_id).map((p) => p.part_id);
+  const fcGnss = parts.filter((p) => (p.kind === 'gnss' || p.kind === 'rtk_antenna' || p.kind === 'gnss_rtk_dualband') && fc && p.connected_to === fc.part_id).map((p) => p.part_id);
   const wiring = parts.filter((p) => p.connected_to).map((p) => {
     const bind = String(p.binding || '');
     const scheme = bind.split(':')[0];
@@ -861,7 +861,16 @@ export function drcPanelHtml(drc, o = {}) {
   </section>`;
 }
 
-// o: { open: {rev, qgc, bench}, layers, inspect, guideOpen, busy, copiedKey, exports }
+// Zero-authoring import: rebuild the 3D rig from a .params backup, or from the file just audited.
+export function reconstructHtml(lastParam = '') {
+  const last = typeof lastParam === 'string' && lastParam.trim() ? lastParam.trim() : '';
+  return `<div class="qrecon" role="group" aria-label="Reconstruct 3D rig from FC parameters">
+      <button type="button" class="hbtn" data-act="reconstructPick" title="Rebuild chassis, board rotation, GNSS lever arms, UART ports and geofence from a QGC .params or Mission Planner .param backup">${ICON.ghost}<span>Reconstruct 3D Rig from .params</span></button>
+      ${last ? `<button type="button" class="hbtn" data-act="reconstructLast" title="Rebuild the 3D rig from ${esc(last)}">${ICON.ghost}<span>Reconstruct 3D Rig from ${esc(clip(last, 26))}</span></button>` : ''}
+    </div>`;
+}
+
+// o: { open: {rev, qgc, bench}, layers, inspect, guideOpen, busy, copiedKey, exports, lastParam }
 export function signoffPanelHtml(so, rev, qgc, bench, o = {}) {
   const open = o.open || {};
   const L = o.layers || {};
@@ -897,6 +906,7 @@ export function signoffPanelHtml(so, rev, qgc, bench, o = {}) {
       ${qgc.rebootRequired ? `<div class="qsum"><span class="rbt">[REBOOT]</span><span>${qgc.rebootCount} parameter${qgc.rebootCount === 1 ? '' : 's'} take effect only after an FC reboot in QGC.</span></div>` : ''}
       ${table}${uart}${alert}
       <button type="button" class="qsafe" data-act="patch" title="${qgc.patch ? `Download ${esc(qgc.patch.filename)}` : 'Download the rig-derived parameter file for this stack'}">${ICON.download}<span>Safe Patch (.params/.param)</span></button>
+      ${reconstructHtml(o.lastParam)}
       ${exportsRow}
       ${guide}`;
   // 3 — bench sheet + client-only checkboxes

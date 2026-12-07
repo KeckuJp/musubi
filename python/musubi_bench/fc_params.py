@@ -93,11 +93,15 @@ def part_bus(part, definitions):
     return bus
 
 
+FC_KINDS = ("flight_controller", "fc_h7_redundant")
+GNSS_KINDS = ("gnss", "rtk_antenna", "gnss_rtk_dualband")
+
+
 def serial_role(part, definitions):
-    if part["kind"] in ("gnss", "rtk_antenna"):
+    if part["kind"] in GNSS_KINDS:
         return "gnss"
     volume = definitions["part_defs"][part["kind"]]["sensor_volume"] or {}
-    if part["kind"] in ("lidar", "lidar_dome", "optical_flow") or volume.get("kind") == "downward_beam":
+    if part["kind"] in ("lidar", "lidar_dome", "lidar_dome_360", "optical_flow", "rangefinder_laser") or volume.get("kind") == "downward_beam":
         return "rangefinder"
     return "other"
 
@@ -163,14 +167,14 @@ def uart_allocations(rig, definitions):
     reserved = {}
     # Ports named in a binding are reserved before automatic assignment.
     for p, bus in wired:
-        if by_id[p["connected_to"]]["kind"] == "flight_controller" and bus == "uart":
+        if by_id[p["connected_to"]]["kind"] in FC_KINDS and bus == "uart":
             label = explicit_slot(parse_binding(p["binding"])[1])
             if label is not None:
                 reserved.setdefault(p["connected_to"], set()).add(label)
     for p, bus in wired:
         host = by_id[p["connected_to"]]
         _, endpoint, fields = parse_binding(p["binding"])
-        on_fc = host["kind"] == "flight_controller" and bus == "uart"
+        on_fc = host["kind"] in FC_KINDS and bus == "uart"
         label, baud, px4, ap = endpoint or None, None, {}, {}
         if bus == "uart":
             baud = baud_rate(fields)
@@ -273,7 +277,7 @@ def fc_parameters(rig, stack, definitions):
             add(prefix + "_" + axis, value or 0., part)
 
     ap = stack == "ardupilot"
-    controller = first("flight_controller")
+    controller = next((p for p in parts if p["kind"] in FC_KINDS), None)
     imu = first("imu") or controller
     board = controller or imu
     cage = rig["safety_cage"]
@@ -290,7 +294,7 @@ def fc_parameters(rig, stack, definitions):
         add("AHRS_ORIENTATION" if ap else "SENS_BOARD_ROT", rotation_code(board), board)
         position("INS_POS1" if ap else "EKF2_IMU_POS", imu)
     instances = gnss_instances(rig, definitions)
-    receivers = sorted((p for p in parts if p["kind"] in ("gnss", "rtk_antenna")),
+    receivers = sorted((p for p in parts if p["kind"] in GNSS_KINDS),
                        key=lambda p: instances.get(p["part_id"], len(GNSS_SLOTS) + 1))
     for i, receiver in enumerate(receivers[:2 if ap else 1], 1):
         if ap:
@@ -648,9 +652,9 @@ def read_params(param_text):
 def drift_checks(rig, stack, definitions, values, expected):
     """Full-backup checks beyond the exported keys: airframe, GNSS ports and GNSS fusion."""
     parts = rig["parts"]
-    controller = next((p for p in parts if p["kind"] == "flight_controller"), None)
+    controller = next((p for p in parts if p["kind"] in FC_KINDS), None)
     owner = controller["part_id"] if controller else None
-    receivers = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna")]
+    receivers = [p for p in parts if p["kind"] in GNSS_KINDS]
     checks = []
     if stack == "px4" and "SYS_AUTOSTART" in values and rig["chassis"] in AIRFRAME_RANGES:
         lo, hi = AIRFRAME_RANGES[rig["chassis"]]

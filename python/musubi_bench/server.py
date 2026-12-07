@@ -26,7 +26,7 @@ FALLBACK = b"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Musub
 <a href="/api/v1/state">Inspect the active run</a></html>"""
 ROOT = "/api/v1/"
 BODY_SIZE = "Content-Length"
-POST_PATHS = {"runs/select", "log-drop", "log-sample", "runs/note", "param-audit"}
+POST_PATHS = {"runs/select", "log-drop", "log-sample", "runs/note", "param-audit", "rig-reconstruct"}
 GET_PATHS = {"meta", "state", "stream", "agent-brief", "rig-export"}
 
 
@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         engine = self.server.engine
         is_json = self.headers.get_content_type() == "application/json"
         limit = 65536
-        if key == "param-audit":
+        if key in ("param-audit", "rig-reconstruct"):
             limit = 6 * 1024 * 1024 + 65536
         if key == "log-drop":
             limit = ((MAX_LOG + 2) // 3) * 4 + 65536 if is_json else MAX_LOG
@@ -201,6 +201,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("invalid record flag")
             result = engine.store.audit(string("param_text"), args.get("run_id"), record)
             return engine.store.state() | result if record else result
+        if key == "rig-reconstruct":
+            if args.keys() - {"param_text", "filename"}:
+                raise ValueError("unexpected reconstruction fields")
+            filename = args.get("filename", "fc.params")
+            if not isinstance(filename, str) or not filename:
+                raise ValueError("expected a nonempty filename string")
+            return engine.store.reconstruct(string("param_text"), filename=filename)
         if key == "runs/select":
             engine.store.select(string("run_id"), args.get("compare_run_id"))
             return engine.store.state()

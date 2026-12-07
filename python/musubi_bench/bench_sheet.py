@@ -180,7 +180,7 @@ def page(sheet, notes):
 
 def build_bench_sheet(rig, *, asset_catalog=None, qgc_diff=None, drc_report=None):
     definitions = asset_catalog if asset_catalog is not None else catalog()
-    reference = next((p for p in rig["parts"] if p["kind"] == "flight_controller"), None)
+    reference = next((p for p in rig["parts"] if p["kind"] in ("flight_controller", "fc_h7_redundant")), None)
     origin = reference["mount_xyz_m"] if reference else [0., 0., 0.]
     budget = rig["budget"]
     cog = budget["cog_xyz_m"]

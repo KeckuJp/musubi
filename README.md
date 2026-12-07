@@ -1,40 +1,46 @@
-<p align="center">
-  <img src="docs/media/musubi-banner.png" alt="Musubi — 3D UxV Studio &amp; Read-Only Observation Core for Humans + Coding Agents" width="100%">
-</p>
-
 # Musubi
 
-**Catch bad sensor mounts, CoG drift, and flight-log lies in 3D — before you spin props.** Built for UxV builders and coding agents (Codex / Claude Code).
+**Catch bad sensor mounts, CoG drift, and flight-log lies in 3D — before you spin props.** Built for UxV builders and coding agents (Claude Code / Codex).
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2f81f7?style=flat-square)](LICENSE)
 [![egress=0 read-only](https://img.shields.io/badge/egress%3D0-read--only-2ea043?style=flat-square)](#read-only-by-construction)
 [![Zero-dep 3D Studio](https://img.shields.io/badge/3D%20Studio-zero--dep%20WebGL2-0e8a9e?style=flat-square)](docs/musubi-bench.md)
-[![16-tool MCP](https://img.shields.io/badge/MCP-16%20tools-8957e5?style=flat-square)](docs/mcp-server.md)
+[![17-tool MCP](https://img.shields.io/badge/MCP-17%20tools-8957e5?style=flat-square)](docs/mcp-server.md)
 [![Source preview](https://img.shields.io/badge/status-source%20preview-d29922?style=flat-square)](#what-this-preview-is-not)
 
 ### [▶ Try Live 3D Demo in Browser](https://keckujp.github.io/musubi/)
 
-The browser demo is a static export of the same Studio with bundled synthetic runs: orbit the rig, scrub the timeline, copy briefs and preview exports. It loads only its own files, and dropping your own logs or connecting an agent needs the local Studio below.
+The browser demo is a static export of the same Studio with bundled synthetic runs: orbit the rig, scrub the timeline, inspect 6-rule ERC/DRC and QGC diffs, and preview the 1-page bench sheet. Dropping your own `.params` / `.ulg` / `.bin` / `.tlog` or connecting an agent runs locally below.
 
-![Musubi 3D Studio: a pre-arm NO-GO, a flight-log replay, an agent fix over MCP and a builder-authored VTOL asset](docs/media/hero-studio-loop.gif)
+![Musubi 3D Studio: 6-rule automated Agent ERC/DRC with 3D Rev 2→3 ghosts and sky/keep-out volumes, QGC [REBOOT] safe-patch sign-off, 1-page physical bench caliper sheet, and 3D flight-log replay](docs/media/hero-studio-loop.gif)
 
-<sub>Synthetic rigs and synthetic logs, recorded from the Studio in this repository. The before/after numbers come from two scripted logs and illustrate the workflow; they are not a measured fix.</sub>
+<sub>Synthetic rigs and synthetic logs, recorded from the Studio in this repository. The before/after numbers come from scripted runs and illustrate the workflow; they are not a measured hardware fix.</sub>
 
-Musubi turns signals from equipment you cannot fully trust into **evidence you can check**. A sensor, a vehicle or a saved flight log tells you something; Musubi normalizes it into one object model, attaches a `MARK` saying how much of it is intact and why, seals a content digest over the result, and hands it on. Everything here is strictly read-only on the device side (`egress=0`).
+**One `egress=0` pipeline — before and after flight:**
+- **Before props spin (`python/musubi_bench` + 17-tool `musubi_mcp`)**: Drop an existing QGC `.params` / ArduPilot `.param` backup or `.ulg` / `.bin` / `.tlog` flight log to reconstruct the 3D rig automatically, run deterministic **6-rule Headless `UxV ERC/DRC`** (clearance, CoG/thrust, UART/bus conflicts, FLU↔FRD sync, GNSS sky-cone occlusion, compass magnetic keep-out), and hand a **safe differential QGC patch + 1-page caliper/wiring bench sheet** to a human for physical sign-off.
+- **On the wire & in logs (`musubi-core` + `musubi-node` + `musubi_bridges`)**: Ingest untrusted MAVLink, NMEA-0183, ROS 2, CSV/JSONL, or Argo/OceanGliders streams strictly read-only (`egress=0`), turn missing or corrupted frames into explicit `MARK` provenance + content digests instead of silent drops, store-and-forward across DDIL link cuts, and replay them on the active 3D rig.
 
 This is a **source preview**. See [What this preview is not](#what-this-preview-is-not) before you rely on anything here.
 
 ## 30-Second Quickstart
 
-Run these from the checkout. Steps 1–3 need only Python 3.10+; step 4 uses the pinned Rust toolchain (`rust-toolchain.toml`).
+**Option A — Zero-clone launch with `uvx`** (Python 3.10+, zero external dependencies; see also [Binary & wheel quickstart](docs/alpha-release-quickstart.md)):
 
-**1. Launch the 3D Studio** — no `pip install`, no Rust build.
+```sh
+uvx --from "git+https://github.com/KeckuJp/musubi#subdirectory=python" musubi-studio --studio-dir /tmp/musubi-studio --port 8765 --open-browser
+```
+
+**Option B — From a local checkout** (Steps 1–3 need only Python 3.10+; step 4 uses the pinned Rust toolchain in `rust-toolchain.toml`):
+
+**1. Launch the 3D Studio — or reconstruct a 3D rig straight from a `.params` / `.ulg` / `.bin` file.**
 
 ```sh
 PYTHONPATH=python python3 -m musubi_bench.cli --studio-dir /tmp/musubi-studio --port 8765 --open-browser
+# Headless 3D reconstruction + 6-rule ERC/DRC gate (non-zero exit on error violations):
+PYTHONPATH=python python3 -m musubi_bench.cli --studio-dir /tmp/musubi-studio --reconstruct path/to/backup.params --drc --json
 ```
 
-**2. Hook up Claude Code or Codex over the 16-tool MCP server**, and watch each rig revision land in the open Studio.
+**2. Hook up Claude Code or Codex over the 17-tool MCP server**, and watch each rig revision land in the open Studio.
 
 ```sh
 # Claude Code
@@ -97,7 +103,7 @@ Most integration middleware answers *"what is the value?"*. Musubi also answers 
 | Layer | Components | Role |
 |---|---|---|
 | **Core model & DDIL node** | `musubi-types`, `musubi-core`, `musubi-adapter-spi`, `musubi-conformance`, `musubi-node`, `python/musubi_py` | Common Object Model subset (`PlatformState`, `Track`, `PayloadFeed`, `Health`, `VerticalProfile`), `MARK` derivation, content digests, quarantine boundary, causal store-and-forward WAL daemon, and structural conformance checks. |
-| **3D Studio & Coding-Agent MCP** | `python/musubi_bench`, `python/musubi_mcp`, `scripts/musubi_uxv_asset.py` | Single-screen WebGL2 3D UxV & Run Studio (7 chassis, 14 parts, local/PR JSON catalog overlay), 6-rule headless UxV ERC/DRC (rotor clearance, mass/CoG/thrust, bus ports, FLU↔FRD sync, GNSS sky-cone/FOV occlusion, compass magnetic keep-out) vs Human Sign-Off, safe QGC `.params`/`.param` diff patches & 1-page bench caliper/wiring sheet, active-rig `.tlog`/`.bin`/`.ulg` replay, builder field notes, `Rev N → Rev N+1` 3D ghost diff, and 16 stdio MCP tools. |
+| **3D Studio & Coding-Agent MCP** | `python/musubi_bench`, `python/musubi_mcp`, `scripts/musubi_uxv_asset.py` | Single-screen WebGL2 3D UxV & Run Studio (7 chassis, 18 parts, local/PR JSON catalog overlay), 1-drop `.params`/`.param`/log 3D rig reconstruction, 6-rule headless UxV ERC/DRC (rotor clearance, mass/CoG/thrust, bus ports, FLU↔FRD sync, GNSS sky-cone/FOV occlusion, compass magnetic keep-out) vs Human Sign-Off, safe QGC `.params`/`.param` diff patches & 1-page bench caliper/wiring sheet, active-rig `.tlog`/`.bin`/`.ulg` replay, builder field notes, `Rev N → Rev N+1` 3D ghost diff, and 17 stdio MCP tools. |
 | **Read-only live & file ingest** | `musubi-adapter-mavlink`, `musubi-adapter-usv-json`, `musubi-adapter-template`, `python/musubi_bridges`, `scripts/musubi_adapter_init.py` | Zero-egress MAVLink UDP, NMEA-0183 and ROS 2 WebSocket bridges (`musubi-bridge`), Rust telemetry adapters, and the Agent Adapter Kit generator. |
 | **Recorded logs, ocean & northbound** | `musubi-recorded-readers`, `musubi-reference-readers`, `musubi-decoded-csv`, `musubi-jsonl-log`, `musubi-miniseed2`, `python/musubi_ocean`, `musubi-northbound`, `musubi-reference-fanout` | Offline TLOG (307 pinned MAVLink message IDs), DataFlash, ULog, Blackbox, CSV, JSONL, miniSEED2, Argo/OceanGliders NetCDF-3 codecs, and CoT/NVG projections. |
 | **Synthetic packs & offline verification** | `musubi-civil-reference-pack`, `musubi-reference-*`, `musubi-integration-case`, `musubi-field-contracts`, `musubi-cable-sim`, `musubi-cable-ml-eval` | Deterministic seed-generated fixtures, scenario pipelines, offline report viewer (`musubi-reference-viewer`), and field contracts. |
@@ -109,7 +115,7 @@ Most integration middleware answers *"what is the value?"*. Musubi also answers 
 
 | Task | Guides |
 |---|---|
-| Inspect rigs, controller params & flight logs in 3D | [Musubi 3D Studio](docs/musubi-bench.md) · [QGC & bench workflow](docs/qgc-workflow.md) · [Add a chassis or sensor](docs/build-a-uxv-asset.md) · [Musubi MCP server (16 tools)](docs/mcp-server.md) |
+| Inspect rigs, controller params & flight logs in 3D | [Musubi 3D Studio](docs/musubi-bench.md) · [QGC & bench workflow](docs/qgc-workflow.md) · [Binary & wheel quickstart](docs/alpha-release-quickstart.md) · [Add a chassis or sensor](docs/build-a-uxv-asset.md) · [Musubi MCP server (17 tools)](docs/mcp-server.md) |
 | Connect read-only live streams or build an adapter | [Live ingest bridges](docs/live-bridges.md) · [Build an adapter with AI](docs/build-an-adapter-with-ai.md) · [Node guide](crates/musubi-node/README.md) · [Ocean NetCDF mapping](docs/ocean-format-mapping.md) |
 | Adapt & convert recorded telemetry | [Adapt a recorded input](docs/adapt-recorded-input.md) · [Offline components](docs/offline-components.md) · [Recorded observations](docs/recorded-observations.md) · [Position CSV](docs/adapt-position-csv.md) · [PX4 GPS CSV](docs/adapt-px4-position-csv.md) · [Recorded position CSV](docs/recorded-position-csv.md) · [Trajectory time](docs/recorded-trajectory.md) · [Boot counters](docs/migrate-recorded-counter.md) · [Pose text](docs/recorded-pose-text.md) · [Blackbox](docs/recorded-blackbox.md) · [Value/unit corrections](docs/recorded-value-corrections.md) |
 | Compare saved inputs & check licences | [Saved declarations](docs/saved-inputs.md) · [Additional saved inputs](docs/additional-saved-inputs.md) · [Input windows](docs/saved-input-windows.md) · [Comparisons](docs/saved-input-comparisons.md) · [Reference viewer](docs/reference-viewer.md) · [Recorded-input dependencies](docs/recorded-dependencies.md) · [Dependency licences](docs/dependency-license-notices.md) |

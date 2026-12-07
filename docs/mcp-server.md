@@ -30,7 +30,7 @@ For Cursor, put this entry in the project's `.cursor/mcp.json`, replacing both e
 }
 ```
 
-The installed `musubi-mcp` entry point accepts the same flag. Root selection uses `--repo-root`, then `MUSUBI_ROOT`, then the checkout containing the editable installation. Keep the checkout available for its bridge and scaffold helpers.
+The installed `musubi-mcp` entry point accepts the same flag. Root selection uses `--repo-root`, then non-empty `MUSUBI_ROOT`, then the checkout containing the installation when `Cargo.toml` or `scripts/musubi_uxv_asset.py` is present, and finally the current working directory (`cwd`) for standalone wheel or `uvx` runs. Keep the checkout available when using its Rust conformance or scaffold helpers.
 
 ## Tools
 
@@ -50,6 +50,7 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 | `musubi_inspect_run` | Returns the rig budget, five Pre-Arm checks, comparison, field notes and brief. Supply an optional `run_id`. To append a builder observation, include `field_note` with optional `t_s` and `part_id`. |
 | `musubi_export_rig_config` | Supply `target` (`ardupilot`, `px4`, `ardupilot_patch`, `px4_patch` or `ros2_urdf`) and optional `run_id`. Returns filename, frame convention and file content for the selected assembly. |
 | `musubi_run_drc` | Runs the six deterministic UxV ERC/DRC checks (rotor and mount clearance, mass/CoG/thrust, UART/I2C/CAN port allocation, FLU↔FRD parameter sync, sensor/GNSS sky-cone occlusion, and compass magnetic keep-out) on the active run, a selected `run_id`, or a checkout-relative `rig_path`, with optional saved `param_text`. |
+| `musubi_reconstruct_rig` | Reconstructs a 3D UxV rig directly from PX4 `.params`, ArduPilot `.param`, or embedded parameters in a `.ulg` / `.bin` / `.tlog` capture (`param_text` or checkout/Studio-relative `path`), runs the six-rule ERC/DRC and parameter audit, and optionally saves the run in Studio (`save_in_studio: true` by default). |
 | `musubi_audit_fc_params` | Supply `param_text` and optional `run_id`. Returns the detected stack, checked count, coverage and findings. Set `record_run: true` (alias `record_in_studio`) to save the audit and publish its revision. |
 | `musubi_analyze_flight_log` | Supply a relative capture `path` under the checkout or Studio directory (32 MiB maximum). The tool reads the checkout first. It saves the decoded replay against the current rig and returns its verdict, events and optional iteration diff. Use `bind_current_rig: false` for standalone inspection or `baseline_run_id` for comparison. |
 

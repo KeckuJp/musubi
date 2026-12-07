@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "fc_h7_redundant",
+  "label": "Dual-IMU H7 Flight Controller",
+  "category": "avionics",
+  "mass_g": 76,
+  "power_w": 3.0,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 6, "can": 2, "i2c": 2, "spi": 2, "power": 2},
+  "description": "Redundant-sensor controller: vibration-isolated dual-IMU core under an anodized cover, carrier board and two side connector banks.",
+  "half_extents_m": [0.038, 0.022, 0.014],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0115], "material": "pcb", "size_m": [0.076, 0.044, 0.005]},
+    {"op": "box", "pos_m": [0.004, 0, 0.0005], "material": "anod", "size_m": [0.05, 0.036, 0.019]},
+    {"op": "box", "pos_m": [0.004, 0, 0.0115], "material": "graphite", "size_m": [0.044, 0.03, 0.003]},
+    {"op": "box", "pos_m": [-0.031, 0, -0.002], "material": "bone", "size_m": [0.014, 0.04, 0.014]},
+    {"op": "box", "pos_m": [0.034, 0, -0.005], "material": "bone", "size_m": [0.008, 0.032, 0.008]},
+    {"op": "box", "pos_m": [0.004, 0.0195, -0.006], "material": "bone", "size_m": [0.04, 0.005, 0.006]},
+    {"op": "box", "pos_m": [0.004, -0.0195, -0.006], "material": "bone", "size_m": [0.04, 0.005, 0.006]}
+  ]
+}

@@ -112,15 +112,32 @@ def serve(root, reader, writer, studio_dir=None):
             writer.flush()
 
 
+def default_repo_root():
+    """Root used without --repo-root: MUSUBI_ROOT, then the enclosing checkout, then the cwd.
+
+    A wheel in site-packages or an unpacked release archive has no checkout two levels up,
+    so only a directory holding Cargo.toml or the UxV asset kit counts as one.
+    """
+    if os.environ.get("MUSUBI_ROOT"):
+        return Path(os.environ["MUSUBI_ROOT"])
+    parents = Path(__file__).resolve().parents
+    if len(parents) > 2:
+        candidate = parents[2]
+        if ((candidate / "Cargo.toml").is_file()
+                or (candidate / "scripts" / "musubi_uxv_asset.py").is_file()):
+            return candidate
+    return Path.cwd()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo-root", type=Path, default=os.environ.get("MUSUBI_ROOT")
-                        or Path(__file__).resolve().parents[2])
+    parser.add_argument("--repo-root", type=Path, default=None)
     parser.add_argument("--studio-dir", type=Path, default=os.environ.get("MUSUBI_STUDIO_DIR"))
     args = parser.parse_args()
-    if not args.repo_root.is_dir():
+    root = args.repo_root or default_repo_root()
+    if not root.is_dir():
         parser.error("repo root must be a directory")
-    serve(args.repo_root, sys.stdin.buffer, sys.stdout.buffer, args.studio_dir)
+    serve(root, sys.stdin.buffer, sys.stdout.buffer, args.studio_dir)
 
 
 if __name__ == "__main__":

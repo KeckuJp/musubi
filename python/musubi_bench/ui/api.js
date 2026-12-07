@@ -35,6 +35,8 @@ const serverApi = {
   rigExport: (target, runId) => req(`rig-export?target=${encodeURIComponent(target)}${runId ? '&run_id=' + encodeURIComponent(runId) : ''}`),
   addNote: (runId, text, t_s, partId) => req('runs/note', json({ run_id: runId, text, t_s, part_id: partId || null })),
   paramAudit: (paramText, runId) => req('param-audit', json({ param_text: paramText, ...(runId ? { run_id: runId } : {}) })),
+  // Zero-authoring import: rebuild a 3D rig from a .params / .param backup as the next revision.
+  rigReconstruct: (paramText, filename) => req('rig-reconstruct', json({ param_text: paramText, filename: filename || 'fc.params' })),
   stream(onState, onStatus) {
     let es = null;
     try {
@@ -120,6 +122,7 @@ function staticApi(src) {
     drop: refuse,
     addNote: refuse,
     paramAudit: refuse,
+    rigReconstruct: refuse,
     stream(onState, onStatus) {
       onStatus(true); // nothing to stream: the bundle is the whole session
       return null;
