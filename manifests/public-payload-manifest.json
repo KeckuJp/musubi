@@ -1,11 +1,11 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "2cebaca646cfbea69caa3704eb6e7c39d972f536",
-  "payloadGitTreeOid": "e1647500864d02772cb52f38ddd760306790082e",
-  "payloadTreeDigest": "sha256:eed5a6bf19599f6408663bfe067eeadfcde9f3f49a83d28ca3a326a7ff412092",
+  "payloadCommit": "c5924e4e5e78717020757f7a07163c548357a5f7",
+  "payloadGitTreeOid": "f9cdd614d55a98e026f2fd63466bb8fce7a45241",
+  "payloadTreeDigest": "sha256:530f3ab48fd98b7e25e9d3cbd495b9d92e322ba50cdb1bf1abad2ee4271a5a69",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1698,
+  "fileCount": 1699,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -69,7 +69,7 @@
     },
     {
       "path": "README.md",
-      "contentDigest": "sha256:e6009eaccd97c82c0629d9aa1a5f24216c19df3428fc57923cb034c477e1b86b",
+      "contentDigest": "sha256:fabf84664ff7db8a32d13b2bb2ae1d5cf10420f4181c9f07687aff8102d95ffd",
       "mode": "100644"
     },
     {
@@ -1719,22 +1719,27 @@
     },
     {
       "path": "docs/media/hero-studio-loop.gif",
-      "contentDigest": "sha256:aa6b3c0108e2109f75635c216c60fa635627a2867d86b75b4b6f5d332d376e8b",
+      "contentDigest": "sha256:844b5f10371a87c14134df24b2d5596450e6158a5b4e130526392207db87cc0c",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/media/musubi-banner.png",
+      "contentDigest": "sha256:eed3331b977d1be2935954486a3ec104e7378a4eedda6b11eb1b51cd8b9898e2",
       "mode": "100644"
     },
     {
       "path": "docs/media/studio-build-prearm.png",
-      "contentDigest": "sha256:3dfbaf4dbf8bf875e996a1a4e0c305bf7cf1cbf83696d48db23489bb1269c9a3",
+      "contentDigest": "sha256:9a2305db61ea65fda678da873765ce69f82e2719de9380a12a30aba215657c56",
       "mode": "100644"
     },
     {
       "path": "docs/media/studio-flight-replay.png",
-      "contentDigest": "sha256:15f3916882b17146572c51814f082a2c7e6ff46cfb2de6ae5c2d5a65d4c465ab",
+      "contentDigest": "sha256:3cdde7e9076d885687af565330bddce41daf271bdb90d65e978d35499569b37b",
       "mode": "100644"
     },
     {
       "path": "docs/media/studio-vtol-asset.png",
-      "contentDigest": "sha256:5913338e13fea6e71dd6175679a6b6368fd809f69fc074d8c9950df1b960a45c",
+      "contentDigest": "sha256:281b3833255d5f38ab34624a6f1e80867c85ecb734d5281439230fcce467f720",
       "mode": "100644"
     },
     {
@@ -5954,7 +5959,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:3b6978aa0b509561c1e91fbe860107faa643cce3978f5b835c64a255a58500a8",
+      "contentDigest": "sha256:00e362a7ad233c75c46b6c448ef886de30a2ee13052981218a198bdb6ad4de6c",
       "mode": "100644"
     },
     {
