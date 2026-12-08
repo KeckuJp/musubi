@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_3d_128ch",
+  "label": "128-Channel Long-Range Surround LiDAR",
+  "category": "perception",
+  "mass_g": 3600,
+  "power_w": 26,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "High-resolution 128-channel spinning LiDAR for long-range ground and surface autonomy, with a tall window ring, finned base heatsink and top cap.",
+  "half_extents_m": [0.0915, 0.0865, 0.0695],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 360, "default_range_m": 200, "elevation_deg": [-25, 15]},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.005, 0, -0.045], "material": "anod", "radius_m": 0.083, "height_m": 0.04},
+    {"op": "cyl", "pos_m": [0.005, 0, 0.007], "material": "glass", "radius_m": 0.08, "height_m": 0.064},
+    {"op": "cyl", "pos_m": [0.005, 0, 0.0535], "material": "anod", "radius_m": 0.083, "height_m": 0.029},
+    {"op": "cyl", "pos_m": [0.005, 0, -0.067], "material": "alu", "radius_m": 0.086, "height_m": 0.004},
+    {"op": "cyl", "pos_m": [-0.083, 0, -0.045], "material": "rubber", "radius_m": 0.012, "height_m": 0.016, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.005, 0, 0.0685], "material": "graphite", "radius_m": 0.05, "height_m": 0.001}
+  ]
+}

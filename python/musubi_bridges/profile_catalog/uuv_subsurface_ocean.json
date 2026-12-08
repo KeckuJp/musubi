@@ -1,0 +1,5339 @@
+{
+ "schema": "musubi.profile_pack/1",
+ "pack": "uuv_subsurface_ocean",
+ "description": "Subsurface and ocean science: DVL and sonar outputs, LSTS IMC messages, Argo, OceanGliders, GO-SHIP and NOAA records.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "profile_id": "rdi.pd0.variable_leader",
+   "title": "Teledyne RDI PD0 variable leader",
+   "specification": "Teledyne RD Instruments PD0 output, variable leader data (published field resolutions; decoded to JSON lines)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "ensemble_number",
+     "canonical_meaning": "ensemble_number",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_of_sound",
+     "canonical_meaning": "speed_of_sound",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "depth_of_transducer",
+     "canonical_meaning": "transducer_depth",
+     "source_unit": "dm",
+     "canonical_unit": "m",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 359.99
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "salinity",
+     "canonical_meaning": "salinity",
+     "source_unit": "raw",
+     "canonical_unit": "ppt",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "ensemble_number": 1042,
+    "speed_of_sound": 1500,
+    "depth_of_transducer": 125,
+    "heading": 10140,
+    "pitch": -120,
+    "roll": 35,
+    "salinity": 35,
+    "temperature": 1720
+   }
+  },
+  {
+   "profile_id": "rdi.pd0.bottom_track",
+   "title": "Teledyne RDI PD0 bottom track",
+   "specification": "Teledyne RD Instruments PD0 output, bottom-track data (published field resolutions; decoded to JSON lines)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "bt_velocity_1",
+     "canonical_meaning": "bottom_velocity_1",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "bt_velocity_2",
+     "canonical_meaning": "bottom_velocity_2",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "bt_velocity_3",
+     "canonical_meaning": "bottom_velocity_3",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "bt_velocity_4",
+     "canonical_meaning": "bottom_velocity_error",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "bt_range_1",
+     "canonical_meaning": "bottom_range_beam_1",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "bt_range_2",
+     "canonical_meaning": "bottom_range_beam_2",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    }
+   ],
+   "golden_sample": {
+    "bt_velocity_1": -412,
+    "bt_velocity_2": 18,
+    "bt_velocity_3": 3,
+    "bt_velocity_4": -2,
+    "bt_range_1": 1250,
+    "bt_range_2": 1262
+   }
+  },
+  {
+   "profile_id": "rdi.pd0.velocity_bin",
+   "title": "Teledyne RDI PD0 water velocity bin",
+   "specification": "Teledyne RD Instruments PD0 output, velocity, correlation and echo intensity of one depth cell (decoded to JSON lines)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "velocity_1",
+     "canonical_meaning": "water_velocity_1",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "velocity_2",
+     "canonical_meaning": "water_velocity_2",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "velocity_3",
+     "canonical_meaning": "water_velocity_3",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "velocity_4",
+     "canonical_meaning": "water_velocity_error",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "correlation_1",
+     "canonical_meaning": "correlation_beam_1",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "echo_intensity_1",
+     "canonical_meaning": "echo_intensity_beam_1",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "velocity_1": -120,
+    "velocity_2": 45,
+    "velocity_3": -4,
+    "velocity_4": 6,
+    "correlation_1": 112,
+    "echo_intensity_1": 86
+   }
+  },
+  {
+   "profile_id": "rdi.pd6.sa_attitude",
+   "title": "Teledyne RDI PD6 :SA attitude",
+   "specification": "Teledyne RD Instruments PD6 ASCII :SA line",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    }
+   ],
+   "golden_sample": {
+    "pitch": -1.2,
+    "roll": 0.35,
+    "heading": 101.4
+   }
+  },
+  {
+   "profile_id": "rdi.pd6.ts_timestamp_environment",
+   "title": "Teledyne RDI PD6 :TS time and environment",
+   "specification": "Teledyne RD Instruments PD6 ASCII :TS line",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "timestamp",
+     "canonical_meaning": "time_text_yymmddhhmmsshh",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "salinity",
+     "canonical_meaning": "salinity",
+     "source_unit": "raw",
+     "canonical_unit": "ppt",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "depth_of_transducer",
+     "canonical_meaning": "transducer_depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_of_sound",
+     "canonical_meaning": "speed_of_sound",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "built_in_test",
+     "canonical_meaning": "built_in_test_result",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "24050112000000",
+    "salinity": 35.0,
+    "temperature": 17.2,
+    "depth_of_transducer": 12.5,
+    "speed_of_sound": 1500.0,
+    "built_in_test": "000"
+   }
+  },
+  {
+   "profile_id": "rdi.pd6.bi_instrument_velocity",
+   "title": "Teledyne RDI PD6 :BI bottom-track instrument velocity",
+   "specification": "Teledyne RD Instruments PD6 ASCII :BI line",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "x_velocity",
+     "canonical_meaning": "bottom_velocity_instrument_x",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "y_velocity",
+     "canonical_meaning": "bottom_velocity_instrument_y",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "z_velocity",
+     "canonical_meaning": "bottom_velocity_instrument_z",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "error_velocity",
+     "canonical_meaning": "bottom_velocity_error",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "x_velocity": 45,
+    "y_velocity": -12,
+    "z_velocity": 3,
+    "error_velocity": -8,
+    "status": "A"
+   }
+  },
+  {
+   "profile_id": "rdi.pd6.bs_ship_velocity",
+   "title": "Teledyne RDI PD6 :BS bottom-track ship velocity",
+   "specification": "Teledyne RD Instruments PD6 ASCII :BS line",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "transverse_velocity",
+     "canonical_meaning": "bottom_velocity_transverse",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "longitudinal_velocity",
+     "canonical_meaning": "bottom_velocity_longitudinal",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "normal_velocity",
+     "canonical_meaning": "bottom_velocity_normal",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "transverse_velocity": -12,
+    "longitudinal_velocity": 1520,
+    "normal_velocity": 3,
+    "status": "A"
+   }
+  },
+  {
+   "profile_id": "rdi.pd6.be_earth_velocity",
+   "title": "Teledyne RDI PD6 :BE bottom-track earth velocity",
+   "specification": "Teledyne RD Instruments PD6 ASCII :BE line",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "east_velocity",
+     "canonical_meaning": "bottom_velocity_east",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "north_velocity",
+     "canonical_meaning": "bottom_velocity_north",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "upward_velocity",
+     "canonical_meaning": "bottom_velocity_up",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -32768
+     ]
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "east_velocity": 1490,
+    "north_velocity": 310,
+    "upward_velocity": 3,
+    "status": "A"
+   }
+  },
+  {
+   "profile_id": "rdi.pd6.bd_earth_distance",
+   "title": "Teledyne RDI PD6 :BD bottom-track earth distance",
+   "specification": "Teledyne RD Instruments PD6 ASCII :BD line",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "east_distance",
+     "canonical_meaning": "distance_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "north_distance",
+     "canonical_meaning": "distance_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "upward_distance",
+     "canonical_meaning": "distance_up",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "range_to_bottom",
+     "canonical_meaning": "altitude_above_bottom",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time_since_last_good",
+     "canonical_meaning": "time_since_last_good_velocity",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "east_distance": 125.42,
+    "north_distance": 26.1,
+    "upward_distance": 0.12,
+    "range_to_bottom": 12.5,
+    "time_since_last_good": 0.25
+   }
+  },
+  {
+   "profile_id": "waterlinked.dvl.velocity_report",
+   "title": "Water Linked DVL velocity report",
+   "specification": "Water Linked DVL protocol (JSON) velocity report, type velocity",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_of_validity",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "vx",
+     "canonical_meaning": "velocity_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vy",
+     "canonical_meaning": "velocity_y",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vz",
+     "canonical_meaning": "velocity_z",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fom",
+     "canonical_meaning": "velocity_figure_of_merit",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_above_bottom",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity_valid",
+     "canonical_meaning": "velocity_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "dvl_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_of_validity": 1638191471563017,
+    "vx": 0.512,
+    "vy": -0.031,
+    "vz": 0.004,
+    "fom": 0.0025,
+    "altitude": 4.62,
+    "velocity_valid": 1,
+    "status": 0
+   }
+  },
+  {
+   "profile_id": "waterlinked.dvl.dead_reckoning_report",
+   "title": "Water Linked DVL dead-reckoning report",
+   "specification": "Water Linked DVL protocol (JSON) dead-reckoning report, type position_local",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "ts",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "position_z",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "std",
+     "canonical_meaning": "position_standard_deviation",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "ts": 49056.809,
+    "x": 12.43,
+    "y": 64.94,
+    "z": 1.52,
+    "std": 0.4,
+    "roll": 0.2,
+    "pitch": 0.1,
+    "yaw": 3.3
+   }
+  },
+  {
+   "profile_id": "waterlinked.dvl.transducer_report",
+   "title": "Water Linked DVL transducer entry",
+   "specification": "Water Linked DVL protocol (JSON) velocity report, first transducers[] entry",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "transducers[0].id",
+     "canonical_meaning": "transducer_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transducers[0].velocity",
+     "canonical_meaning": "beam_velocity",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transducers[0].distance",
+     "canonical_meaning": "beam_range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transducers[0].rssi",
+     "canonical_meaning": "beam_rssi",
+     "source_unit": "dBm",
+     "canonical_unit": "dBm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transducers[0].nsd",
+     "canonical_meaning": "beam_noise_spectral_density",
+     "source_unit": "dBm",
+     "canonical_unit": "dBm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transducers[0].beam_valid",
+     "canonical_meaning": "beam_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "transducers[0].id": 0,
+    "transducers[0].velocity": 0.31,
+    "transducers[0].distance": 4.71,
+    "transducers[0].rssi": -31.2,
+    "transducers[0].nsd": -98.4,
+    "transducers[0].beam_valid": 1
+   }
+  },
+  {
+   "profile_id": "waterlinked.ugps.acoustic_filtered",
+   "title": "Water Linked Underwater GPS acoustic position",
+   "specification": "Water Linked Underwater GPS HTTP API /api/v1/position/acoustic/filtered",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "position_z",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "std",
+     "canonical_meaning": "position_standard_deviation",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "position_valid",
+     "canonical_meaning": "position_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "x": 3.1,
+    "y": -1.2,
+    "z": 5.4,
+    "std": 0.2,
+    "position_valid": 1
+   }
+  },
+  {
+   "profile_id": "waterlinked.ugps.global_position",
+   "title": "Water Linked Underwater GPS global position",
+   "specification": "Water Linked Underwater GPS HTTP API /api/v1/position/global",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "fix_quality",
+     "canonical_meaning": "gnss_fix_quality",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "numsats",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "sog",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "orientation",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    }
+   ],
+   "golden_sample": {
+    "lat": 63.4412,
+    "lon": 10.4183,
+    "fix_quality": 1,
+    "numsats": 11,
+    "hdop": 0.9,
+    "cog": 92.0,
+    "sog": 0.3,
+    "orientation": 92.0
+   }
+  },
+  {
+   "profile_id": "bluerobotics.ping1d.distance",
+   "title": "Blue Robotics Ping1D distance",
+   "specification": "Blue Robotics Ping protocol message distance (1212), decoded fields",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "distance",
+     "canonical_meaning": "range",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "confidence",
+     "canonical_meaning": "range_confidence",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "transmit_duration",
+     "canonical_meaning": "pulse_duration",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ping_number",
+     "canonical_meaning": "ping_number",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "scan_start",
+     "canonical_meaning": "scan_start",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "scan_length",
+     "canonical_meaning": "scan_length",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gain_setting",
+     "canonical_meaning": "gain_setting",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "distance": 4620,
+    "confidence": 100,
+    "transmit_duration": 208,
+    "ping_number": 1042,
+    "scan_start": 0,
+    "scan_length": 10000,
+    "gain_setting": 3
+   }
+  },
+  {
+   "profile_id": "bluerobotics.ping360.device_data",
+   "title": "Blue Robotics Ping360 device_data",
+   "specification": "Blue Robotics Ping protocol message ping360 device_data (2300), decoded fields",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mode",
+     "canonical_meaning": "device_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gain_setting",
+     "canonical_meaning": "gain_setting",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "angle",
+     "canonical_meaning": "beam_angle",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.9,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "transmit_duration",
+     "canonical_meaning": "pulse_duration",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sample_period",
+     "canonical_meaning": "sample_period",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 2.5e-08,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transmit_frequency",
+     "canonical_meaning": "pulse_frequency",
+     "source_unit": "kHz",
+     "canonical_unit": "Hz",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "number_of_samples",
+     "canonical_meaning": "sample_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "mode": 1,
+    "gain_setting": 0,
+    "angle": 200,
+    "transmit_duration": 32,
+    "sample_period": 80,
+    "transmit_frequency": 750,
+    "number_of_samples": 1200
+   }
+  },
+  {
+   "profile_id": "ros2.marine_acoustic_msgs.dvl",
+   "title": "ROS 2 marine_acoustic_msgs/Dvl",
+   "specification": "ROS 2 message marine_acoustic_msgs/msg/Dvl",
+   "domain": "subsurface",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "velocity_mode",
+     "canonical_meaning": "velocity_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "dvl_type",
+     "canonical_meaning": "dvl_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity.x",
+     "canonical_meaning": "velocity_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity.y",
+     "canonical_meaning": "velocity_y",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity.z",
+     "canonical_meaning": "velocity_z",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_above_bottom",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "num_good_beams",
+     "canonical_meaning": "good_beam_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sound_speed",
+     "canonical_meaning": "speed_of_sound",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "velocity_mode": 1,
+    "dvl_type": 1,
+    "velocity.x": 0.512,
+    "velocity.y": -0.031,
+    "velocity.z": 0.004,
+    "altitude": 4.62,
+    "num_good_beams": 4,
+    "sound_speed": 1500.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "mavlink.common.scaled_pressure2",
+   "title": "MAVLink SCALED_PRESSURE2",
+   "specification": "MAVLink common.xml message SCALED_PRESSURE2 (#137); ArduSub reports its external depth sensor here",
+   "domain": "subsurface",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "press_abs",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "press_diff",
+     "canonical_meaning": "differential_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature_press_diff",
+     "canonical_meaning": "differential_sensor_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "press_abs": 2244.5,
+    "press_diff": 0.0,
+    "temperature": 1720,
+    "temperature_press_diff": 1720
+   }
+  },
+  {
+   "profile_id": "imc.estimated_state",
+   "title": "LSTS IMC EstimatedState",
+   "specification": "LSTS IMC v5 message EstimatedState (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude_reference",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.5708,
+     "max_valid": 1.5708
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude_reference",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -3.1416,
+     "max_valid": 3.1416
+    },
+    {
+     "source_field": "height",
+     "canonical_meaning": "height_reference",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "offset_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "offset_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "offset_down",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "psi",
+     "canonical_meaning": "yaw",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "u",
+     "canonical_meaning": "velocity_body_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "depth",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_above_bottom",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ]
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "lat": 0.7183,
+    "lon": -0.1513,
+    "height": 0.0,
+    "x": 12.4,
+    "y": -3.1,
+    "z": 5.2,
+    "psi": 1.58,
+    "u": 1.2,
+    "depth": 5.2,
+    "alt": 7.4
+   }
+  },
+  {
+   "profile_id": "imc.depth",
+   "title": "LSTS IMC Depth",
+   "specification": "LSTS IMC v5 message Depth (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 5.2
+   }
+  },
+  {
+   "profile_id": "imc.temperature",
+   "title": "LSTS IMC Temperature",
+   "specification": "LSTS IMC v5 message Temperature (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 17.2
+   }
+  },
+  {
+   "profile_id": "imc.salinity",
+   "title": "LSTS IMC Salinity",
+   "specification": "LSTS IMC v5 message Salinity (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 34.8
+   }
+  },
+  {
+   "profile_id": "imc.conductivity",
+   "title": "LSTS IMC Conductivity",
+   "specification": "LSTS IMC v5 message Conductivity (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "conductivity",
+     "source_unit": "S/m",
+     "canonical_unit": "S/m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 4.42
+   }
+  },
+  {
+   "profile_id": "imc.pressure",
+   "title": "LSTS IMC Pressure",
+   "specification": "LSTS IMC v5 message Pressure (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 1533.2
+   }
+  },
+  {
+   "profile_id": "imc.sound_speed",
+   "title": "LSTS IMC SoundSpeed",
+   "specification": "LSTS IMC v5 message SoundSpeed (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "speed_of_sound",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 1512.4
+   }
+  },
+  {
+   "profile_id": "imc.voltage",
+   "title": "LSTS IMC Voltage",
+   "specification": "LSTS IMC v5 message Voltage (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 15.8
+   }
+  },
+  {
+   "profile_id": "imc.current",
+   "title": "LSTS IMC Current",
+   "specification": "LSTS IMC v5 message Current (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 2.3
+   }
+  },
+  {
+   "profile_id": "imc.gps_fix",
+   "title": "LSTS IMC GpsFix",
+   "specification": "LSTS IMC v5 message GpsFix (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "validity",
+     "canonical_meaning": "gnss_validity_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_seconds_of_day",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.5708,
+     "max_valid": 1.5708
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -3.1416,
+     "max_valid": 3.1416
+    },
+    {
+     "source_field": "height",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "satellites",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sog",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "validity": 255,
+    "type": 3,
+    "utc_time": 43200.0,
+    "lat": 0.7183,
+    "lon": -0.1513,
+    "height": 52.1,
+    "satellites": 11,
+    "cog": 1.58,
+    "sog": 1.2,
+    "hdop": 0.9
+   }
+  },
+  {
+   "profile_id": "imc.rpm",
+   "title": "LSTS IMC Rpm",
+   "specification": "LSTS IMC v5 message Rpm (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "propeller_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 1200
+   }
+  },
+  {
+   "profile_id": "imc.distance",
+   "title": "LSTS IMC Distance",
+   "specification": "LSTS IMC v5 message Distance (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "validity",
+     "canonical_meaning": "distance_validity",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "validity": 1,
+    "value": 7.4
+   }
+  },
+  {
+   "profile_id": "imc.euler_angles",
+   "title": "LSTS IMC EulerAngles",
+   "specification": "LSTS IMC v5 message EulerAngles (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "device_time",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "phi",
+     "canonical_meaning": "roll",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "theta",
+     "canonical_meaning": "pitch",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "psi",
+     "canonical_meaning": "yaw",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "psi_magnetic",
+     "canonical_meaning": "yaw_magnetic",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "time": 1042.5,
+    "phi": 0.02,
+    "theta": -0.04,
+    "psi": 1.58,
+    "psi_magnetic": 1.47
+   }
+  },
+  {
+   "profile_id": "imc.angular_velocity",
+   "title": "LSTS IMC AngularVelocity",
+   "specification": "LSTS IMC v5 message AngularVelocity (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "device_time",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "angular_rate_y",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "time": 1042.5,
+    "x": 0.001,
+    "y": -0.002,
+    "z": 0.01
+   }
+  },
+  {
+   "profile_id": "imc.acceleration",
+   "title": "LSTS IMC Acceleration",
+   "specification": "LSTS IMC v5 message Acceleration (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "device_time",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "time": 1042.5,
+    "x": 0.02,
+    "y": -0.01,
+    "z": 9.79
+   }
+  },
+  {
+   "profile_id": "imc.magnetic_field",
+   "title": "LSTS IMC MagneticField",
+   "specification": "LSTS IMC v5 message MagneticField (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "device_time",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "magnetic_field_y",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "magnetic_field_z",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "time": 1042.5,
+    "x": 0.21,
+    "y": 0.02,
+    "z": 0.42
+   }
+  },
+  {
+   "profile_id": "imc.ground_velocity",
+   "title": "LSTS IMC GroundVelocity",
+   "specification": "LSTS IMC v5 message GroundVelocity (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "validity",
+     "canonical_meaning": "velocity_validity_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "velocity_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "velocity_y",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "velocity_z",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "validity": 7,
+    "x": 1.2,
+    "y": -0.03,
+    "z": 0.01
+   }
+  },
+  {
+   "profile_id": "imc.water_velocity",
+   "title": "LSTS IMC WaterVelocity",
+   "specification": "LSTS IMC v5 message WaterVelocity (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "validity",
+     "canonical_meaning": "velocity_validity_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "water_relative_velocity_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "water_relative_velocity_y",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "water_relative_velocity_z",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "validity": 7,
+    "x": 1.1,
+    "y": 0.02,
+    "z": 0.0
+   }
+  },
+  {
+   "profile_id": "imc.chlorophyll",
+   "title": "LSTS IMC Chlorophyll",
+   "specification": "LSTS IMC v5 message Chlorophyll (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "chlorophyll_concentration",
+     "source_unit": "ug/L",
+     "canonical_unit": "mg/m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 1.8
+   }
+  },
+  {
+   "profile_id": "imc.turbidity",
+   "title": "LSTS IMC Turbidity",
+   "specification": "LSTS IMC v5 message Turbidity (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "turbidity",
+     "source_unit": "NTU",
+     "canonical_unit": "NTU",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 2.4
+   }
+  },
+  {
+   "profile_id": "imc.dissolved_oxygen",
+   "title": "LSTS IMC DissolvedOxygen",
+   "specification": "LSTS IMC v5 message DissolvedOxygen (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "dissolved_oxygen",
+     "source_unit": "umol/L",
+     "canonical_unit": "umol/L",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 245.0
+   }
+  },
+  {
+   "profile_id": "imc.ph",
+   "title": "LSTS IMC PH",
+   "specification": "LSTS IMC v5 message PH (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "ph",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 8.05
+   }
+  },
+  {
+   "profile_id": "imc.redox",
+   "title": "LSTS IMC Redox",
+   "specification": "LSTS IMC v5 message Redox (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "redox_potential",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 0.21
+   }
+  },
+  {
+   "profile_id": "imc.fuel_level",
+   "title": "LSTS IMC FuelLevel",
+   "specification": "LSTS IMC v5 message FuelLevel (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "energy_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "confidence",
+     "canonical_meaning": "energy_estimate_confidence",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "opmodes",
+     "canonical_meaning": "energy_operating_modes",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 78.0,
+    "confidence": 90.0,
+    "opmodes": "Survey=6.5"
+   }
+  },
+  {
+   "profile_id": "imc.storage_usage",
+   "title": "LSTS IMC StorageUsage",
+   "specification": "LSTS IMC v5 message StorageUsage (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "available",
+     "canonical_meaning": "storage_available",
+     "source_unit": "raw",
+     "canonical_unit": "MiB",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "storage_used",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "available": 10240,
+    "value": 42
+   }
+  },
+  {
+   "profile_id": "imc.cpu_usage",
+   "title": "LSTS IMC CpuUsage",
+   "specification": "LSTS IMC v5 message CpuUsage (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "processor_load",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "value": 31
+   }
+  },
+  {
+   "profile_id": "imc.vehicle_medium",
+   "title": "LSTS IMC VehicleMedium",
+   "specification": "LSTS IMC v5 message VehicleMedium (header timestamp, src, src_ent and payload fields)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "medium",
+     "canonical_meaning": "vehicle_medium",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "medium": 2
+   }
+  },
+  {
+   "profile_id": "imc.lbl_range",
+   "title": "LSTS IMC LblRange",
+   "specification": "LSTS IMC v5 message LblRange (header timestamp, src, src_ent and payload fields)",
+   "domain": "subsurface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "src",
+     "canonical_meaning": "imc_system_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "src_ent",
+     "canonical_meaning": "imc_entity_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "id",
+     "canonical_meaning": "beacon_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "range",
+     "canonical_meaning": "acoustic_slant_range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800.25,
+    "src": 30,
+    "src_ent": 12,
+    "id": 1,
+    "range": 412.6
+   }
+  },
+  {
+   "profile_id": "argo.netcdf.core_profile",
+   "title": "Argo core profile",
+   "specification": "Argo NetCDF core profile file variables (Argo user manual)",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "JULD",
+     "canonical_meaning": "days_since_1950",
+     "source_unit": "d",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      999999
+     ]
+    },
+    {
+     "source_field": "LATITUDE",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "LONGITUDE",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "PRES",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "TEMP",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "PSAL",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "PRES_QC",
+     "canonical_meaning": "pressure_qc_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "TEMP_QC",
+     "canonical_meaning": "temperature_qc_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "PSAL_QC",
+     "canonical_meaning": "salinity_qc_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "JULD": 27150.5,
+    "LATITUDE": 35.124,
+    "LONGITUDE": 141.522,
+    "PRES": 102.4,
+    "TEMP": 17.204,
+    "PSAL": 34.712,
+    "PRES_QC": "1",
+    "TEMP_QC": "1",
+    "PSAL_QC": "1"
+   }
+  },
+  {
+   "profile_id": "argo.netcdf.adjusted_profile",
+   "title": "Argo adjusted profile",
+   "specification": "Argo NetCDF profile file adjusted variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "PRES_ADJUSTED",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "TEMP_ADJUSTED",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "PSAL_ADJUSTED",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "PSAL_ADJUSTED_ERROR",
+     "canonical_meaning": "salinity_uncertainty",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "PRES_ADJUSTED": 102.3,
+    "TEMP_ADJUSTED": 17.204,
+    "PSAL_ADJUSTED": 34.709,
+    "PSAL_ADJUSTED_ERROR": 0.01
+   }
+  },
+  {
+   "profile_id": "argo.netcdf.bgc_profile",
+   "title": "Argo BGC profile",
+   "specification": "Argo NetCDF biogeochemical (b- / synthetic) profile variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "PRES",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "DOXY",
+     "canonical_meaning": "dissolved_oxygen",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "CHLA",
+     "canonical_meaning": "chlorophyll_concentration",
+     "source_unit": "mg/m^3",
+     "canonical_unit": "mg/m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "BBP700",
+     "canonical_meaning": "particle_backscattering_700nm",
+     "source_unit": "m^-1",
+     "canonical_unit": "m^-1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "NITRATE",
+     "canonical_meaning": "nitrate",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    },
+    {
+     "source_field": "PH_IN_SITU_TOTAL",
+     "canonical_meaning": "ph",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "PRES": 102.4,
+    "DOXY": 231.4,
+    "CHLA": 0.41,
+    "BBP700": 0.00042,
+    "NITRATE": 4.1,
+    "PH_IN_SITU_TOTAL": 8.04
+   }
+  },
+  {
+   "profile_id": "argo.netcdf.trajectory",
+   "title": "Argo trajectory",
+   "specification": "Argo NetCDF trajectory file variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "JULD",
+     "canonical_meaning": "days_since_1950",
+     "source_unit": "d",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      999999
+     ]
+    },
+    {
+     "source_field": "LATITUDE",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "LONGITUDE",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "POSITION_ACCURACY",
+     "canonical_meaning": "position_accuracy_class",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "CYCLE_NUMBER",
+     "canonical_meaning": "cycle_number",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      99999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "JULD": 27150.5,
+    "LATITUDE": 35.124,
+    "LONGITUDE": 141.522,
+    "POSITION_ACCURACY": "G",
+    "CYCLE_NUMBER": 112
+   }
+  },
+  {
+   "profile_id": "oceangliders.og1.timeseries",
+   "title": "OceanGliders OG1.0 time series",
+   "specification": "OceanGliders OG1.0 NetCDF format variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TIME",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "LATITUDE",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "LONGITUDE",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "PRES",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TEMP",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "CNDC",
+     "canonical_meaning": "conductivity",
+     "source_unit": "S/m",
+     "canonical_unit": "S/m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PSAL",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TIME": 1714564800.0,
+    "LATITUDE": 35.124,
+    "LONGITUDE": 141.522,
+    "PRES": 102.4,
+    "TEMP": 17.204,
+    "CNDC": 4.421,
+    "PSAL": 34.712
+   }
+  },
+  {
+   "profile_id": "ioos.glider_dac.profile",
+   "title": "IOOS Glider DAC profile",
+   "specification": "U.S. IOOS National Glider DAC NetCDF profile variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "depth",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "pressure",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "conductivity",
+     "canonical_meaning": "conductivity",
+     "source_unit": "S/m",
+     "canonical_unit": "S/m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "salinity",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "density",
+     "canonical_meaning": "water_density",
+     "source_unit": "kg/m^3",
+     "canonical_unit": "kg/m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time": 1714564800.0,
+    "lat": 35.124,
+    "lon": 141.522,
+    "depth": 101.6,
+    "pressure": 102.4,
+    "temperature": 17.204,
+    "conductivity": 4.421,
+    "salinity": 34.712,
+    "density": 1025.4
+   }
+  },
+  {
+   "profile_id": "ioos.glider_dac.depth_average_current",
+   "title": "IOOS Glider DAC depth-averaged current",
+   "specification": "U.S. IOOS National Glider DAC NetCDF depth-averaged current variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_uv",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "lat_uv",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon_uv",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "u",
+     "canonical_meaning": "depth_averaged_current_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "v",
+     "canonical_meaning": "depth_averaged_current_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_uv": 1714564800.0,
+    "lat_uv": 35.124,
+    "lon_uv": 141.522,
+    "u": 0.12,
+    "v": -0.05
+   }
+  },
+  {
+   "profile_id": "oceansites.timeseries",
+   "title": "OceanSITES time series",
+   "specification": "OceanSITES NetCDF data format variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "TIME",
+     "canonical_meaning": "days_since_1950",
+     "source_unit": "d",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DEPTH",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TEMP",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PSAL",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TEMP_QC",
+     "canonical_meaning": "temperature_qc_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "TIME": 27150.5,
+    "DEPTH": 100.0,
+    "TEMP": 17.2,
+    "PSAL": 34.71,
+    "TEMP_QC": "1"
+   }
+  },
+  {
+   "profile_id": "copernicus.insitu.profile",
+   "title": "Copernicus Marine in situ TAC profile",
+   "specification": "Copernicus Marine In Situ TAC NetCDF variables",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "TIME",
+     "canonical_meaning": "days_since_1950",
+     "source_unit": "d",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DEPH",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TEMP",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PSAL",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TEMP_QC",
+     "canonical_meaning": "temperature_qc_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "TIME": 27150.5,
+    "DEPH": 100.0,
+    "TEMP": 17.2,
+    "PSAL": 34.71,
+    "TEMP_QC": "1"
+   }
+  },
+  {
+   "profile_id": "goship.cchdo.ctd_exchange",
+   "title": "GO-SHIP CCHDO CTD exchange",
+   "specification": "CCHDO WHP-Exchange CTD file columns",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "CTDPRS",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "CTDTMP",
+     "canonical_meaning": "water_temperature_its90",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "CTDTMP_FLAG_W",
+     "canonical_meaning": "temperature_woce_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "CTDSAL",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "CTDSAL_FLAG_W",
+     "canonical_meaning": "salinity_woce_flag",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "CTDOXY",
+     "canonical_meaning": "dissolved_oxygen",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "CTDPRS": 102.4,
+    "CTDTMP": 17.204,
+    "CTDTMP_FLAG_W": "2",
+    "CTDSAL": 34.712,
+    "CTDSAL_FLAG_W": "2",
+    "CTDOXY": 231.4
+   }
+  },
+  {
+   "profile_id": "goship.cchdo.bottle_exchange",
+   "title": "GO-SHIP CCHDO bottle exchange",
+   "specification": "CCHDO WHP-Exchange bottle file columns",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "EXPOCODE",
+     "canonical_meaning": "cruise_expocode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "STNNBR",
+     "canonical_meaning": "station_number",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "BTLNBR",
+     "canonical_meaning": "bottle_number",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "CTDPRS",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "SALNTY",
+     "canonical_meaning": "salinity_bottle",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "OXYGEN",
+     "canonical_meaning": "dissolved_oxygen",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "SILCAT",
+     "canonical_meaning": "silicate",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "NITRAT",
+     "canonical_meaning": "nitrate",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    },
+    {
+     "source_field": "PHSPHT",
+     "canonical_meaning": "phosphate",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "EXPOCODE": "49NZ20240501",
+    "STNNBR": "12",
+    "BTLNBR": "24",
+    "CTDPRS": 102.4,
+    "SALNTY": 34.709,
+    "OXYGEN": 230.9,
+    "SILCAT": 12.1,
+    "NITRAT": 4.1,
+    "PHSPHT": 0.42
+   }
+  },
+  {
+   "profile_id": "seabird.cnv.ctd",
+   "title": "Sea-Bird CNV CTD scan",
+   "specification": "Sea-Bird SBE Data Processing .cnv standard variable names",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "prDM",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9.99e-29
+     ]
+    },
+    {
+     "source_field": "t090C",
+     "canonical_meaning": "water_temperature_its90",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9.99e-29
+     ]
+    },
+    {
+     "source_field": "c0S/m",
+     "canonical_meaning": "conductivity",
+     "source_unit": "S/m",
+     "canonical_unit": "S/m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9.99e-29
+     ]
+    },
+    {
+     "source_field": "sal00",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9.99e-29
+     ]
+    },
+    {
+     "source_field": "depSM",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9.99e-29
+     ]
+    },
+    {
+     "source_field": "flag",
+     "canonical_meaning": "scan_flag",
+     "source_unit": "raw",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "prDM": 102.4,
+    "t090C": 17.204,
+    "c0S/m": 4.421,
+    "sal00": 34.712,
+    "depSM": 101.6,
+    "flag": 0
+   }
+  },
+  {
+   "profile_id": "slocum.dbd.flight",
+   "title": "Teledyne Webb Slocum flight variables",
+   "specification": "Slocum glider flight-computer (dbd) sensor variables, decoded to ASCII",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "m_present_time",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "m_depth",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_roll",
+     "canonical_meaning": "roll",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_heading",
+     "canonical_meaning": "heading",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_battery",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_vacuum",
+     "canonical_meaning": "hull_vacuum",
+     "source_unit": "inHg",
+     "canonical_unit": "Pa",
+     "scale": 3386.389,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_lat",
+     "canonical_meaning": "latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m_lon",
+     "canonical_meaning": "longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "m_present_time": 1714564800.0,
+    "m_depth": 101.6,
+    "m_pitch": -0.45,
+    "m_roll": 0.02,
+    "m_heading": 1.58,
+    "m_battery": 14.6,
+    "m_vacuum": 7.1,
+    "m_lat": 3507.44,
+    "m_lon": 14131.32
+   }
+  },
+  {
+   "profile_id": "slocum.ebd.science",
+   "title": "Teledyne Webb Slocum science variables",
+   "specification": "Slocum glider science-computer (ebd) sensor variables, decoded to ASCII",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "sci_m_present_time",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "sci_water_temp",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sci_water_cond",
+     "canonical_meaning": "conductivity",
+     "source_unit": "S/m",
+     "canonical_unit": "S/m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sci_water_pressure",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "bar",
+     "canonical_unit": "Pa",
+     "scale": 100000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "sci_m_present_time": 1714564800.0,
+    "sci_water_temp": 17.204,
+    "sci_water_cond": 4.421,
+    "sci_water_pressure": 10.24
+   }
+  },
+  {
+   "profile_id": "noaa.coops.water_level",
+   "title": "NOAA CO-OPS water level",
+   "specification": "NOAA CO-OPS data API product water_level (metric, JSON)",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "t",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "v",
+     "canonical_meaning": "water_level",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "s",
+     "canonical_meaning": "water_level_sigma",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "f",
+     "canonical_meaning": "data_flags",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "q",
+     "canonical_meaning": "quality_level",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "t": "2024-05-01 12:00",
+    "v": 1.234,
+    "s": 0.004,
+    "f": "0,0,0,0",
+    "q": "p"
+   }
+  },
+  {
+   "profile_id": "noaa.coops.currents",
+   "title": "NOAA CO-OPS currents",
+   "specification": "NOAA CO-OPS data API product currents (metric, JSON)",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "t",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "s",
+     "canonical_meaning": "current_speed",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "d",
+     "canonical_meaning": "current_direction_toward",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "b",
+     "canonical_meaning": "bin_number",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "t": "2024-05-01 12:00",
+    "s": 42.1,
+    "d": 112.0,
+    "b": 3
+   }
+  },
+  {
+   "profile_id": "noaa.ndbc.ocean",
+   "title": "NOAA NDBC ocean record",
+   "specification": "NOAA NDBC realtime2 .ocean data columns",
+   "domain": "surface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "DEPTH",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "OTMP",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "COND",
+     "canonical_meaning": "conductivity",
+     "source_unit": "mS/cm",
+     "canonical_unit": "S/m",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "SAL",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "O2%",
+     "canonical_meaning": "oxygen_saturation",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "O2PPM",
+     "canonical_meaning": "dissolved_oxygen_mass",
+     "source_unit": "ppm",
+     "canonical_unit": "ppm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "CLCON",
+     "canonical_meaning": "chlorophyll_concentration",
+     "source_unit": "ug/L",
+     "canonical_unit": "mg/m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "TURB",
+     "canonical_meaning": "turbidity",
+     "source_unit": "raw",
+     "canonical_unit": "FTU",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "PH",
+     "canonical_meaning": "ph",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM"
+     ]
+    },
+    {
+     "source_field": "EH",
+     "canonical_meaning": "redox_potential",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      "MM"
+     ]
+    }
+   ],
+   "golden_sample": {
+    "DEPTH": 1.0,
+    "OTMP": 17.2,
+    "COND": 44.2,
+    "SAL": 34.7,
+    "O2%": 98.0,
+    "O2PPM": 7.6,
+    "CLCON": 1.8,
+    "TURB": 2.4,
+    "PH": 8.05,
+    "EH": 210
+   }
+  },
+  {
+   "profile_id": "cf.adcp.current_profile",
+   "title": "CF ADCP current profile",
+   "specification": "CF Conventions standard_name variables of an ADCP current profile",
+   "domain": "subsurface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "depth",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eastward_sea_water_velocity",
+     "canonical_meaning": "water_velocity_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "northward_sea_water_velocity",
+     "canonical_meaning": "water_velocity_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "upward_sea_water_velocity",
+     "canonical_meaning": "water_velocity_up",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "depth": 12.0,
+    "eastward_sea_water_velocity": 0.12,
+    "northward_sea_water_velocity": -0.05,
+    "upward_sea_water_velocity": 0.001
+   }
+  },
+  {
+   "profile_id": "cdip.wave.parameters",
+   "title": "CDIP wave buoy parameters",
+   "specification": "Coastal Data Information Program NetCDF wave and SST variables",
+   "domain": "surface",
+   "wire_family": "netcdf_cf",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "waveTime",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "waveHs",
+     "canonical_meaning": "significant_wave_height",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "waveTp",
+     "canonical_meaning": "peak_wave_period",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "waveTa",
+     "canonical_meaning": "average_wave_period",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "waveDp",
+     "canonical_meaning": "peak_wave_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "sstSeaSurfaceTemperature",
+     "canonical_meaning": "sea_surface_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "waveTime": 1714564800.0,
+    "waveHs": 1.21,
+    "waveTp": 9.1,
+    "waveTa": 6.4,
+    "waveDp": 251.0,
+    "sstSeaSurfaceTemperature": 17.2
+   }
+  },
+  {
+   "profile_id": "socat.v2024.fco2",
+   "title": "SOCAT surface CO2 record",
+   "specification": "Surface Ocean CO2 Atlas synthesis file columns",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "Expocode",
+     "canonical_meaning": "cruise_expocode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude_east_0_360",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "sample_depth",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sal",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SST",
+     "canonical_meaning": "sea_surface_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PPPP",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fCO2rec",
+     "canonical_meaning": "co2_fugacity",
+     "source_unit": "uatm",
+     "canonical_unit": "uatm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "Expocode": "49NZ20240501",
+    "longitude": 141.522,
+    "latitude": 35.124,
+    "sample_depth": 5.0,
+    "sal": 34.6,
+    "SST": 17.2,
+    "PPPP": 1013.2,
+    "fCO2rec": 392.4
+   }
+  },
+  {
+   "profile_id": "glodap.v2.bottle",
+   "title": "GLODAPv2 merged bottle record",
+   "specification": "GLODAPv2 merged product columns",
+   "domain": "subsurface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "G2pressure",
+     "canonical_meaning": "sea_pressure",
+     "source_unit": "dbar",
+     "canonical_unit": "Pa",
+     "scale": 10000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "G2temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "G2salinity",
+     "canonical_meaning": "salinity",
+     "source_unit": "psu",
+     "canonical_unit": "psu",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "G2oxygen",
+     "canonical_meaning": "dissolved_oxygen",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "G2tco2",
+     "canonical_meaning": "dissolved_inorganic_carbon",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "G2talk",
+     "canonical_meaning": "total_alkalinity",
+     "source_unit": "umol/kg",
+     "canonical_unit": "umol/kg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "G2pressure": 102.4,
+    "G2temperature": 17.204,
+    "G2salinity": 34.712,
+    "G2oxygen": 231.4,
+    "G2tco2": 2041.2,
+    "G2talk": 2290.1
+   }
+  },
+  {
+   "profile_id": "moos.ivp.node_report",
+   "title": "MOOS-IvP NODE_REPORT",
+   "specification": "MOOS-IvP pNodeReporter NODE_REPORT comma-separated KEY=value fields",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TIME",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "NAME",
+     "canonical_meaning": "vehicle_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "X",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SPD",
+     "canonical_meaning": "speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "HDG",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "DEP",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "LAT",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "LON",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "TYPE",
+     "canonical_meaning": "vehicle_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "TIME": 1714564800.25,
+    "NAME": "alpha",
+    "X": 23.4,
+    "Y": -12.0,
+    "SPD": 2.0,
+    "HDG": 180.0,
+    "DEP": 5.2,
+    "LAT": 35.124,
+    "LON": 141.522,
+    "TYPE": "UUV"
+   }
+  },
+  {
+   "profile_id": "moos.ivp.nav_variables",
+   "title": "MOOS-IvP NAV_* variables",
+   "specification": "MOOS-IvP navigation variables (pivoted alog columns)",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TIME",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "NAV_X",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "NAV_Y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "NAV_DEPTH",
+     "canonical_meaning": "depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "NAV_HEADING",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "NAV_SPEED",
+     "canonical_meaning": "speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TIME": 1714564800.25,
+    "NAV_X": 23.4,
+    "NAV_Y": -12.0,
+    "NAV_DEPTH": 5.2,
+    "NAV_HEADING": 180.0,
+    "NAV_SPEED": 2.0
+   }
+  }
+ ]
+}

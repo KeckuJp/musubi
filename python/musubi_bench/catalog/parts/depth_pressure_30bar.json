@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "depth_pressure_30bar",
+  "label": "30-Bar Subsea Depth & Pressure Sensor",
+  "category": "navigation",
+  "mass_g": 28,
+  "power_w": 0.05,
+  "bus_kind": "i2c",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Gel-filled 30 bar piezoresistive depth and temperature sensor in a threaded penetrator body for enclosure end caps, with an exposed sensing membrane and a sealed cable tail.",
+  "half_extents_m": [0.0125, 0.0125, 0.02],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0005], "material": "anod", "radius_m": 0.012, "height_m": 0.014},
+    {"op": "cyl", "pos_m": [0, 0, -0.0125], "material": "alu", "radius_m": 0.0075, "height_m": 0.012},
+    {"op": "cyl", "pos_m": [0, 0, -0.019], "material": "rubber", "radius_m": 0.005, "height_m": 0.001},
+    {"op": "cyl", "pos_m": [0, 0, 0.0135], "material": "rubber", "radius_m": 0.004, "height_m": 0.012}
+  ]
+}

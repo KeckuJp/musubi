@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "uwb_anchor_tag",
+  "label": "UWB Ranging Anchor / Tag",
+  "category": "navigation",
+  "mass_g": 18,
+  "power_w": 0.4,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Ultra-wideband two-way-ranging module for indoor and GNSS-denied positioning, with a ceramic antenna under a clip-on enclosure and a status LED; works as either an anchor or a tag.",
+  "half_extents_m": [0.0235, 0.0165, 0.007],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 160, "default_range_m": 40},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0055], "material": "pcb", "size_m": [0.044, 0.03, 0.0016]},
+    {"op": "box", "pos_m": [0, 0, -0.0005], "material": "shell", "size_m": [0.046, 0.032, 0.012]},
+    {"op": "box", "pos_m": [0.016, 0, 0.006], "material": "glass", "size_m": [0.008, 0.012, 0.001]},
+    {"op": "cyl", "pos_m": [-0.016, 0.01, 0.0058], "material": "glow_green", "radius_m": 0.0015, "height_m": 0.0006}
+  ]
+}

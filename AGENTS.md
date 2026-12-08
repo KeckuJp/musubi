@@ -12,7 +12,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 cargo deny --manifest-path crates/core/Cargo.toml check bans
 
-# Python 3D Studio, 17-tool MCP server, bridges, node client & ocean codecs
+# Python 3D Studio, 19-tool MCP server, bridges, Compatibility Atlas, node client & ocean codecs
 PYTHONPATH=python python3 -m unittest discover -s tests/bench -v
 PYTHONPATH=python python3 -m unittest discover -s python/musubi_mcp/tests -v
 PYTHONPATH=python python3 -m unittest discover -s tests/bridges -v

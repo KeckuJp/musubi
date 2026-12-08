@@ -1,0 +1,4648 @@
+{
+ "schema": "musubi.profile_pack/1",
+ "pack": "ugv_ground_robotics",
+ "description": "Ground robotics: ROS 2 message types, VDA 5050 v2.0 topics, SAE J1939 / ISO 11783 parameter groups and rover wheel-encoder records.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "profile_id": "ros2.sensor_msgs.laserscan",
+   "title": "ROS 2 sensor_msgs/LaserScan",
+   "specification": "ROS 2 message sensor_msgs/msg/LaserScan (scan geometry)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "angle_min",
+     "canonical_meaning": "scan_angle_minimum",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "angle_max",
+     "canonical_meaning": "scan_angle_maximum",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "angle_increment",
+     "canonical_meaning": "scan_angle_increment",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "scan_time",
+     "canonical_meaning": "scan_period",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "range_min",
+     "canonical_meaning": "range_minimum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "range_max",
+     "canonical_meaning": "range_maximum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "base_scan",
+    "angle_min": -3.1416,
+    "angle_max": 3.1416,
+    "angle_increment": 0.0087,
+    "scan_time": 0.1,
+    "range_min": 0.12,
+    "range_max": 30.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.imu",
+   "title": "ROS 2 sensor_msgs/Imu",
+   "specification": "ROS 2 message sensor_msgs/msg/Imu",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "orientation.x",
+     "canonical_meaning": "quaternion_x",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "orientation.y",
+     "canonical_meaning": "quaternion_y",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "orientation.z",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "orientation.w",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "angular_velocity.z",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "linear_acceleration.x",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "linear_acceleration.z",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "orientation.x": 0.0,
+    "orientation.y": 0.0,
+    "orientation.z": 0.7071,
+    "orientation.w": 0.7071,
+    "angular_velocity.z": 0.01,
+    "linear_acceleration.x": 0.12,
+    "linear_acceleration.z": 9.81
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.navsatfix",
+   "title": "ROS 2 sensor_msgs/NavSatFix",
+   "specification": "ROS 2 message sensor_msgs/msg/NavSatFix",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "status.status",
+     "canonical_meaning": "gnss_fix_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 3.0
+    },
+    {
+     "source_field": "status.service",
+     "canonical_meaning": "gnss_service_mask",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "position_covariance_type",
+     "canonical_meaning": "covariance_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "status.status": 0,
+    "status.service": 1,
+    "latitude": 35.6812362,
+    "longitude": 139.7671248,
+    "altitude": 40.2,
+    "position_covariance_type": 2
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.batterystate",
+   "title": "ROS 2 sensor_msgs/BatteryState",
+   "specification": "ROS 2 message sensor_msgs/msg/BatteryState",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "voltage",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current",
+     "canonical_meaning": "battery_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "charge",
+     "canonical_meaning": "battery_charge",
+     "source_unit": "Ah",
+     "canonical_unit": "Ah",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "capacity",
+     "canonical_meaning": "battery_capacity",
+     "source_unit": "Ah",
+     "canonical_unit": "Ah",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "percentage",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "power_supply_status",
+     "canonical_meaning": "power_supply_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "voltage": 25.1,
+    "temperature": 27.0,
+    "current": -3.2,
+    "charge": 14.2,
+    "capacity": 20.0,
+    "percentage": 0.71,
+    "power_supply_status": 2
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.temperature",
+   "title": "ROS 2 sensor_msgs/Temperature",
+   "specification": "ROS 2 message sensor_msgs/msg/Temperature",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "variance",
+     "canonical_meaning": "temperature_variance",
+     "source_unit": "degC^2",
+     "canonical_unit": "degC^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "base_link",
+    "temperature": 24.6,
+    "variance": 0.01
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.fluidpressure",
+   "title": "ROS 2 sensor_msgs/FluidPressure",
+   "specification": "ROS 2 message sensor_msgs/msg/FluidPressure",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "fluid_pressure",
+     "canonical_meaning": "fluid_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "variance",
+     "canonical_meaning": "pressure_variance",
+     "source_unit": "Pa^2",
+     "canonical_unit": "Pa^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "base_link",
+    "fluid_pressure": 101325.0,
+    "variance": 4.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.relativehumidity",
+   "title": "ROS 2 sensor_msgs/RelativeHumidity",
+   "specification": "ROS 2 message sensor_msgs/msg/RelativeHumidity",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "relative_humidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "variance",
+     "canonical_meaning": "humidity_variance",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "base_link",
+    "relative_humidity": 0.46,
+    "variance": 0.0001
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.range",
+   "title": "ROS 2 sensor_msgs/Range",
+   "specification": "ROS 2 message sensor_msgs/msg/Range",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "radiation_type",
+     "canonical_meaning": "radiation_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "field_of_view",
+     "canonical_meaning": "field_of_view",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "min_range",
+     "canonical_meaning": "range_minimum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "max_range",
+     "canonical_meaning": "range_maximum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "range",
+     "canonical_meaning": "range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "radiation_type": 0,
+    "field_of_view": 0.5,
+    "min_range": 0.02,
+    "max_range": 4.0,
+    "range": 1.27
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.magneticfield",
+   "title": "ROS 2 sensor_msgs/MagneticField",
+   "specification": "ROS 2 message sensor_msgs/msg/MagneticField",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "magnetic_field.x",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "T",
+     "canonical_unit": "T",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetic_field.y",
+     "canonical_meaning": "magnetic_field_y",
+     "source_unit": "T",
+     "canonical_unit": "T",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetic_field.z",
+     "canonical_meaning": "magnetic_field_z",
+     "source_unit": "T",
+     "canonical_unit": "T",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "magnetic_field.x": 2.1e-05,
+    "magnetic_field.y": 1.8e-06,
+    "magnetic_field.z": 4.2e-05
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.jointstate",
+   "title": "ROS 2 sensor_msgs/JointState",
+   "specification": "ROS 2 message sensor_msgs/msg/JointState (first joint)",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "name[0]",
+     "canonical_meaning": "joint_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "position[0]",
+     "canonical_meaning": "joint_position",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity[0]",
+     "canonical_meaning": "joint_velocity",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "effort[0]",
+     "canonical_meaning": "joint_effort",
+     "source_unit": "Nm",
+     "canonical_unit": "N.m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "name[0]": "left_wheel_joint",
+    "position[0]": 12.57,
+    "velocity[0]": 3.1,
+    "effort[0]": 1.4
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.illuminance",
+   "title": "ROS 2 sensor_msgs/Illuminance",
+   "specification": "ROS 2 message sensor_msgs/msg/Illuminance",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "illuminance",
+     "canonical_meaning": "illuminance",
+     "source_unit": "lux",
+     "canonical_unit": "lx",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "variance",
+     "canonical_meaning": "illuminance_variance",
+     "source_unit": "lux^2",
+     "canonical_unit": "lux^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "light_sensor",
+    "illuminance": 412.0,
+    "variance": 1.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.camerainfo",
+   "title": "ROS 2 sensor_msgs/CameraInfo",
+   "specification": "ROS 2 message sensor_msgs/msg/CameraInfo (intrinsics)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "height",
+     "canonical_meaning": "image_height",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "width",
+     "canonical_meaning": "image_width",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "distortion_model",
+     "canonical_meaning": "distortion_model",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "k[0]",
+     "canonical_meaning": "focal_length_x",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "k[4]",
+     "canonical_meaning": "focal_length_y",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "k[2]",
+     "canonical_meaning": "principal_point_x",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "k[5]",
+     "canonical_meaning": "principal_point_y",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "height": 720,
+    "width": 1280,
+    "distortion_model": "plumb_bob",
+    "k[0]": 912.4,
+    "k[4]": 911.8,
+    "k[2]": 640.2,
+    "k[5]": 359.7
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.pointcloud2",
+   "title": "ROS 2 sensor_msgs/PointCloud2",
+   "specification": "ROS 2 message sensor_msgs/msg/PointCloud2 (layout metadata)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "height",
+     "canonical_meaning": "cloud_height",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "width",
+     "canonical_meaning": "cloud_width",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "point_step",
+     "canonical_meaning": "point_step",
+     "source_unit": "bytes",
+     "canonical_unit": "bytes",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "row_step",
+     "canonical_meaning": "row_step",
+     "source_unit": "bytes",
+     "canonical_unit": "bytes",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "is_dense",
+     "canonical_meaning": "cloud_is_dense",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "height": 1,
+    "width": 28800,
+    "point_step": 16,
+    "row_step": 460800,
+    "is_dense": 1
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.image",
+   "title": "ROS 2 sensor_msgs/Image",
+   "specification": "ROS 2 message sensor_msgs/msg/Image (layout metadata)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "height",
+     "canonical_meaning": "image_height",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "width",
+     "canonical_meaning": "image_width",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "encoding",
+     "canonical_meaning": "image_encoding",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "is_bigendian",
+     "canonical_meaning": "is_bigendian",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "step",
+     "canonical_meaning": "row_step",
+     "source_unit": "bytes",
+     "canonical_unit": "bytes",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "height": 720,
+    "width": 1280,
+    "encoding": "rgb8",
+    "is_bigendian": 0,
+    "step": 3840
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.stereo_msgs.disparityimage",
+   "title": "ROS 2 stereo_msgs/DisparityImage",
+   "specification": "ROS 2 message stereo_msgs/msg/DisparityImage",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "f",
+     "canonical_meaning": "focal_length",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "t",
+     "canonical_meaning": "stereo_baseline",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "min_disparity",
+     "canonical_meaning": "disparity_minimum",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "max_disparity",
+     "canonical_meaning": "disparity_maximum",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "f": 912.4,
+    "t": 0.12,
+    "min_disparity": 0.0,
+    "max_disparity": 128.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.nav_msgs.odometry",
+   "title": "ROS 2 nav_msgs/Odometry",
+   "specification": "ROS 2 message nav_msgs/msg/Odometry",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "pose.pose.position.x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.pose.position.y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.pose.orientation.z",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "pose.pose.orientation.w",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "twist.twist.linear.x",
+     "canonical_meaning": "velocity_forward",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "twist.twist.angular.z",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "pose.pose.position.x": 12.4,
+    "pose.pose.position.y": -3.1,
+    "pose.pose.orientation.z": 0.38,
+    "pose.pose.orientation.w": 0.92,
+    "twist.twist.linear.x": 0.8,
+    "twist.twist.angular.z": 0.05
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.nav_msgs.occupancygrid",
+   "title": "ROS 2 nav_msgs/OccupancyGrid",
+   "specification": "ROS 2 message nav_msgs/msg/OccupancyGrid (map metadata)",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "info.resolution",
+     "canonical_meaning": "map_resolution",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "info.width",
+     "canonical_meaning": "map_width",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "info.height",
+     "canonical_meaning": "map_height",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "info.origin.position.x",
+     "canonical_meaning": "map_origin_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "info.origin.position.y",
+     "canonical_meaning": "map_origin_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "info.resolution": 0.05,
+    "info.width": 384,
+    "info.height": 384,
+    "info.origin.position.x": -10.0,
+    "info.origin.position.y": -10.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.nav_msgs.gridcells",
+   "title": "ROS 2 nav_msgs/GridCells",
+   "specification": "ROS 2 message nav_msgs/msg/GridCells (first cell)",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "cell_width",
+     "canonical_meaning": "cell_width",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cell_height",
+     "canonical_meaning": "cell_height",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cells[0].x",
+     "canonical_meaning": "cell_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cells[0].y",
+     "canonical_meaning": "cell_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "cell_width": 0.05,
+    "cell_height": 0.05,
+    "cells[0].x": 1.25,
+    "cells[0].y": -0.4
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.map_msgs.occupancygridupdate",
+   "title": "ROS 2 map_msgs/OccupancyGridUpdate",
+   "specification": "ROS 2 message map_msgs/msg/OccupancyGridUpdate",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "x",
+     "canonical_meaning": "update_origin_cell_x",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "update_origin_cell_y",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "width",
+     "canonical_meaning": "update_width",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "height",
+     "canonical_meaning": "update_height",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "x": 120,
+    "y": 80,
+    "width": 40,
+    "height": 40
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.nav2_msgs.costmap",
+   "title": "ROS 2 nav2_msgs/Costmap",
+   "specification": "ROS 2 message nav2_msgs/msg/Costmap (metadata)",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "metadata.resolution",
+     "canonical_meaning": "map_resolution",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "metadata.size_x",
+     "canonical_meaning": "map_width",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "metadata.size_y",
+     "canonical_meaning": "map_height",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "metadata.origin.position.x",
+     "canonical_meaning": "map_origin_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "metadata.resolution": 0.05,
+    "metadata.size_x": 200,
+    "metadata.size_y": 200,
+    "metadata.origin.position.x": -5.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.posestamped",
+   "title": "ROS 2 geometry_msgs/PoseStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/PoseStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "pose.position.x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.position.y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.position.z",
+     "canonical_meaning": "position_z",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.orientation.z",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "pose.orientation.w",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "pose.position.x": 12.4,
+    "pose.position.y": -3.1,
+    "pose.position.z": 0.0,
+    "pose.orientation.z": 0.38,
+    "pose.orientation.w": 0.92
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.twiststamped",
+   "title": "ROS 2 geometry_msgs/TwistStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/TwistStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "twist.linear.x",
+     "canonical_meaning": "velocity_forward",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "twist.linear.y",
+     "canonical_meaning": "velocity_left",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "twist.angular.z",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "twist.linear.x": 0.8,
+    "twist.linear.y": 0.0,
+    "twist.angular.z": 0.05
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.posewithcovariancestamped",
+   "title": "ROS 2 geometry_msgs/PoseWithCovarianceStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/PoseWithCovarianceStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "pose.pose.position.x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.pose.position.y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.covariance[0]",
+     "canonical_meaning": "position_x_variance",
+     "source_unit": "m^2",
+     "canonical_unit": "m^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.covariance[7]",
+     "canonical_meaning": "position_y_variance",
+     "source_unit": "m^2",
+     "canonical_unit": "m^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.covariance[35]",
+     "canonical_meaning": "yaw_variance",
+     "source_unit": "rad^2",
+     "canonical_unit": "rad^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "pose.pose.position.x": 12.4,
+    "pose.pose.position.y": -3.1,
+    "pose.covariance[0]": 0.04,
+    "pose.covariance[7]": 0.04,
+    "pose.covariance[35]": 0.01
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.accelstamped",
+   "title": "ROS 2 geometry_msgs/AccelStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/AccelStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "accel.linear.x",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accel.linear.y",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accel.angular.z",
+     "canonical_meaning": "angular_acceleration_z",
+     "source_unit": "rad/s^2",
+     "canonical_unit": "rad/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "accel.linear.x": 0.2,
+    "accel.linear.y": 0.0,
+    "accel.angular.z": 0.01
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.wrenchstamped",
+   "title": "ROS 2 geometry_msgs/WrenchStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/WrenchStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "wrench.force.x",
+     "canonical_meaning": "force_x",
+     "source_unit": "N",
+     "canonical_unit": "N",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wrench.force.z",
+     "canonical_meaning": "force_z",
+     "source_unit": "N",
+     "canonical_unit": "N",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wrench.torque.z",
+     "canonical_meaning": "torque_z",
+     "source_unit": "Nm",
+     "canonical_unit": "N.m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "wrench.force.x": 1.2,
+    "wrench.force.z": -9.6,
+    "wrench.torque.z": 0.3
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.transformstamped",
+   "title": "ROS 2 geometry_msgs/TransformStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/TransformStamped (as carried in tf2_msgs/TFMessage)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "child_frame_id",
+     "canonical_meaning": "child_frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "transform.translation.x",
+     "canonical_meaning": "translation_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transform.translation.z",
+     "canonical_meaning": "translation_z",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transform.rotation.w",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "child_frame_id": "base_link",
+    "transform.translation.x": 0.12,
+    "transform.translation.z": 0.3,
+    "transform.rotation.w": 1.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.vector3stamped",
+   "title": "ROS 2 geometry_msgs/Vector3Stamped",
+   "specification": "ROS 2 message geometry_msgs/msg/Vector3Stamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "vector.x",
+     "canonical_meaning": "vector_x",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vector.y",
+     "canonical_meaning": "vector_y",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vector.z",
+     "canonical_meaning": "vector_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "base_link",
+    "vector.x": 0.1,
+    "vector.y": 0.2,
+    "vector.z": 0.3
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.pointstamped",
+   "title": "ROS 2 geometry_msgs/PointStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/PointStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "header.frame_id",
+     "canonical_meaning": "frame_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "point.x",
+     "canonical_meaning": "point_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "point.y",
+     "canonical_meaning": "point_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "point.z",
+     "canonical_meaning": "point_z",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "header.frame_id": "map",
+    "point.x": 3.5,
+    "point.y": -1.2,
+    "point.z": 0.0
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geometry_msgs.quaternionstamped",
+   "title": "ROS 2 geometry_msgs/QuaternionStamped",
+   "specification": "ROS 2 message geometry_msgs/msg/QuaternionStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "quaternion.x",
+     "canonical_meaning": "quaternion_x",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "quaternion.y",
+     "canonical_meaning": "quaternion_y",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "quaternion.z",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "quaternion.w",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "quaternion.x": 0.0,
+    "quaternion.y": 0.0,
+    "quaternion.z": 0.38,
+    "quaternion.w": 0.92
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.diagnostic_msgs.diagnosticstatus",
+   "title": "ROS 2 diagnostic_msgs/DiagnosticStatus",
+   "specification": "ROS 2 message diagnostic_msgs/msg/DiagnosticStatus",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "level",
+     "canonical_meaning": "diagnostic_level",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "name",
+     "canonical_meaning": "diagnostic_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "message",
+     "canonical_meaning": "diagnostic_message",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "hardware_id",
+     "canonical_meaning": "hardware_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "level": 0,
+    "name": "motor_driver",
+    "message": "OK",
+    "hardware_id": "md-01"
+   }
+  },
+  {
+   "profile_id": "ros2.rcl_interfaces.log",
+   "title": "ROS 2 rcl_interfaces/Log",
+   "specification": "ROS 2 message rcl_interfaces/msg/Log (/rosout)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "level",
+     "canonical_meaning": "log_level",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "name",
+     "canonical_meaning": "logger_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "msg",
+     "canonical_meaning": "log_text",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "line",
+     "canonical_meaning": "source_line",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "stamp": 1714564800.25,
+    "level": 20,
+    "name": "controller_server",
+    "msg": "Received a goal",
+    "line": 212
+   }
+  },
+  {
+   "profile_id": "ros2.lifecycle_msgs.transitionevent",
+   "title": "ROS 2 lifecycle_msgs/TransitionEvent",
+   "specification": "ROS 2 message lifecycle_msgs/msg/TransitionEvent",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "timestamp",
+     "canonical_meaning": "transition_timestamp",
+     "source_unit": "ns",
+     "canonical_unit": "s",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transition.id",
+     "canonical_meaning": "transition_id",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "start_state.id",
+     "canonical_meaning": "start_state_id",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "goal_state.id",
+     "canonical_meaning": "goal_state_id",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 1714564800250000000,
+    "transition.id": 1,
+    "start_state.id": 1,
+    "goal_state.id": 2
+   }
+  },
+  {
+   "profile_id": "ros2.radar_msgs.radarreturn",
+   "title": "ROS 2 radar_msgs/RadarReturn",
+   "specification": "ROS 2 message radar_msgs/msg/RadarReturn",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "range",
+     "canonical_meaning": "range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "azimuth",
+     "canonical_meaning": "azimuth",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "elevation",
+     "canonical_meaning": "elevation",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "doppler_velocity",
+     "canonical_meaning": "radial_velocity",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "amplitude",
+     "canonical_meaning": "return_amplitude",
+     "source_unit": "dB",
+     "canonical_unit": "dB",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "range": 42.1,
+    "azimuth": 0.12,
+    "elevation": 0.01,
+    "doppler_velocity": -3.2,
+    "amplitude": 18.0
+   }
+  },
+  {
+   "profile_id": "ros2.radar_msgs.radartrack",
+   "title": "ROS 2 radar_msgs/RadarTrack",
+   "specification": "ROS 2 message radar_msgs/msg/RadarTrack",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "position.x",
+     "canonical_meaning": "track_position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "position.y",
+     "canonical_meaning": "track_position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity.x",
+     "canonical_meaning": "track_velocity_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "size.x",
+     "canonical_meaning": "track_size_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "classification",
+     "canonical_meaning": "track_classification",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "position.x": 40.1,
+    "position.y": 5.2,
+    "velocity.x": -3.1,
+    "size.x": 4.5,
+    "classification": 32001
+   }
+  },
+  {
+   "profile_id": "ros2.vision_msgs.detection2d",
+   "title": "ROS 2 vision_msgs/Detection2D",
+   "specification": "ROS 2 message vision_msgs/msg/Detection2D (first hypothesis)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "bbox.center.position.x",
+     "canonical_meaning": "bbox_center_x",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bbox.center.position.y",
+     "canonical_meaning": "bbox_center_y",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bbox.size_x",
+     "canonical_meaning": "bbox_width",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bbox.size_y",
+     "canonical_meaning": "bbox_height",
+     "source_unit": "px",
+     "canonical_unit": "px",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "results[0].hypothesis.score",
+     "canonical_meaning": "detection_score",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "bbox.center.position.x": 640.0,
+    "bbox.center.position.y": 360.0,
+    "bbox.size_x": 120.0,
+    "bbox.size_y": 80.0,
+    "results[0].hypothesis.score": 0.87
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.vision_msgs.detection3d",
+   "title": "ROS 2 vision_msgs/Detection3D",
+   "specification": "ROS 2 message vision_msgs/msg/Detection3D (first hypothesis)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "bbox.center.position.x",
+     "canonical_meaning": "bbox_center_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bbox.center.position.y",
+     "canonical_meaning": "bbox_center_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bbox.size.x",
+     "canonical_meaning": "bbox_size_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "results[0].hypothesis.score",
+     "canonical_meaning": "detection_score",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "bbox.center.position.x": 8.2,
+    "bbox.center.position.y": -1.1,
+    "bbox.size.x": 4.4,
+    "results[0].hypothesis.score": 0.81
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.gps_msgs.gpsfix",
+   "title": "ROS 2 gps_msgs/GPSFix",
+   "specification": "ROS 2 message gps_msgs/msg/GPSFix",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "track",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "climb",
+     "canonical_meaning": "climb_rate",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "err_horz",
+     "canonical_meaning": "horizontal_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "latitude": 35.6812362,
+    "longitude": 139.7671248,
+    "altitude": 40.2,
+    "track": 91.2,
+    "speed": 1.3,
+    "climb": 0.0,
+    "err_horz": 0.9,
+    "hdop": 0.8
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.mavros_msgs.state",
+   "title": "ROS 2 mavros_msgs/State",
+   "specification": "ROS 2 message mavros_msgs/msg/State",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "connected",
+     "canonical_meaning": "link_connected",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "armed",
+     "canonical_meaning": "armed_state",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "guided",
+     "canonical_meaning": "guided_state",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mode",
+     "canonical_meaning": "flight_mode_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "system_status",
+     "canonical_meaning": "system_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "connected": 1,
+    "armed": 0,
+    "guided": 1,
+    "mode": "HOLD",
+    "system_status": 3
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.mavros_msgs.rcin",
+   "title": "ROS 2 mavros_msgs/RCIn",
+   "specification": "ROS 2 message mavros_msgs/msg/RCIn",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "rssi",
+     "canonical_meaning": "rc_rssi",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "channels[0]",
+     "canonical_meaning": "rc_channel_1_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "channels[1]",
+     "canonical_meaning": "rc_channel_2_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "channels[2]",
+     "canonical_meaning": "rc_channel_3_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "rssi": 210,
+    "channels[0]": 1500,
+    "channels[1]": 1502,
+    "channels[2]": 1100
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.autoware_auto_vehicle_msgs.velocityreport",
+   "title": "ROS 2 autoware_auto_vehicle_msgs/VelocityReport",
+   "specification": "ROS 2 message autoware_auto_vehicle_msgs/msg/VelocityReport",
+   "domain": "ground",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "longitudinal_velocity",
+     "canonical_meaning": "velocity_forward",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lateral_velocity",
+     "canonical_meaning": "velocity_left",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading_rate",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "longitudinal_velocity": 5.2,
+    "lateral_velocity": 0.01,
+    "heading_rate": 0.02
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.statistics_msgs.metricsmessage",
+   "title": "ROS 2 statistics_msgs/MetricsMessage",
+   "specification": "ROS 2 message statistics_msgs/msg/MetricsMessage (first statistic)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "measurement_source_name",
+     "canonical_meaning": "metric_source",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "metrics_source",
+     "canonical_meaning": "metric_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "unit",
+     "canonical_meaning": "metric_unit",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "statistics[0].data_type",
+     "canonical_meaning": "statistic_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "statistics[0].data",
+     "canonical_meaning": "statistic_value",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "measurement_source_name": "topic_statistics",
+    "metrics_source": "message_age",
+    "unit": "ms",
+    "statistics[0].data_type": 1,
+    "statistics[0].data": 12.5
+   }
+  },
+  {
+   "profile_id": "vda5050.v2.state",
+   "title": "VDA 5050 state",
+   "specification": "VDA 5050 v2.0 state topic (vehicle to master control)",
+   "domain": "ground",
+   "wire_family": "vda5050_json",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "headerId",
+     "canonical_meaning": "message_header_id",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "agvPosition.x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "agvPosition.y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "agvPosition.theta",
+     "canonical_meaning": "heading",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -3.1416,
+     "max_valid": 3.1416
+    },
+    {
+     "source_field": "agvPosition.mapId",
+     "canonical_meaning": "map_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "velocity.vx",
+     "canonical_meaning": "velocity_forward",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "batteryState.batteryCharge",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "batteryState.batteryVoltage",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "operatingMode",
+     "canonical_meaning": "operating_mode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "driving",
+     "canonical_meaning": "driving",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "safetyState.eStop",
+     "canonical_meaning": "emergency_stop_state",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "headerId": 1042,
+    "agvPosition.x": 12.4,
+    "agvPosition.y": -3.1,
+    "agvPosition.theta": 1.57,
+    "agvPosition.mapId": "hall_a",
+    "velocity.vx": 0.8,
+    "batteryState.batteryCharge": 71,
+    "batteryState.batteryVoltage": 48.2,
+    "operatingMode": "AUTOMATIC",
+    "driving": 1,
+    "safetyState.eStop": "NONE"
+   }
+  },
+  {
+   "profile_id": "vda5050.v2.visualization",
+   "title": "VDA 5050 visualization",
+   "specification": "VDA 5050 v2.0 visualization topic",
+   "domain": "ground",
+   "wire_family": "vda5050_json",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "agvPosition.x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "agvPosition.y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "agvPosition.theta",
+     "canonical_meaning": "heading",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -3.1416,
+     "max_valid": 3.1416
+    },
+    {
+     "source_field": "velocity.vx",
+     "canonical_meaning": "velocity_forward",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity.vy",
+     "canonical_meaning": "velocity_left",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity.omega",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "agvPosition.x": 12.4,
+    "agvPosition.y": -3.1,
+    "agvPosition.theta": 1.57,
+    "velocity.vx": 0.8,
+    "velocity.vy": 0.0,
+    "velocity.omega": 0.05
+   }
+  },
+  {
+   "profile_id": "vda5050.v2.connection",
+   "title": "VDA 5050 connection",
+   "specification": "VDA 5050 v2.0 connection topic (last will)",
+   "domain": "ground",
+   "wire_family": "vda5050_json",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "headerId",
+     "canonical_meaning": "message_header_id",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "manufacturer",
+     "canonical_meaning": "manufacturer",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "serialNumber",
+     "canonical_meaning": "serial_number",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "connectionState",
+     "canonical_meaning": "connection_state",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "headerId": 7,
+    "manufacturer": "ExampleRobotics",
+    "serialNumber": "agv-0042",
+    "connectionState": "ONLINE"
+   }
+  },
+  {
+   "profile_id": "vda5050.v2.factsheet_physical_parameters",
+   "title": "VDA 5050 factsheet physicalParameters",
+   "specification": "VDA 5050 v2.0 factsheet topic, physicalParameters block",
+   "domain": "ground",
+   "wire_family": "vda5050_json",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "physicalParameters.speedMax",
+     "canonical_meaning": "speed_maximum",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "physicalParameters.accelerationMax",
+     "canonical_meaning": "acceleration_maximum",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "physicalParameters.decelerationMax",
+     "canonical_meaning": "deceleration_maximum",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "physicalParameters.heightMax",
+     "canonical_meaning": "height_maximum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "physicalParameters.width",
+     "canonical_meaning": "vehicle_width",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "physicalParameters.length",
+     "canonical_meaning": "vehicle_length",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "physicalParameters.speedMax": 2.0,
+    "physicalParameters.accelerationMax": 0.8,
+    "physicalParameters.decelerationMax": 1.2,
+    "physicalParameters.heightMax": 1.9,
+    "physicalParameters.width": 0.9,
+    "physicalParameters.length": 1.6
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.wheel_speed",
+   "title": "J1939 WBSD wheel-based speed and distance",
+   "specification": "SAE J1939-71 parameter group PGN 65096 WBSD (ISO 11783-7 tractor wheel-based machine speed)",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "wheel_based_machine_speed",
+     "canonical_meaning": "ground_speed_wheel",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "wheel_based_machine_distance",
+     "canonical_meaning": "distance_wheel",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "max_time_of_tractor_power",
+     "canonical_meaning": "max_time_of_tractor_power",
+     "source_unit": "raw",
+     "canonical_unit": "min",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "machine_direction",
+     "canonical_meaning": "machine_direction",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    }
+   ],
+   "golden_sample": {
+    "wheel_based_machine_speed": 1850,
+    "wheel_based_machine_distance": 1245000,
+    "max_time_of_tractor_power": 250,
+    "machine_direction": 1
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.ground_speed",
+   "title": "J1939 GBSD ground-based speed and distance",
+   "specification": "SAE J1939-71 parameter group PGN 65097 GBSD (ISO 11783-7 ground-based machine speed, radar)",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "ground_based_machine_speed",
+     "canonical_meaning": "ground_speed_radar",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "ground_based_machine_distance",
+     "canonical_meaning": "distance_radar",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "machine_direction",
+     "canonical_meaning": "machine_direction",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    }
+   ],
+   "golden_sample": {
+    "ground_based_machine_speed": 1810,
+    "ground_based_machine_distance": 1241000,
+    "machine_direction": 1
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.eec1_engine_speed",
+   "title": "J1939 EEC1 electronic engine controller 1",
+   "specification": "SAE J1939-71 parameter group PGN 61444 EEC1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "engine_speed",
+     "canonical_meaning": "engine_speed",
+     "source_unit": "raw",
+     "canonical_unit": "rpm",
+     "scale": 0.125,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "actual_engine_percent_torque",
+     "canonical_meaning": "engine_torque",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": -125.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "drivers_demand_engine_percent_torque",
+     "canonical_meaning": "engine_demand_torque",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": -125.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "engine_speed": 14000,
+    "actual_engine_percent_torque": 185,
+    "drivers_demand_engine_percent_torque": 190
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.et1_engine_temperature",
+   "title": "J1939 ET1 engine temperature 1",
+   "specification": "SAE J1939-71 parameter group PGN 65262 ET1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "engine_coolant_temperature",
+     "canonical_meaning": "coolant_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": -40.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_fuel_temperature",
+     "canonical_meaning": "fuel_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": -40.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_oil_temperature",
+     "canonical_meaning": "oil_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.03125,
+     "offset": -273.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "engine_coolant_temperature": 128,
+    "engine_fuel_temperature": 82,
+    "engine_oil_temperature": 11872
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.lfe_fuel_economy",
+   "title": "J1939 LFE fuel economy (liquid)",
+   "specification": "SAE J1939-71 parameter group PGN 65266 LFE1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "engine_fuel_rate",
+     "canonical_meaning": "fuel_rate",
+     "source_unit": "raw",
+     "canonical_unit": "L/h",
+     "scale": 0.05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "engine_instantaneous_fuel_economy",
+     "canonical_meaning": "instantaneous_fuel_economy",
+     "source_unit": "raw",
+     "canonical_unit": "km/L",
+     "scale": 0.001953125,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "engine_throttle_valve_position",
+     "canonical_meaning": "throttle_position",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "engine_fuel_rate": 412,
+    "engine_instantaneous_fuel_economy": 1536,
+    "engine_throttle_valve_position": 115
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.vep1_electrical_power",
+   "title": "J1939 VEP1 vehicle electrical power 1",
+   "specification": "SAE J1939-71 parameter group PGN 65271 VEP1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "net_battery_current",
+     "canonical_meaning": "battery_current",
+     "source_unit": "raw",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": -125.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "alternator_current",
+     "canonical_meaning": "alternator_current",
+     "source_unit": "raw",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "charging_system_potential",
+     "canonical_meaning": "charging_voltage",
+     "source_unit": "raw",
+     "canonical_unit": "V",
+     "scale": 0.05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "battery_potential",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "raw",
+     "canonical_unit": "V",
+     "scale": 0.05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "net_battery_current": 130,
+    "alternator_current": 42,
+    "charging_system_potential": 564,
+    "battery_potential": 552
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.eflp1_engine_fluids",
+   "title": "J1939 EFL/P1 engine fluid level and pressure 1",
+   "specification": "SAE J1939-71 parameter group PGN 65263 EFL/P1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "engine_oil_level",
+     "canonical_meaning": "oil_level",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_oil_pressure",
+     "canonical_meaning": "oil_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 4.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_coolant_pressure",
+     "canonical_meaning": "coolant_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 2.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_coolant_level",
+     "canonical_meaning": "coolant_level",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "engine_oil_level": 210,
+    "engine_oil_pressure": 85,
+    "engine_coolant_pressure": 60,
+    "engine_coolant_level": 240
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.amb_ambient_conditions",
+   "title": "J1939 AMB ambient conditions",
+   "specification": "SAE J1939-71 parameter group PGN 65269 AMB",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "barometric_pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 0.5,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "ambient_air_temperature",
+     "canonical_meaning": "ambient_air_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.03125,
+     "offset": -273.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "engine_air_inlet_temperature",
+     "canonical_meaning": "air_inlet_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": -40.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "barometric_pressure": 202,
+    "ambient_air_temperature": 9184,
+    "engine_air_inlet_temperature": 64
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.vds_direction_speed",
+   "title": "J1939 VDS vehicle direction and speed",
+   "specification": "SAE J1939-71 parameter group PGN 65256 VDS",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "compass_bearing",
+     "canonical_meaning": "heading",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.0078125,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "navigation_based_vehicle_speed",
+     "canonical_meaning": "ground_speed_navigation",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.0078125,
+     "offset": -200.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.125,
+     "offset": -2500.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "compass_bearing": 11648,
+    "navigation_based_vehicle_speed": 3072,
+    "pitch": 25600,
+    "altitude": 20320
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.ccvs1_vehicle_speed",
+   "title": "J1939 CCVS1 cruise control and vehicle speed 1",
+   "specification": "SAE J1939-71 parameter group PGN 65265 CCVS1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "wheel_based_vehicle_speed",
+     "canonical_meaning": "ground_speed_wheel",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "cruise_control_set_speed",
+     "canonical_meaning": "cruise_speed_selected",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "parking_brake_switch",
+     "canonical_meaning": "parking_brake_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    }
+   ],
+   "golden_sample": {
+    "wheel_based_vehicle_speed": 3072,
+    "cruise_control_set_speed": 0,
+    "parking_brake_switch": 0
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.dd_dash_display",
+   "title": "J1939 DD dash display",
+   "specification": "SAE J1939-71 parameter group PGN 65276 DD",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "washer_fluid_level",
+     "canonical_meaning": "washer_fluid_level",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "fuel_level_1",
+     "canonical_meaning": "fuel_level",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_oil_filter_differential_pressure",
+     "canonical_meaning": "oil_filter_pressure_drop",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 0.5,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "washer_fluid_level": 200,
+    "fuel_level_1": 180,
+    "engine_oil_filter_differential_pressure": 40
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.etc2_transmission",
+   "title": "J1939 ETC2 electronic transmission controller 2",
+   "specification": "SAE J1939-71 parameter group PGN 61445 ETC2",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "transmission_selected_gear",
+     "canonical_meaning": "selected_gear",
+     "source_unit": "raw",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": -125.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "transmission_actual_gear_ratio",
+     "canonical_meaning": "gear_ratio",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "transmission_current_gear",
+     "canonical_meaning": "current_gear",
+     "source_unit": "raw",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": -125.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "transmission_selected_gear": 129,
+    "transmission_actual_gear_ratio": 3420,
+    "transmission_current_gear": 129
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.tco1_tachograph",
+   "title": "J1939 TCO1 tachograph",
+   "specification": "SAE J1939-71 parameter group PGN 65132 TCO1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "tachograph_vehicle_speed",
+     "canonical_meaning": "ground_speed_tachograph",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "tachograph_output_shaft_speed",
+     "canonical_meaning": "output_shaft_speed",
+     "source_unit": "raw",
+     "canonical_unit": "rpm",
+     "scale": 0.125,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "vehicle_motion",
+     "canonical_meaning": "vehicle_motion_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    }
+   ],
+   "golden_sample": {
+    "tachograph_vehicle_speed": 3072,
+    "tachograph_output_shaft_speed": 9600,
+    "vehicle_motion": 1
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.ic1_inlet_exhaust",
+   "title": "J1939 IC1 inlet/exhaust conditions 1",
+   "specification": "SAE J1939-71 parameter group PGN 65270 IC1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "engine_intake_manifold_1_pressure",
+     "canonical_meaning": "intake_manifold_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 2.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_intake_manifold_1_temperature",
+     "canonical_meaning": "intake_manifold_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": -40.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_air_inlet_pressure",
+     "canonical_meaning": "air_inlet_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 2.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_exhaust_gas_temperature",
+     "canonical_meaning": "exhaust_gas_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.03125,
+     "offset": -273.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "engine_intake_manifold_1_pressure": 72,
+    "engine_intake_manifold_1_temperature": 85,
+    "engine_air_inlet_pressure": 50,
+    "engine_exhaust_gas_temperature": 24000
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.eec2_accelerator",
+   "title": "J1939 EEC2 electronic engine controller 2",
+   "specification": "SAE J1939-71 parameter group PGN 61443 EEC2",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "accelerator_pedal_position_1",
+     "canonical_meaning": "accelerator_position",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "engine_percent_load_at_current_speed",
+     "canonical_meaning": "engine_load",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "actual_maximum_available_engine_percent_torque",
+     "canonical_meaning": "available_torque",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "accelerator_pedal_position_1": 90,
+    "engine_percent_load_at_current_speed": 46,
+    "actual_maximum_available_engine_percent_torque": 250
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.trf1_transmission_fluids",
+   "title": "J1939 TRF1 transmission fluids 1",
+   "specification": "SAE J1939-71 parameter group PGN 65272 TRF1",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "clutch_pressure",
+     "canonical_meaning": "clutch_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 16.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "transmission_oil_level",
+     "canonical_meaning": "transmission_oil_level",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.4,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "transmission_oil_pressure",
+     "canonical_meaning": "transmission_oil_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 16.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "transmission_oil_temperature",
+     "canonical_meaning": "transmission_oil_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.03125,
+     "offset": -273.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "clutch_pressure": 80,
+    "transmission_oil_level": 230,
+    "transmission_oil_pressure": 90,
+    "transmission_oil_temperature": 11360
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.dm1_active_diagnostic",
+   "title": "J1939 DM1 active diagnostic trouble code",
+   "specification": "SAE J1939-71 parameter group J1939-73 DM1 (first DTC)",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "malfunction_indicator_lamp_status",
+     "canonical_meaning": "malfunction_lamp_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "spn",
+     "canonical_meaning": "suspect_parameter_number",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fmi",
+     "canonical_meaning": "failure_mode_identifier",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "occurrence_count",
+     "canonical_meaning": "occurrence_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      127
+     ]
+    }
+   ],
+   "golden_sample": {
+    "malfunction_indicator_lamp_status": 0,
+    "spn": 110,
+    "fmi": 16,
+    "occurrence_count": 1
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.hrw_wheel_speed",
+   "title": "J1939 HRW high resolution wheel speed",
+   "specification": "SAE J1939-71 parameter group PGN 65134 HRW",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "front_axle_left_wheel_speed",
+     "canonical_meaning": "wheel_speed_front_left",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "front_axle_right_wheel_speed",
+     "canonical_meaning": "wheel_speed_front_right",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "rear_axle_left_wheel_speed",
+     "canonical_meaning": "wheel_speed_rear_left",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "rear_axle_right_wheel_speed",
+     "canonical_meaning": "wheel_speed_rear_right",
+     "source_unit": "raw",
+     "canonical_unit": "km/h",
+     "scale": 0.00390625,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "front_axle_left_wheel_speed": 3072,
+    "front_axle_right_wheel_speed": 3075,
+    "rear_axle_left_wheel_speed": 3070,
+    "rear_axle_right_wheel_speed": 3074
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.tire_condition",
+   "title": "J1939 TIRE tire condition",
+   "specification": "SAE J1939-71 parameter group PGN 65268 TIRE",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "tire_location",
+     "canonical_meaning": "tire_location",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "tire_pressure",
+     "canonical_meaning": "tire_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "kPa",
+     "scale": 4.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "tire_temperature",
+     "canonical_meaning": "tire_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.03125,
+     "offset": -273.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "tire_location": 0,
+    "tire_pressure": 200,
+    "tire_temperature": 9696
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.vw_vehicle_weight",
+   "title": "J1939 VW vehicle weight",
+   "specification": "SAE J1939-71 parameter group PGN 65258 VW",
+   "domain": "ground",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "axle_location",
+     "canonical_meaning": "axle_location",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "axle_weight",
+     "canonical_meaning": "axle_weight",
+     "source_unit": "raw",
+     "canonical_unit": "kg",
+     "scale": 0.5,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "trailer_weight",
+     "canonical_meaning": "trailer_weight",
+     "source_unit": "raw",
+     "canonical_unit": "kg",
+     "scale": 2.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "cargo_weight",
+     "canonical_meaning": "cargo_weight",
+     "source_unit": "raw",
+     "canonical_unit": "kg",
+     "scale": 2.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "axle_location": 1,
+    "axle_weight": 8400,
+    "trailer_weight": 0,
+    "cargo_weight": 1200
+   }
+  },
+  {
+   "profile_id": "isobus.j1939.td_time_date",
+   "title": "J1939 TD time/date",
+   "specification": "SAE J1939-71 parameter group PGN 65254 TD",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "seconds",
+     "canonical_meaning": "utc_seconds",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 0.25,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "minutes",
+     "canonical_meaning": "utc_minutes",
+     "source_unit": "raw",
+     "canonical_unit": "min",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "hours",
+     "canonical_meaning": "utc_hours",
+     "source_unit": "raw",
+     "canonical_unit": "h",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "month",
+     "canonical_meaning": "utc_month",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "day",
+     "canonical_meaning": "utc_day",
+     "source_unit": "raw",
+     "canonical_unit": "d",
+     "scale": 0.25,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "year",
+     "canonical_meaning": "utc_year",
+     "source_unit": "raw",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 1985.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "seconds": 120,
+    "minutes": 30,
+    "hours": 12,
+    "month": 5,
+    "day": 4,
+    "year": 39
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.wenc",
+   "title": "ArduPilot DataFlash WENC",
+   "specification": "ArduPilot DataFlash log message WENC (Rover wheel encoders) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "ground",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Dist0",
+     "canonical_meaning": "wheel_0_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Qual0",
+     "canonical_meaning": "wheel_0_quality",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Dist1",
+     "canonical_meaning": "wheel_1_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Qual1",
+     "canonical_meaning": "wheel_1_quality",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Dist0": 12.41,
+    "Qual0": 100,
+    "Dist1": 12.38,
+    "Qual1": 100
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.ster",
+   "title": "ArduPilot DataFlash STER",
+   "specification": "ArduPilot DataFlash log message STER (Rover steering) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "ground",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "SteerIn",
+     "canonical_meaning": "steering_input",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SteerOut",
+     "canonical_meaning": "steering_output",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "LatAcc",
+     "canonical_meaning": "lateral_acceleration",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TurnRate",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "deg/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.017453292519943295,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "SteerIn": 1200,
+    "SteerOut": 1180,
+    "LatAcc": 0.4,
+    "TurnRate": 4.1
+   }
+  },
+  {
+   "profile_id": "mavlink.common.wheel_distance",
+   "title": "MAVLink WHEEL_DISTANCE",
+   "specification": "MAVLink common.xml message WHEEL_DISTANCE (#9000)",
+   "domain": "ground",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "count",
+     "canonical_meaning": "wheel_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "distance[0]",
+     "canonical_meaning": "wheel_0_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "distance[1]",
+     "canonical_meaning": "wheel_1_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "count": 2,
+    "distance[0]": 12.41,
+    "distance[1]": 12.38
+   }
+  },
+  {
+   "profile_id": "mavlink.common.odometry",
+   "title": "MAVLink ODOMETRY",
+   "specification": "MAVLink common.xml message ODOMETRY (#331)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "frame_id",
+     "canonical_meaning": "odometry_frame",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "position_x",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "position_y",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "position_z",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vx",
+     "canonical_meaning": "velocity_x",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "q[0]",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "frame_id": 1,
+    "x": 12.4,
+    "y": -3.1,
+    "z": 0.0,
+    "vx": 0.8,
+    "q[0]": 0.92
+   }
+  }
+ ]
+}

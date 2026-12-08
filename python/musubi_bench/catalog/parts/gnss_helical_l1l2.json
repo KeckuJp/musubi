@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "gnss_helical_l1l2",
+  "label": "Dual-Band Helical RTK GNSS",
+  "category": "navigation",
+  "mass_g": 42,
+  "power_w": 0.8,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Dual-band L1/L2 RTK receiver with a quadrifilar helical antenna in a tall radome, giving good low-elevation tracking and phase-center stability on small airframes.",
+  "half_extents_m": [0.0175, 0.0175, 0.038],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": "explicit_msl_or_hae",
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.0242], "material": "anod", "radius_m": 0.017, "height_m": 0.01},
+    {"op": "cyl", "pos_m": [0, 0, 0.0038], "material": "shell", "radius_m": 0.0135, "height_m": 0.046},
+    {"op": "sphere", "pos_m": [0, 0, 0.0263], "material": "shell", "radius_m": 0.011},
+    {"op": "cyl", "pos_m": [0, 0, -0.0332], "material": "copper", "radius_m": 0.004, "height_m": 0.008}
+  ]
+}

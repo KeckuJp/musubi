@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "battery_6s_16000mah_heavy",
+  "label": "6S 16000 mAh Heavy-Lift LiPo",
+  "category": "power",
+  "mass_g": 1950,
+  "power_w": 0,
+  "bus_kind": "power",
+  "capacity_wh": 355.2,
+  "ports_provided": {},
+  "description": "22.2 V 16000 mAh (355 Wh) six-cell heavy-lift lithium-polymer pack with a protective top plate, 8 mm bullet leads and a balance harness.",
+  "half_extents_m": [0.1145, 0.041, 0.0345],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0163, -0.0015, -0.002], "material": "graphite", "size_m": [0.195, 0.078, 0.064]},
+    {"op": "box", "pos_m": [0.0163, -0.0015, 0.032], "material": "shell", "size_m": [0.19, 0.075, 0.004]},
+    {"op": "rod", "from_m": [-0.0812, 0.0185, 0.002], "to_m": [-0.1137, 0.0185, 0.002], "radius_m": 0.005, "material": "copper"},
+    {"op": "rod", "from_m": [-0.0812, -0.0215, 0.002], "to_m": [-0.1137, -0.0215, 0.002], "radius_m": 0.005, "material": "graphite"},
+    {"op": "box", "pos_m": [0.0163, 0.039, 0.002], "material": "safety_orange", "size_m": [0.14, 0.003, 0.05]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_3d_16ch",
+  "label": "16-Channel 360 Automotive LiDAR",
+  "category": "perception",
+  "mass_g": 830,
+  "power_w": 8,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "16-laser spinning 3D LiDAR puck with a 30-degree vertical field and 360-degree horizontal sweep: a cylindrical optical window between an aluminum base and cap, with a rear cable boss.",
+  "half_extents_m": [0.0555, 0.052, 0.037],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 360, "default_range_m": 100, "elevation_deg": [-15, 15]},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.0032, 0, -0.0265], "material": "anod", "radius_m": 0.0515, "height_m": 0.02},
+    {"op": "cyl", "pos_m": [0.0032, 0, 0.001], "material": "glass", "radius_m": 0.05, "height_m": 0.035},
+    {"op": "cyl", "pos_m": [0.0032, 0, 0.027], "material": "anod", "radius_m": 0.0515, "height_m": 0.017},
+    {"op": "cyl", "pos_m": [-0.0488, 0, -0.0265], "material": "rubber", "radius_m": 0.008, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0032, 0, 0.036], "material": "graphite", "radius_m": 0.03, "height_m": 0.001}
+  ]
+}

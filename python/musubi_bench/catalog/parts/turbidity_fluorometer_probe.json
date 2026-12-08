@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "turbidity_fluorometer_probe",
+  "label": "Turbidity & Chlorophyll Fluorometer",
+  "category": "perception",
+  "mass_g": 330,
+  "power_w": 1.2,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Optical backscatter turbidity and chlorophyll fluorometer with a flat sapphire face, copper anti-fouling ring and a mechanical wiper.",
+  "half_extents_m": [0.0345, 0.0345, 0.063],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.0015], "material": "graphite", "radius_m": 0.032, "height_m": 0.1},
+    {"op": "cyl", "pos_m": [0, 0, -0.0545], "material": "copper", "radius_m": 0.034, "height_m": 0.006},
+    {"op": "cyl", "pos_m": [0, 0, -0.058], "material": "glass", "radius_m": 0.024, "height_m": 0.001},
+    {"op": "box", "pos_m": [0.012, 0, -0.0605], "material": "rubber", "size_m": [0.03, 0.006, 0.004]},
+    {"op": "cyl", "pos_m": [0, 0, 0.0555], "material": "rubber", "radius_m": 0.008, "height_m": 0.014}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "dvl_janus_4beam",
+  "label": "Quad-Beam Janus DVL",
+  "category": "navigation",
+  "mass_g": 2650,
+  "power_w": 4,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Four-beam Janus-configuration Doppler velocity log for subsea navigation: 30-degree inclined transducer faces under a cylindrical electronics housing measure bottom-track velocity and altitude.",
+  "half_extents_m": [0.0655, 0.0655, 0.071],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 60, "default_range_m": 80},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0095], "material": "anod", "radius_m": 0.065, "height_m": 0.09},
+    {"op": "cyl", "pos_m": [0, 0, -0.0455], "material": "graphite", "radius_m": 0.064, "height_m": 0.02},
+    {"op": "cyl", "pos_m": [0.038, 0, -0.0565], "material": "rubber", "radius_m": 0.021, "height_m": 0.008, "rpy_deg": [0, 30, 0]},
+    {"op": "cyl", "pos_m": [-0.038, 0, -0.0565], "material": "rubber", "radius_m": 0.021, "height_m": 0.008, "rpy_deg": [0, -30, 0]},
+    {"op": "cyl", "pos_m": [0, 0.038, -0.0565], "material": "rubber", "radius_m": 0.021, "height_m": 0.008, "rpy_deg": [30, 0, 0]},
+    {"op": "cyl", "pos_m": [0, -0.038, -0.0565], "material": "rubber", "radius_m": 0.021, "height_m": 0.008, "rpy_deg": [-30, 0, 0]},
+    {"op": "cyl", "pos_m": [0, 0, 0.0625], "material": "rubber", "radius_m": 0.012, "height_m": 0.016}
+  ]
+}

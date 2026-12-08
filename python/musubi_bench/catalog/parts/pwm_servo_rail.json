@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "pwm_servo_rail",
+  "label": "8-Channel Servo Rail with BEC",
+  "category": "avionics",
+  "mass_g": 14,
+  "power_w": 0.3,
+  "bus_kind": "power",
+  "capacity_wh": 0,
+  "ports_provided": {"power": 8},
+  "description": "Eight-channel 3-pin servo header rail with an onboard 6 V switching BEC and bulk capacitor, feeding control-surface servos from a separate power path.",
+  "half_extents_m": [0.0305, 0.0105, 0.006],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0043], "material": "pcb", "size_m": [0.06, 0.02, 0.0016]},
+    {"op": "box", "pos_m": [0.006, 0, 0.0005], "material": "graphite", "size_m": [0.042, 0.0076, 0.0085]},
+    {"op": "box", "pos_m": [-0.023, 0, -0.0013], "material": "alu", "size_m": [0.012, 0.014, 0.0045]},
+    {"op": "cyl", "pos_m": [0.0265, 0.005, 0.0007], "material": "graphite", "radius_m": 0.0035, "height_m": 0.009}
+  ]
+}

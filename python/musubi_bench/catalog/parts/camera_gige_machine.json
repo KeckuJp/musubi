@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "camera_gige_machine",
+  "label": "GigE Machine-Vision Camera",
+  "category": "perception",
+  "mass_g": 175,
+  "power_w": 3.5,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "29 mm cube industrial camera with a global-shutter sensor, C-mount 12 mm lens, PoE GigE screw-lock connector and a trigger I/O plug.",
+  "half_extents_m": [0.0405, 0.015, 0.015],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 45, "default_range_m": 30},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.011, 0, 0], "material": "anod", "size_m": [0.042, 0.029, 0.029]},
+    {"op": "cyl", "pos_m": [0.024, 0, 0], "material": "graphite", "radius_m": 0.014, "height_m": 0.028, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.039, 0, 0], "material": "glass", "radius_m": 0.012, "height_m": 0.002, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.036, 0.006, 0], "material": "alu", "radius_m": 0.006, "height_m": 0.008, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.036, -0.008, 0], "material": "rubber", "radius_m": 0.004, "height_m": 0.008, "rpy_deg": [0, -90, 0]}
+  ]
+}

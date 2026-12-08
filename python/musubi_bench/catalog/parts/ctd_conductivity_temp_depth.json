@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ctd_conductivity_temp_depth",
+  "label": "CTD Conductivity-Temperature-Depth Sensor",
+  "category": "perception",
+  "mass_g": 850,
+  "power_w": 1.5,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Vehicle-mounted CTD for water-column profiling: a flow-through conductivity cell and fast thermistor at the nose of a pressure-housed instrument tube.",
+  "half_extents_m": [0.1605, 0.0255, 0.027],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [-0.02, 0, -0.0015], "material": "graphite", "radius_m": 0.025, "height_m": 0.24, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.13, 0, -0.0015], "material": "bone", "radius_m": 0.012, "height_m": 0.06, "rpy_deg": [0, -90, 0]},
+    {"op": "rod", "from_m": [0.1, 0.018, -0.0015], "to_m": [0.145, 0.018, -0.0015], "radius_m": 0.0015, "material": "alu"},
+    {"op": "cyl", "pos_m": [-0.15, 0, -0.0015], "material": "rubber", "radius_m": 0.01, "height_m": 0.02, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.02, 0, 0.0245], "material": "glass", "radius_m": 0.005, "height_m": 0.004}
+  ]
+}

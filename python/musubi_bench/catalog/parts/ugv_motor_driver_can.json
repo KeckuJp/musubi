@@ -1,0 +1,27 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ugv_motor_driver_can",
+  "label": "Dual-Channel CAN Motor Driver",
+  "category": "avionics",
+  "mass_g": 420,
+  "power_w": 6,
+  "bus_kind": "can",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Dual 40 A brushless traction motor driver for ground vehicles, commanded over CAN with encoder inputs, on a finned aluminum heatsink base with copper screw terminals for battery and motor phases.",
+  "half_extents_m": [0.0605, 0.0405, 0.021],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0105], "material": "alu", "size_m": [0.12, 0.08, 0.008]},
+    {"op": "box", "pos_m": [0, 0, 0.0025], "material": "pcb", "size_m": [0.11, 0.07, 0.018]},
+    {"op": "box", "pos_m": [-0.045, 0, 0.016], "material": "copper", "size_m": [0.02, 0.06, 0.009]},
+    {"op": "cyl", "pos_m": [0.05, 0.025, 0.0135], "material": "graphite", "radius_m": 0.006, "height_m": 0.012},
+    {"op": "cyl", "pos_m": [0.05, -0.025, 0.0135], "material": "graphite", "radius_m": 0.006, "height_m": 0.012},
+    {"op": "box", "pos_m": [-0.045, 0, -0.0175], "material": "alu", "size_m": [0.004, 0.08, 0.006]},
+    {"op": "box", "pos_m": [-0.015, 0, -0.0175], "material": "alu", "size_m": [0.004, 0.08, 0.006]},
+    {"op": "box", "pos_m": [0.015, 0, -0.0175], "material": "alu", "size_m": [0.004, 0.08, 0.006]},
+    {"op": "box", "pos_m": [0.045, 0, -0.0175], "material": "alu", "size_m": [0.004, 0.08, 0.006]}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "fc_cube_triple_imu",
+  "label": "Triple-IMU Cube Flight Controller",
+  "category": "avionics",
+  "mass_g": 76,
+  "power_w": 2.8,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 5, "can": 2, "i2c": 2, "spi": 1, "power": 2},
+  "description": "Cube-format autopilot: a vibration-isolated core module with three redundant IMUs and a heated sensor board, plugged onto a carrier board with side connector banks for telemetry, GNSS, CAN and dual power.",
+  "half_extents_m": [0.0475, 0.0225, 0.0225],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0158], "material": "pcb", "size_m": [0.094, 0.044, 0.012]},
+    {"op": "box", "pos_m": [0, 0, 0.0042], "material": "anod", "size_m": [0.038, 0.038, 0.028]},
+    {"op": "box", "pos_m": [0, 0, 0.0197], "material": "shell", "size_m": [0.034, 0.034, 0.003]},
+    {"op": "box", "pos_m": [0.04, 0, -0.0058], "material": "graphite", "size_m": [0.012, 0.04, 0.008]},
+    {"op": "box", "pos_m": [-0.04, 0, -0.0058], "material": "graphite", "size_m": [0.012, 0.04, 0.008]},
+    {"op": "box", "pos_m": [0.012, 0.012, 0.0215], "material": "glow_green", "size_m": [0.006, 0.004, 0.0006]}
+  ]
+}

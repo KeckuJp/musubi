@@ -1,0 +1,6542 @@
+{
+ "schema": "musubi.profile_pack/1",
+ "pack": "positioning_env_infra",
+ "description": "Positioning, timing, environment and infrastructure: NMEA 0183 GNSS sentences, RTCM 3, RINEX, SP3, gpsd, chrony/ntp, FDSN seismic, ADS-B, weather and host sensors.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "profile_id": "nmea0183.gga",
+   "title": "NMEA 0183 GGA",
+   "specification": "NMEA 0183 sentence GGA (GNSS fix data)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat_hemisphere",
+     "canonical_meaning": "latitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon_hemisphere",
+     "canonical_meaning": "longitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "fix_quality",
+     "canonical_meaning": "gnss_fix_quality",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "num_satellites",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "geoid_separation",
+     "canonical_meaning": "geoid_separation",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "123519.00",
+    "lat": 4807.038,
+    "lat_hemisphere": "N",
+    "lon": 1131.0,
+    "lon_hemisphere": "E",
+    "fix_quality": 1,
+    "num_satellites": 8,
+    "hdop": 0.9,
+    "altitude": 545.4,
+    "geoid_separation": 46.9
+   },
+   "sentence": "GGA",
+   "sentence_fields": [
+    "utc_time",
+    "lat",
+    "lat_hemisphere",
+    "lon",
+    "lon_hemisphere",
+    "fix_quality",
+    "num_satellites",
+    "hdop",
+    "altitude",
+    "altitude_unit",
+    "geoid_separation",
+    "separation_unit",
+    "dgps_age",
+    "dgps_station_id"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.gll",
+   "title": "NMEA 0183 GLL",
+   "specification": "NMEA 0183 sentence GLL (geographic position, latitude and longitude)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat_hemisphere",
+     "canonical_meaning": "latitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon_hemisphere",
+     "canonical_meaning": "longitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "mode",
+     "canonical_meaning": "positioning_mode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "lat": 4916.45,
+    "lat_hemisphere": "N",
+    "lon": 12311.12,
+    "lon_hemisphere": "W",
+    "utc_time": "225444",
+    "status": "A",
+    "mode": "A"
+   },
+   "sentence": "GLL",
+   "sentence_fields": [
+    "lat",
+    "lat_hemisphere",
+    "lon",
+    "lon_hemisphere",
+    "utc_time",
+    "status",
+    "mode"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.gsa",
+   "title": "NMEA 0183 GSA",
+   "specification": "NMEA 0183 sentence GSA (GNSS DOP and active satellites)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "selection_mode",
+     "canonical_meaning": "selection_mode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "fix_type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sv_1",
+     "canonical_meaning": "satellite_prn_1",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pdop",
+     "canonical_meaning": "pdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vdop",
+     "canonical_meaning": "vdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "selection_mode": "A",
+    "fix_type": 3,
+    "sv_1": 4,
+    "pdop": 2.5,
+    "hdop": 1.3,
+    "vdop": 2.1
+   },
+   "sentence": "GSA",
+   "sentence_fields": [
+    "selection_mode",
+    "fix_type",
+    "sv_1",
+    "sv_2",
+    "sv_3",
+    "sv_4",
+    "sv_5",
+    "sv_6",
+    "sv_7",
+    "sv_8",
+    "sv_9",
+    "sv_10",
+    "sv_11",
+    "sv_12",
+    "pdop",
+    "hdop",
+    "vdop",
+    "system_id"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.gsv",
+   "title": "NMEA 0183 GSV",
+   "specification": "NMEA 0183 sentence GSV (GNSS satellites in view, first satellite block)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "total_messages",
+     "canonical_meaning": "gsv_message_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "message_number",
+     "canonical_meaning": "gsv_message_number",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "satellites_in_view",
+     "canonical_meaning": "satellites_visible",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sv1_prn",
+     "canonical_meaning": "satellite_prn",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sv1_elevation",
+     "canonical_meaning": "satellite_elevation",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "sv1_azimuth",
+     "canonical_meaning": "satellite_azimuth",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 359.0
+    },
+    {
+     "source_field": "sv1_snr",
+     "canonical_meaning": "satellite_cn0",
+     "source_unit": "dBHz",
+     "canonical_unit": "dB-Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "total_messages": 3,
+    "message_number": 1,
+    "satellites_in_view": 11,
+    "sv1_prn": 3,
+    "sv1_elevation": 3,
+    "sv1_azimuth": 111,
+    "sv1_snr": 0
+   },
+   "sentence": "GSV",
+   "sentence_fields": [
+    "total_messages",
+    "message_number",
+    "satellites_in_view",
+    "sv1_prn",
+    "sv1_elevation",
+    "sv1_azimuth",
+    "sv1_snr",
+    "sv2_prn",
+    "sv2_elevation",
+    "sv2_azimuth",
+    "sv2_snr",
+    "sv3_prn",
+    "sv3_elevation",
+    "sv3_azimuth",
+    "sv3_snr",
+    "sv4_prn",
+    "sv4_elevation",
+    "sv4_azimuth",
+    "sv4_snr",
+    "signal_id"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.gst",
+   "title": "NMEA 0183 GST",
+   "specification": "NMEA 0183 sentence GST (GNSS pseudorange error statistics)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "rms_range_residual",
+     "canonical_meaning": "range_residual_rms",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_ellipse_major",
+     "canonical_meaning": "error_ellipse_semi_major",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_ellipse_minor",
+     "canonical_meaning": "error_ellipse_semi_minor",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_ellipse_orientation",
+     "canonical_meaning": "error_ellipse_orientation",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "latitude_error",
+     "canonical_meaning": "latitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "longitude_error",
+     "canonical_meaning": "longitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_error",
+     "canonical_meaning": "altitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "172814.0",
+    "rms_range_residual": 0.006,
+    "error_ellipse_major": 0.023,
+    "error_ellipse_minor": 0.02,
+    "error_ellipse_orientation": 273.6,
+    "latitude_error": 0.023,
+    "longitude_error": 0.02,
+    "altitude_error": 0.031
+   },
+   "sentence": "GST",
+   "sentence_fields": [
+    "utc_time",
+    "rms_range_residual",
+    "error_ellipse_major",
+    "error_ellipse_minor",
+    "error_ellipse_orientation",
+    "latitude_error",
+    "longitude_error",
+    "altitude_error"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.zda",
+   "title": "NMEA 0183 ZDA",
+   "specification": "NMEA 0183 sentence ZDA (time and date)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "day",
+     "canonical_meaning": "utc_day",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 1.0,
+     "max_valid": 31.0
+    },
+    {
+     "source_field": "month",
+     "canonical_meaning": "utc_month",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 1.0,
+     "max_valid": 12.0
+    },
+    {
+     "source_field": "year",
+     "canonical_meaning": "utc_year",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "local_zone_hours",
+     "canonical_meaning": "local_zone_hours",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "local_zone_minutes",
+     "canonical_meaning": "local_zone_minutes",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "201530.00",
+    "day": 4,
+    "month": 7,
+    "year": 2024,
+    "local_zone_hours": 0,
+    "local_zone_minutes": 0
+   },
+   "sentence": "ZDA",
+   "sentence_fields": [
+    "utc_time",
+    "day",
+    "month",
+    "year",
+    "local_zone_hours",
+    "local_zone_minutes"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.gns",
+   "title": "NMEA 0183 GNS",
+   "specification": "NMEA 0183 sentence GNS (GNSS fix data, multi-constellation)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mode_indicator",
+     "canonical_meaning": "gnss_mode_indicator",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "num_satellites",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "geoid_separation",
+     "canonical_meaning": "geoid_separation",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "122310.2",
+    "lat": 3722.425671,
+    "lon": 12258.856215,
+    "mode_indicator": "AAN",
+    "num_satellites": 14,
+    "hdop": 0.9,
+    "altitude": 1005.543,
+    "geoid_separation": 6.5
+   },
+   "sentence": "GNS",
+   "sentence_fields": [
+    "utc_time",
+    "lat",
+    "lat_hemisphere",
+    "lon",
+    "lon_hemisphere",
+    "mode_indicator",
+    "num_satellites",
+    "hdop",
+    "altitude",
+    "geoid_separation",
+    "dgps_age",
+    "dgps_station_id",
+    "navigational_status"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.gbs",
+   "title": "NMEA 0183 GBS",
+   "specification": "NMEA 0183 sentence GBS (GNSS satellite fault detection)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "latitude_error",
+     "canonical_meaning": "latitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "longitude_error",
+     "canonical_meaning": "longitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_error",
+     "canonical_meaning": "altitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "failed_satellite_id",
+     "canonical_meaning": "failed_satellite_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "235458.00",
+    "latitude_error": 1.4,
+    "longitude_error": 1.3,
+    "altitude_error": 3.1,
+    "failed_satellite_id": 3
+   },
+   "sentence": "GBS",
+   "sentence_fields": [
+    "utc_time",
+    "latitude_error",
+    "longitude_error",
+    "altitude_error",
+    "failed_satellite_id",
+    "missed_detection_probability",
+    "bias_estimate",
+    "bias_standard_deviation",
+    "system_id",
+    "signal_id"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.dtm",
+   "title": "NMEA 0183 DTM",
+   "specification": "NMEA 0183 sentence DTM (datum reference)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "local_datum",
+     "canonical_meaning": "local_datum_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lat_offset",
+     "canonical_meaning": "latitude_offset",
+     "source_unit": "arcmin",
+     "canonical_unit": "arcmin",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon_offset",
+     "canonical_meaning": "longitude_offset",
+     "source_unit": "arcmin",
+     "canonical_unit": "arcmin",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_offset",
+     "canonical_meaning": "altitude_offset",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "reference_datum",
+     "canonical_meaning": "reference_datum_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "local_datum": "W84",
+    "lat_offset": 0.0,
+    "lon_offset": 0.0,
+    "altitude_offset": 0.0,
+    "reference_datum": "W84"
+   },
+   "sentence": "DTM",
+   "sentence_fields": [
+    "local_datum",
+    "local_datum_subdivision",
+    "lat_offset",
+    "lat_offset_hemisphere",
+    "lon_offset",
+    "lon_offset_hemisphere",
+    "altitude_offset",
+    "reference_datum"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.grs",
+   "title": "NMEA 0183 GRS",
+   "specification": "NMEA 0183 sentence GRS (GNSS range residuals)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "residual_mode",
+     "canonical_meaning": "residual_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "residual_1",
+     "canonical_meaning": "range_residual_1",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "residual_2",
+     "canonical_meaning": "range_residual_2",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "082632.00",
+    "residual_mode": 1,
+    "residual_1": 0.54,
+    "residual_2": 0.83
+   },
+   "sentence": "GRS",
+   "sentence_fields": [
+    "utc_time",
+    "residual_mode",
+    "residual_1",
+    "residual_2",
+    "residual_3",
+    "residual_4",
+    "residual_5",
+    "residual_6",
+    "residual_7",
+    "residual_8",
+    "residual_9",
+    "residual_10",
+    "residual_11",
+    "residual_12",
+    "system_id",
+    "signal_id"
+   ]
+  },
+  {
+   "profile_id": "rtcm3.msg1005.station_arp",
+   "title": "RTCM 3 message 1005",
+   "specification": "RTCM 10403.3 message 1005 stationary RTK reference station ARP (raw data-field integers at the published resolution)",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "itrf_realization_year",
+     "canonical_meaning": "itrf_realization_year",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arp_ecef_x",
+     "canonical_meaning": "antenna_reference_point_ecef_x",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arp_ecef_y",
+     "canonical_meaning": "antenna_reference_point_ecef_y",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arp_ecef_z",
+     "canonical_meaning": "antenna_reference_point_ecef_z",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "itrf_realization_year": 0,
+    "arp_ecef_x": -39575032000,
+    "arp_ecef_y": 33100515000,
+    "arp_ecef_z": 37036542000
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1006.station_arp_height",
+   "title": "RTCM 3 message 1006",
+   "specification": "RTCM 10403.3 message 1006 stationary RTK reference station ARP with antenna height (raw data-field integers at the published resolution)",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arp_ecef_x",
+     "canonical_meaning": "antenna_reference_point_ecef_x",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arp_ecef_y",
+     "canonical_meaning": "antenna_reference_point_ecef_y",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arp_ecef_z",
+     "canonical_meaning": "antenna_reference_point_ecef_z",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "antenna_height",
+     "canonical_meaning": "antenna_height",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "arp_ecef_x": -39575032000,
+    "arp_ecef_y": 33100515000,
+    "arp_ecef_z": 37036542000,
+    "antenna_height": 15000
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1008.antenna_descriptor",
+   "title": "RTCM 3 message 1008",
+   "specification": "RTCM 10403.3 message 1008 antenna descriptor and serial number",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "antenna_descriptor",
+     "canonical_meaning": "antenna_descriptor",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "antenna_setup_id",
+     "canonical_meaning": "antenna_setup_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "antenna_serial_number",
+     "canonical_meaning": "antenna_serial_number",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "antenna_descriptor": "TRM59800.00     NONE",
+    "antenna_setup_id": 0,
+    "antenna_serial_number": "5000118377"
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1013.system_parameters",
+   "title": "RTCM 3 message 1013",
+   "specification": "RTCM 10403.3 message 1013 system parameters",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mjd",
+     "canonical_meaning": "modified_julian_day",
+     "source_unit": "d",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "seconds_of_day",
+     "canonical_meaning": "seconds_of_day",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "message_count",
+     "canonical_meaning": "announced_message_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "leap_seconds",
+     "canonical_meaning": "leap_seconds",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "mjd": 60431,
+    "seconds_of_day": 43200,
+    "message_count": 6,
+    "leap_seconds": 18
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1019.gps_ephemeris",
+   "title": "RTCM 3 message 1019",
+   "specification": "RTCM 10403.3 message 1019 GPS ephemeris (clock and orbit-shape subset) (raw data-field integers at the published resolution)",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "satellite_id",
+     "canonical_meaning": "satellite_prn",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "week_number",
+     "canonical_meaning": "gps_week_mod_1024",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sv_accuracy",
+     "canonical_meaning": "ura_index",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "iode",
+     "canonical_meaning": "issue_of_data_ephemeris",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "toc",
+     "canonical_meaning": "clock_reference_time",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 16.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "af2",
+     "canonical_meaning": "clock_drift_rate",
+     "source_unit": "raw",
+     "canonical_unit": "s/s^2",
+     "scale": 2.7755575615628914e-17,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "af1",
+     "canonical_meaning": "clock_drift",
+     "source_unit": "raw",
+     "canonical_unit": "s/s",
+     "scale": 1.1368683772161603e-13,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "af0",
+     "canonical_meaning": "clock_bias",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 4.656612873077393e-10,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eccentricity",
+     "canonical_meaning": "orbit_eccentricity",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 1.1641532182693481e-10,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sqrt_a",
+     "canonical_meaning": "semi_major_axis_sqrt",
+     "source_unit": "raw",
+     "canonical_unit": "sqrt(m)",
+     "scale": 1.9073486328125e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "satellite_id": 5,
+    "week_number": 283,
+    "sv_accuracy": 0,
+    "iode": 61,
+    "toc": 26100,
+    "af2": 0,
+    "af1": -29,
+    "af0": -361432,
+    "eccentricity": 48112384,
+    "sqrt_a": 2702107433
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1033.receiver_antenna_descriptor",
+   "title": "RTCM 3 message 1033",
+   "specification": "RTCM 10403.3 message 1033 receiver and antenna descriptors",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "antenna_descriptor",
+     "canonical_meaning": "antenna_descriptor",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "receiver_type_descriptor",
+     "canonical_meaning": "receiver_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "receiver_firmware_version",
+     "canonical_meaning": "receiver_firmware",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "receiver_serial_number",
+     "canonical_meaning": "receiver_serial_number",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "antenna_descriptor": "TRM59800.00     NONE",
+    "receiver_type_descriptor": "SEPT POLARX5",
+    "receiver_firmware_version": "5.5.0",
+    "receiver_serial_number": "3047012"
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1029.unicode_text",
+   "title": "RTCM 3 message 1029",
+   "specification": "RTCM 10403.3 message 1029 Unicode text string",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mjd",
+     "canonical_meaning": "modified_julian_day",
+     "source_unit": "d",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "seconds_of_day",
+     "canonical_meaning": "seconds_of_day",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "character_count",
+     "canonical_meaning": "character_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "text",
+     "canonical_meaning": "station_text",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "mjd": 60431,
+    "seconds_of_day": 43200,
+    "character_count": 19,
+    "text": "reference station A"
+   }
+  },
+  {
+   "profile_id": "rtcm3.msg1230.glonass_biases",
+   "title": "RTCM 3 message 1230",
+   "specification": "RTCM 10403.3 message 1230 GLONASS L1 and L2 code-phase biases (raw data-field integers at the published resolution)",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "reference_station_id",
+     "canonical_meaning": "reference_station_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "code_phase_bias_indicator",
+     "canonical_meaning": "code_phase_bias_aligned",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fdma_signals_mask",
+     "canonical_meaning": "fdma_signals_mask",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "glonass_l1_ca_code_phase_bias",
+     "canonical_meaning": "glonass_l1_ca_code_phase_bias",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.02,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "reference_station_id": 2003,
+    "code_phase_bias_indicator": 0,
+    "fdma_signals_mask": 15,
+    "glonass_l1_ca_code_phase_bias": -71
+   }
+  },
+  {
+   "profile_id": "rinex.v304.obs_epoch",
+   "title": "RINEX 3.04 observation epoch record",
+   "specification": "RINEX 3.04 observation file epoch record",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "epoch_year",
+     "canonical_meaning": "epoch_year",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "epoch_flag",
+     "canonical_meaning": "epoch_flag",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 6.0
+    },
+    {
+     "source_field": "satellite_count",
+     "canonical_meaning": "satellite_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "receiver_clock_offset",
+     "canonical_meaning": "receiver_clock_offset",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "epoch_year": 2024,
+    "epoch_flag": 0,
+    "satellite_count": 11,
+    "receiver_clock_offset": 1.2e-08
+   }
+  },
+  {
+   "profile_id": "rinex.v304.obs_gps_l1",
+   "title": "RINEX 3.04 GPS L1 C/A observables",
+   "specification": "RINEX 3.04 observation file, GPS C1C/L1C/D1C/S1C observables",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "satellite",
+     "canonical_meaning": "satellite_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "C1C",
+     "canonical_meaning": "pseudorange_l1",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "L1C",
+     "canonical_meaning": "carrier_phase_l1",
+     "source_unit": "cycles",
+     "canonical_unit": "cycles",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "D1C",
+     "canonical_meaning": "doppler_l1",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "S1C",
+     "canonical_meaning": "carrier_to_noise_l1",
+     "source_unit": "dBHz",
+     "canonical_unit": "dB-Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "satellite": "G05",
+    "C1C": 23629347.915,
+    "L1C": 124173445.987,
+    "D1C": -1145.123,
+    "S1C": 44.25
+   }
+  },
+  {
+   "profile_id": "rinex.v304.nav_gps",
+   "title": "RINEX 3.04 GPS navigation record",
+   "specification": "RINEX 3.04 navigation file, GPS record (clock and orbit subset)",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "satellite",
+     "canonical_meaning": "satellite_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "sv_clock_bias",
+     "canonical_meaning": "clock_bias",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sv_clock_drift",
+     "canonical_meaning": "clock_drift",
+     "source_unit": "s/s",
+     "canonical_unit": "s/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sv_clock_drift_rate",
+     "canonical_meaning": "clock_drift_rate",
+     "source_unit": "s/s^2",
+     "canonical_unit": "s/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "iode",
+     "canonical_meaning": "issue_of_data_ephemeris",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "crs",
+     "canonical_meaning": "orbit_radius_sine_correction",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "m0",
+     "canonical_meaning": "mean_anomaly",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "e",
+     "canonical_meaning": "orbit_eccentricity",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sqrt_a",
+     "canonical_meaning": "semi_major_axis_sqrt",
+     "source_unit": "sqrt(m)",
+     "canonical_unit": "sqrt(m)",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "satellite": "G05",
+    "sv_clock_bias": -0.00016829688102,
+    "sv_clock_drift": -3.296918293e-12,
+    "sv_clock_drift_rate": 0.0,
+    "iode": 61,
+    "crs": -96.5,
+    "m0": 1.054,
+    "e": 0.0056,
+    "sqrt_a": 5153.66
+   }
+  },
+  {
+   "profile_id": "rinex.v304.met",
+   "title": "RINEX 3.04 meteorological record",
+   "specification": "RINEX 3.04 meteorological data file, PR/TD/HR observables",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "PR",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "mbar",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "TD",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "HR",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    }
+   ],
+   "golden_sample": {
+    "PR": 1013.2,
+    "TD": 19.5,
+    "HR": 61.0
+   }
+  },
+  {
+   "profile_id": "sp3.position_clock",
+   "title": "SP3 position and clock record",
+   "specification": "IGS SP3-c/SP3-d orbit file position (P) record",
+   "domain": "multi_domain",
+   "wire_family": "gnss_rinex_rtcm",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "satellite",
+     "canonical_meaning": "satellite_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "satellite_ecef_x",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "satellite_ecef_y",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "satellite_ecef_z",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "clock",
+     "canonical_meaning": "satellite_clock_offset",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      999999.999999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "satellite": "PG05",
+    "x": -13286.534,
+    "y": -21740.071,
+    "z": 6741.913,
+    "clock": -168.296881
+   }
+  },
+  {
+   "profile_id": "ros2.ublox_msgs.navpvt",
+   "title": "ROS 2 ublox_msgs/NavPVT",
+   "specification": "ROS 2 message ublox_msgs/msg/NavPVT (mirrors UBX-NAV-PVT)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "i_tow",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "height",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "h_msl",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "h_acc",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "v_acc",
+     "canonical_meaning": "vertical_accuracy",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "g_speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "mm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "head_mot",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "num_sv",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fix_type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "p_dop",
+     "canonical_meaning": "pdop",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "i_tow": 345600000,
+    "lat": 354123456,
+    "lon": 1397654321,
+    "height": 52100,
+    "h_msl": 12300,
+    "h_acc": 900,
+    "v_acc": 1400,
+    "g_speed": 1310,
+    "head_mot": 9120000,
+    "num_sv": 14,
+    "fix_type": 3,
+    "p_dop": 160
+   }
+  },
+  {
+   "profile_id": "ros2.ublox_msgs.navhpposllh",
+   "title": "ROS 2 ublox_msgs/NavHPPOSLLH",
+   "specification": "ROS 2 message ublox_msgs/msg/NavHPPOSLLH (mirrors UBX-NAV-HPPOSLLH)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "i_tow",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "height",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "h_msl",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon_hp",
+     "canonical_meaning": "longitude_high_precision_part",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat_hp",
+     "canonical_meaning": "latitude_high_precision_part",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "h_acc",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "v_acc",
+     "canonical_meaning": "vertical_accuracy",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "i_tow": 345600000,
+    "lon": 1397654321,
+    "lat": 354123456,
+    "height": 52100,
+    "h_msl": 12300,
+    "lon_hp": 12,
+    "lat_hp": -7,
+    "h_acc": 140,
+    "v_acc": 210
+   }
+  },
+  {
+   "profile_id": "ros2.ublox_msgs.navrelposned9",
+   "title": "ROS 2 ublox_msgs/NavRELPOSNED9",
+   "specification": "ROS 2 message ublox_msgs/msg/NavRELPOSNED9 (mirrors UBX-NAV-RELPOSNED)",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "i_tow",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "rel_pos_n",
+     "canonical_meaning": "relative_position_north",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rel_pos_e",
+     "canonical_meaning": "relative_position_east",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rel_pos_d",
+     "canonical_meaning": "relative_position_down",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rel_pos_length",
+     "canonical_meaning": "baseline_length",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rel_pos_heading",
+     "canonical_meaning": "baseline_heading",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "acc_heading",
+     "canonical_meaning": "baseline_heading_accuracy",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "i_tow": 345600000,
+    "rel_pos_n": 112,
+    "rel_pos_e": -48,
+    "rel_pos_d": 3,
+    "rel_pos_length": 122,
+    "rel_pos_heading": 29680000,
+    "acc_heading": 42000
+   }
+  },
+  {
+   "profile_id": "gpsd.json.tpv",
+   "title": "gpsd TPV report",
+   "specification": "gpsd JSON protocol report class TPV",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "class",
+     "canonical_meaning": "report_class",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "mode",
+     "canonical_meaning": "gnss_fix_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altHAE",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altMSL",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "track",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "climb",
+     "canonical_meaning": "climb_rate",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "epx",
+     "canonical_meaning": "longitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "epy",
+     "canonical_meaning": "latitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "epv",
+     "canonical_meaning": "altitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time": "2024-05-01T12:00:00.000Z",
+    "class": "TPV",
+    "mode": 3,
+    "lat": 35.6812362,
+    "lon": 139.7671248,
+    "altHAE": 52.1,
+    "altMSL": 12.3,
+    "speed": 1.31,
+    "track": 91.2,
+    "climb": 0.0,
+    "epx": 2.1,
+    "epy": 2.4,
+    "epv": 4.8
+   }
+  },
+  {
+   "profile_id": "gpsd.json.sky",
+   "title": "gpsd SKY report",
+   "specification": "gpsd JSON protocol report class SKY",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "class",
+     "canonical_meaning": "report_class",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vdop",
+     "canonical_meaning": "vdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pdop",
+     "canonical_meaning": "pdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "nSat",
+     "canonical_meaning": "satellites_visible",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "uSat",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time": "2024-05-01T12:00:00.000Z",
+    "class": "SKY",
+    "hdop": 0.9,
+    "vdop": 1.4,
+    "pdop": 1.7,
+    "nSat": 23,
+    "uSat": 14
+   }
+  },
+  {
+   "profile_id": "gpsd.json.att",
+   "title": "gpsd ATT report",
+   "specification": "gpsd JSON protocol report class ATT",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "class",
+     "canonical_meaning": "report_class",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time": "2024-05-01T12:00:00.000Z",
+    "class": "ATT",
+    "heading": 91.2,
+    "pitch": -1.0,
+    "roll": 0.4
+   }
+  },
+  {
+   "profile_id": "gpsd.json.pps",
+   "title": "gpsd PPS report",
+   "specification": "gpsd JSON protocol report class PPS",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "class",
+     "canonical_meaning": "report_class",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "real_sec",
+     "canonical_meaning": "pps_reference_seconds",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "real_nsec",
+     "canonical_meaning": "pps_reference_nanoseconds",
+     "source_unit": "ns",
+     "canonical_unit": "s",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "clock_sec",
+     "canonical_meaning": "system_clock_seconds",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "clock_nsec",
+     "canonical_meaning": "system_clock_nanoseconds",
+     "source_unit": "ns",
+     "canonical_unit": "s",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "precision",
+     "canonical_meaning": "pps_precision_log2_s",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "class": "PPS",
+    "real_sec": 1714564800,
+    "real_nsec": 0,
+    "clock_sec": 1714564800,
+    "clock_nsec": 1520,
+    "precision": -20
+   }
+  },
+  {
+   "profile_id": "gpsd.json.gst",
+   "title": "gpsd GST report",
+   "specification": "gpsd JSON protocol report class GST",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "class",
+     "canonical_meaning": "report_class",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "rms",
+     "canonical_meaning": "range_residual_rms",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "major",
+     "canonical_meaning": "error_ellipse_semi_major",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "minor",
+     "canonical_meaning": "error_ellipse_semi_minor",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "orient",
+     "canonical_meaning": "error_ellipse_orientation",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time": "2024-05-01T12:00:00.000Z",
+    "class": "GST",
+    "rms": 0.006,
+    "major": 0.023,
+    "minor": 0.02,
+    "orient": 273.6,
+    "lat": 0.023,
+    "lon": 0.02,
+    "alt": 0.031
+   }
+  },
+  {
+   "profile_id": "ntrip.v2.sourcetable_str",
+   "title": "NTRIP sourcetable STR record",
+   "specification": "NTRIP 2.0 sourcetable STR record (semicolon-separated)",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mountpoint",
+     "canonical_meaning": "mountpoint",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "format",
+     "canonical_meaning": "stream_format",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "nav_system",
+     "canonical_meaning": "navigation_systems",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "nmea",
+     "canonical_meaning": "requires_nmea",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bitrate",
+     "canonical_meaning": "stream_bitrate",
+     "source_unit": "raw",
+     "canonical_unit": "bit/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "mountpoint": "RTCM3_EXAMPLE",
+    "format": "RTCM 3.3",
+    "nav_system": "GPS+GLO+GAL",
+    "latitude": 35.68,
+    "longitude": 139.77,
+    "nmea": 1,
+    "bitrate": 9600
+   }
+  },
+  {
+   "profile_id": "chrony.tracking",
+   "title": "chronyc tracking (CSV)",
+   "specification": "chrony chronyc -c tracking output fields",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "ref_time",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "reference_id",
+     "canonical_meaning": "reference_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "stratum",
+     "canonical_meaning": "stratum",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "system_time",
+     "canonical_meaning": "system_time_offset",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "last_offset",
+     "canonical_meaning": "last_offset",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rms_offset",
+     "canonical_meaning": "rms_offset",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "frequency",
+     "canonical_meaning": "clock_frequency_error",
+     "source_unit": "ppm",
+     "canonical_unit": "ppm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "skew",
+     "canonical_meaning": "clock_frequency_skew",
+     "source_unit": "ppm",
+     "canonical_unit": "ppm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "root_delay",
+     "canonical_meaning": "root_delay",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "root_dispersion",
+     "canonical_meaning": "root_dispersion",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "leap_status",
+     "canonical_meaning": "leap_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "ref_time": 1714564800.123,
+    "reference_id": "C0A80001",
+    "stratum": 3,
+    "system_time": 1.2e-05,
+    "last_offset": 9e-06,
+    "rms_offset": 2.1e-05,
+    "frequency": -12.341,
+    "skew": 0.042,
+    "root_delay": 0.0123,
+    "root_dispersion": 0.0008,
+    "leap_status": "Normal"
+   }
+  },
+  {
+   "profile_id": "chrony.sources",
+   "title": "chronyc sources (CSV)",
+   "specification": "chrony chronyc -c sources output fields",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mode",
+     "canonical_meaning": "source_mode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "state",
+     "canonical_meaning": "source_state",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "name",
+     "canonical_meaning": "source_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "stratum",
+     "canonical_meaning": "stratum",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "poll",
+     "canonical_meaning": "poll_interval_log2_s",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "reach",
+     "canonical_meaning": "reachability_octal",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "last_rx",
+     "canonical_meaning": "last_sample_age",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "measured_offset",
+     "canonical_meaning": "measured_offset",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error",
+     "canonical_meaning": "offset_error_bound",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "mode": "^",
+    "state": "*",
+    "name": "192.168.0.1",
+    "stratum": 2,
+    "poll": 6,
+    "reach": "377",
+    "last_rx": 33,
+    "measured_offset": 1.2e-05,
+    "error": 0.0021
+   }
+  },
+  {
+   "profile_id": "chrony.sourcestats",
+   "title": "chronyc sourcestats (CSV)",
+   "specification": "chrony chronyc -c sourcestats output fields",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "name",
+     "canonical_meaning": "source_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "np",
+     "canonical_meaning": "sample_points",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "nr",
+     "canonical_meaning": "residual_runs",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "span",
+     "canonical_meaning": "sample_span",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "frequency",
+     "canonical_meaning": "residual_frequency",
+     "source_unit": "ppm",
+     "canonical_unit": "ppm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "freq_skew",
+     "canonical_meaning": "frequency_skew",
+     "source_unit": "ppm",
+     "canonical_unit": "ppm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "offset",
+     "canonical_meaning": "source_offset",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "std_dev",
+     "canonical_meaning": "offset_standard_deviation",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "name": "192.168.0.1",
+    "np": 12,
+    "nr": 7,
+    "span": 712,
+    "frequency": 0.004,
+    "freq_skew": 0.081,
+    "offset": 2e-06,
+    "std_dev": 4.1e-05
+   }
+  },
+  {
+   "profile_id": "ntp.ntpq.peers",
+   "title": "ntpq -p peer line",
+   "specification": "NTP reference implementation ntpq -p (peers) columns",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "remote",
+     "canonical_meaning": "peer_address",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "refid",
+     "canonical_meaning": "reference_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "st",
+     "canonical_meaning": "stratum",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "poll",
+     "canonical_meaning": "poll_interval",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "reach",
+     "canonical_meaning": "reachability_octal",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "delay",
+     "canonical_meaning": "round_trip_delay",
+     "source_unit": "ms",
+     "canonical_unit": "s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "offset",
+     "canonical_meaning": "clock_offset",
+     "source_unit": "ms",
+     "canonical_unit": "s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "jitter",
+     "canonical_meaning": "clock_jitter",
+     "source_unit": "ms",
+     "canonical_unit": "s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "remote": "*192.168.0.1",
+    "refid": ".GPS.",
+    "st": 1,
+    "poll": 64,
+    "reach": "377",
+    "delay": 0.412,
+    "offset": 0.021,
+    "jitter": 0.013
+   }
+  },
+  {
+   "profile_id": "linuxptp.pmc.time_status_np",
+   "title": "linuxptp pmc TIME_STATUS_NP",
+   "specification": "linuxptp pmc GET TIME_STATUS_NP response fields",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "master_offset",
+     "canonical_meaning": "ptp_offset_from_grandmaster",
+     "source_unit": "ns",
+     "canonical_unit": "s",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ingress_time",
+     "canonical_meaning": "ptp_ingress_time",
+     "source_unit": "ns",
+     "canonical_unit": "s",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gmPresent",
+     "canonical_meaning": "grandmaster_present",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "gmIdentity",
+     "canonical_meaning": "grandmaster_identity",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "master_offset": -12,
+    "ingress_time": 1714564800123456789,
+    "gmPresent": "true",
+    "gmIdentity": "001122.fffe.334455"
+   }
+  },
+  {
+   "profile_id": "fdsn.ws.station_text",
+   "title": "FDSN station web service text",
+   "specification": "FDSN fdsnws-station format=text, level=station columns",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "#Network",
+     "canonical_meaning": "network_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "Station",
+     "canonical_meaning": "station_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "Latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "Longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "Elevation",
+     "canonical_meaning": "elevation",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SiteName",
+     "canonical_meaning": "site_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "#Network": "IU",
+    "Station": "MAJO",
+    "Latitude": 36.5457,
+    "Longitude": 138.2041,
+    "Elevation": 399.0,
+    "SiteName": "Matsushiro, Japan"
+   }
+  },
+  {
+   "profile_id": "fdsn.ws.event_text",
+   "title": "FDSN event web service text",
+   "specification": "FDSN fdsnws-event format=text columns",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "Time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "#EventID",
+     "canonical_meaning": "event_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "Latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "Longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "Depth/km",
+     "canonical_meaning": "depth",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "MagType",
+     "canonical_meaning": "magnitude_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "Magnitude",
+     "canonical_meaning": "magnitude",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "Time": "2024-05-01T12:00:00.000",
+    "#EventID": "us7000m9g4",
+    "Latitude": 36.2,
+    "Longitude": 141.1,
+    "Depth/km": 35.0,
+    "MagType": "mww",
+    "Magnitude": 5.4
+   }
+  },
+  {
+   "profile_id": "usgs.earthquake.csv_feed",
+   "title": "USGS earthquake CSV feed",
+   "specification": "USGS Earthquake Hazards Program CSV feed columns",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "depth",
+     "canonical_meaning": "depth",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mag",
+     "canonical_meaning": "magnitude",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magType",
+     "canonical_meaning": "magnitude_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "nst",
+     "canonical_meaning": "station_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gap",
+     "canonical_meaning": "azimuthal_gap",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rms",
+     "canonical_meaning": "travel_time_residual_rms",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time": "2024-05-01T12:00:00.000Z",
+    "latitude": 36.2,
+    "longitude": 141.1,
+    "depth": 35.0,
+    "mag": 5.4,
+    "magType": "mww",
+    "nst": 112,
+    "gap": 45.0,
+    "rms": 0.82
+   }
+  },
+  {
+   "profile_id": "miniseed2.station_channel",
+   "title": "miniSEED 2 record header",
+   "specification": "SEED 2.4 fixed section of data header and blockette 1000 (decoded to JSON lines)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "start_time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "network",
+     "canonical_meaning": "network_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "station",
+     "canonical_meaning": "station_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "location",
+     "canonical_meaning": "location_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "channel",
+     "canonical_meaning": "channel_code",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "sample_rate",
+     "canonical_meaning": "sample_rate",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sample_count",
+     "canonical_meaning": "sample_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "encoding",
+     "canonical_meaning": "data_encoding",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "start_time": "2024-05-01T12:00:00.000Z",
+    "network": "IU",
+    "station": "MAJO",
+    "location": "00",
+    "channel": "BHZ",
+    "sample_rate": 40.0,
+    "sample_count": 412,
+    "encoding": 11
+   }
+  },
+  {
+   "profile_id": "sbs1.basestation.msg3_airborne_position",
+   "title": "SBS-1 BaseStation MSG,3 airborne position",
+   "specification": "SBS-1 BaseStation port 30003 CSV, transmission type 3",
+   "domain": "air",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "transmission_type",
+     "canonical_meaning": "transmission_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hex_ident",
+     "canonical_meaning": "icao_address_hex",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_pressure",
+     "source_unit": "ft",
+     "canonical_unit": "m",
+     "scale": 0.3048,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "is_on_ground",
+     "canonical_meaning": "on_ground",
+     "source_unit": "raw",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "transmission_type": 3,
+    "hex_ident": "86D4B2",
+    "altitude": 38000,
+    "lat": 35.7712,
+    "lon": 140.3929,
+    "is_on_ground": 0
+   }
+  },
+  {
+   "profile_id": "sbs1.basestation.msg4_airborne_velocity",
+   "title": "SBS-1 BaseStation MSG,4 airborne velocity",
+   "specification": "SBS-1 BaseStation port 30003 CSV, transmission type 4",
+   "domain": "air",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "transmission_type",
+     "canonical_meaning": "transmission_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hex_ident",
+     "canonical_meaning": "icao_address_hex",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "ground_speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "track",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "vertical_rate",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "ft/min",
+     "canonical_unit": "m/s",
+     "scale": 0.00508,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "transmission_type": 4,
+    "hex_ident": "86D4B2",
+    "ground_speed": 452,
+    "track": 231.4,
+    "vertical_rate": -640
+   }
+  },
+  {
+   "profile_id": "dump1090.aircraft_json",
+   "title": "dump1090 aircraft.json entry",
+   "specification": "dump1090-fa / readsb aircraft.json aircraft entry",
+   "domain": "air",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "hex",
+     "canonical_meaning": "icao_address_hex",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "flight",
+     "canonical_meaning": "callsign",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "alt_baro",
+     "canonical_meaning": "altitude_pressure",
+     "source_unit": "ft",
+     "canonical_unit": "m",
+     "scale": 0.3048,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      "ground"
+     ]
+    },
+    {
+     "source_field": "gs",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "track",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "baro_rate",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "ft/min",
+     "canonical_unit": "m/s",
+     "scale": 0.00508,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "seen",
+     "canonical_meaning": "seconds_since_last_message",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rssi",
+     "canonical_meaning": "signal_level",
+     "source_unit": "dBFS",
+     "canonical_unit": "dBFS",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "hex": "86d4b2",
+    "flight": "JAL123",
+    "alt_baro": 38000,
+    "gs": 452.1,
+    "track": 231.4,
+    "lat": 35.7712,
+    "lon": 140.3929,
+    "baro_rate": -640,
+    "seen": 0.4,
+    "rssi": -18.2
+   }
+  },
+  {
+   "profile_id": "opensky.rest.state_vector",
+   "title": "OpenSky Network state vector",
+   "specification": "OpenSky Network REST API /states/all state vector fields",
+   "domain": "air",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_position",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "icao24",
+     "canonical_meaning": "icao_address_hex",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "callsign",
+     "canonical_meaning": "callsign",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "baro_altitude",
+     "canonical_meaning": "altitude_pressure",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "on_ground",
+     "canonical_meaning": "on_ground",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "true_track",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "vertical_rate",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "geo_altitude",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_position": 1714564800,
+    "icao24": "86d4b2",
+    "callsign": "JAL123",
+    "longitude": 140.3929,
+    "latitude": 35.7712,
+    "baro_altitude": 11582.4,
+    "on_ground": 0,
+    "velocity": 232.5,
+    "true_track": 231.4,
+    "vertical_rate": -3.25,
+    "geo_altitude": 11830.0
+   }
+  },
+  {
+   "profile_id": "sondehub.telemetry.radiosonde",
+   "title": "SondeHub radiosonde telemetry",
+   "specification": "SondeHub radiosonde telemetry JSON fields",
+   "domain": "air",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "datetime",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "serial",
+     "canonical_meaning": "sonde_serial",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "frame",
+     "canonical_meaning": "frame_number",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vel_h",
+     "canonical_meaning": "horizontal_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vel_v",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "temp",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "humidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "datetime": "2024-05-01T12:00:00.000Z",
+    "serial": "T1234567",
+    "frame": 4120,
+    "lat": 35.68,
+    "lon": 139.77,
+    "alt": 12450.2,
+    "vel_h": 21.4,
+    "vel_v": 5.1,
+    "heading": 81.0,
+    "temp": -56.2,
+    "humidity": 4.1,
+    "pressure": 190.4
+   }
+  },
+  {
+   "profile_id": "ttn.v3.uplink_message",
+   "title": "The Things Stack v3 uplink message",
+   "specification": "The Things Stack v3 uplink message JSON fields",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "received_at",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "uplink_message.f_port",
+     "canonical_meaning": "lorawan_f_port",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "uplink_message.f_cnt",
+     "canonical_meaning": "lorawan_frame_counter",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "uplink_message.rx_metadata[0].rssi",
+     "canonical_meaning": "gateway_rssi",
+     "source_unit": "dBm",
+     "canonical_unit": "dBm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "uplink_message.rx_metadata[0].snr",
+     "canonical_meaning": "gateway_snr",
+     "source_unit": "dB",
+     "canonical_unit": "dB",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "uplink_message.settings.frequency",
+     "canonical_meaning": "uplink_frequency",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "received_at": "2024-05-01T12:00:00.123Z",
+    "uplink_message.f_port": 1,
+    "uplink_message.f_cnt": 1042,
+    "uplink_message.rx_metadata[0].rssi": -97,
+    "uplink_message.rx_metadata[0].snr": 7.25,
+    "uplink_message.settings.frequency": 923200000
+   }
+  },
+  {
+   "profile_id": "gtfs_rt.vehicle_position",
+   "title": "GTFS Realtime VehiclePosition",
+   "specification": "GTFS Realtime FeedEntity.vehicle (VehiclePosition) fields",
+   "domain": "ground",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "vehicle.timestamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "vehicle.vehicle.id",
+     "canonical_meaning": "vehicle_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "vehicle.position.latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "vehicle.position.longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "vehicle.position.bearing",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "vehicle.position.speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "vehicle.timestamp": 1714564800,
+    "vehicle.vehicle.id": "bus-1042",
+    "vehicle.position.latitude": 35.6812362,
+    "vehicle.position.longitude": 139.7671248,
+    "vehicle.position.bearing": 91.0,
+    "vehicle.position.speed": 8.3
+   }
+  },
+  {
+   "profile_id": "linux.hwmon.sysfs_attributes",
+   "title": "Linux hwmon sysfs attributes",
+   "specification": "Linux kernel hwmon sysfs ABI attribute files (name/value pairs)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "temp1_input",
+     "canonical_meaning": "device_temperature",
+     "source_unit": "mdegC",
+     "canonical_unit": "degC",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temp1_max",
+     "canonical_meaning": "device_temperature_maximum",
+     "source_unit": "mdegC",
+     "canonical_unit": "degC",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "in0_input",
+     "canonical_meaning": "supply_voltage",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fan1_input",
+     "canonical_meaning": "fan_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "curr1_input",
+     "canonical_meaning": "supply_current",
+     "source_unit": "mA",
+     "canonical_unit": "A",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "power1_input",
+     "canonical_meaning": "power_draw",
+     "source_unit": "uW",
+     "canonical_unit": "W",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "temp1_input": 45000,
+    "temp1_max": 80000,
+    "in0_input": 1112,
+    "fan1_input": 2150,
+    "curr1_input": 820,
+    "power1_input": 12400000
+   }
+  },
+  {
+   "profile_id": "nut.upsc.variables",
+   "title": "Network UPS Tools upsc variables",
+   "specification": "Network UPS Tools standard variable names (upsc name: value pairs)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "battery.charge",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "battery.voltage",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "input.voltage",
+     "canonical_meaning": "input_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ups.load",
+     "canonical_meaning": "ups_load",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "battery.runtime",
+     "canonical_meaning": "battery_time_remaining",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ups.status",
+     "canonical_meaning": "ups_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "battery.charge": 100,
+    "battery.voltage": 27.1,
+    "input.voltage": 101.0,
+    "ups.load": 23,
+    "battery.runtime": 2460,
+    "ups.status": "OL"
+   }
+  },
+  {
+   "profile_id": "smartmontools.smartctl_json",
+   "title": "smartctl JSON output",
+   "specification": "smartmontools smartctl --json health and attribute fields",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "temperature.current",
+     "canonical_meaning": "drive_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "power_on_time.hours",
+     "canonical_meaning": "power_on_hours",
+     "source_unit": "h",
+     "canonical_unit": "s",
+     "scale": 3600.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "power_cycle_count",
+     "canonical_meaning": "power_cycle_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "smart_status.passed",
+     "canonical_meaning": "self_assessment_passed",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "temperature.current": 38,
+    "power_on_time.hours": 8123,
+    "power_cycle_count": 412,
+    "smart_status.passed": 1
+   }
+  },
+  {
+   "profile_id": "nws.api.observation",
+   "title": "NWS API station observation",
+   "specification": "U.S. National Weather Service API /stations/{id}/observations properties",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "properties.timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "properties.temperature.value",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "properties.dewpoint.value",
+     "canonical_meaning": "dew_point",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "properties.windDirection.value",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "properties.windSpeed.value",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "km/h",
+     "canonical_unit": "m/s",
+     "scale": 0.2777777777777778,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "properties.barometricPressure.value",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "properties.relativeHumidity.value",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "properties.visibility.value",
+     "canonical_meaning": "visibility",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "properties.timestamp": "2024-05-01T12:00:00+00:00",
+    "properties.temperature.value": 19.5,
+    "properties.dewpoint.value": 11.9,
+    "properties.windDirection.value": 250,
+    "properties.windSpeed.value": 12.2,
+    "properties.barometricPressure.value": 101320,
+    "properties.relativeHumidity.value": 61.0,
+    "properties.visibility.value": 16090
+   }
+  },
+  {
+   "profile_id": "aviationweather.api.metar",
+   "title": "Aviation Weather Center METAR JSON",
+   "specification": "aviationweather.gov data API metar format=json fields",
+   "domain": "air",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "obsTime",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "icaoId",
+     "canonical_meaning": "station_icao",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "temp",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "dewp",
+     "canonical_meaning": "dew_point",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wdir",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "VRB"
+     ],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "wspd",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altim",
+     "canonical_meaning": "altimeter_setting",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "visib",
+     "canonical_meaning": "visibility_text",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "obsTime": 1714564800,
+    "icaoId": "RJTT",
+    "temp": 19.0,
+    "dewp": 12.0,
+    "wdir": 250,
+    "wspd": 12,
+    "altim": 1013,
+    "visib": "6+"
+   }
+  },
+  {
+   "profile_id": "openmeteo.forecast.hourly",
+   "title": "Open-Meteo hourly record",
+   "specification": "Open-Meteo forecast API hourly variables (one hour)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "temperature_2m",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "relative_humidity_2m",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "wind_speed_10m",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "km/h",
+     "canonical_unit": "m/s",
+     "scale": 0.2777777777777778,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "surface_pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "precipitation",
+     "canonical_meaning": "precipitation",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time": "2024-05-01T12:00",
+    "temperature_2m": 19.5,
+    "relative_humidity_2m": 61,
+    "wind_speed_10m": 12.2,
+    "surface_pressure": 1009.1,
+    "precipitation": 0.0
+   }
+  },
+  {
+   "profile_id": "noaa.isd_lite.hourly",
+   "title": "NOAA ISD-Lite hourly record",
+   "specification": "NOAA Integrated Surface Database ISD-Lite fixed-width fields",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "air_temperature",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "dew_point_temperature",
+     "canonical_meaning": "dew_point",
+     "source_unit": "raw",
+     "canonical_unit": "degC",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "sea_level_pressure",
+     "canonical_meaning": "sea_level_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 10.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "wind_direction",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "wind_speed_rate",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "sky_condition_total_coverage_code",
+     "canonical_meaning": "sky_cover_code",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -9999
+     ]
+    },
+    {
+     "source_field": "liquid_precipitation_depth_1h",
+     "canonical_meaning": "precipitation_1h",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ]
+    }
+   ],
+   "golden_sample": {
+    "air_temperature": 195,
+    "dew_point_temperature": 119,
+    "sea_level_pressure": 10132,
+    "wind_direction": 250,
+    "wind_speed_rate": 34,
+    "sky_condition_total_coverage_code": 4,
+    "liquid_precipitation_depth_1h": 0
+   }
+  },
+  {
+   "profile_id": "nrel.nsrdb.csv",
+   "title": "NREL NSRDB irradiance record",
+   "specification": "NREL National Solar Radiation Database CSV columns",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "GHI",
+     "canonical_meaning": "global_horizontal_irradiance",
+     "source_unit": "W/m^2",
+     "canonical_unit": "W/m^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DNI",
+     "canonical_meaning": "direct_normal_irradiance",
+     "source_unit": "W/m^2",
+     "canonical_unit": "W/m^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DHI",
+     "canonical_meaning": "diffuse_horizontal_irradiance",
+     "source_unit": "W/m^2",
+     "canonical_unit": "W/m^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Temperature",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Wind Speed",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "mbar",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Relative Humidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    }
+   ],
+   "golden_sample": {
+    "GHI": 612,
+    "DNI": 780,
+    "DHI": 98,
+    "Temperature": 19.5,
+    "Wind Speed": 3.4,
+    "Pressure": 1009,
+    "Relative Humidity": 61.0
+   }
+  },
+  {
+   "profile_id": "noaa.coops.wind",
+   "title": "NOAA CO-OPS wind",
+   "specification": "NOAA CO-OPS data API product wind (metric, JSON)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "t",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "s",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "d",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "dr",
+     "canonical_meaning": "wind_direction_compass",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "g",
+     "canonical_meaning": "wind_gust",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "f",
+     "canonical_meaning": "data_flags",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "t": "2024-05-01 12:00",
+    "s": 3.4,
+    "d": 251.0,
+    "dr": "WSW",
+    "g": 5.1,
+    "f": "0,0"
+   }
+  },
+  {
+   "profile_id": "openaq.v2.measurement",
+   "title": "OpenAQ v2 measurement",
+   "specification": "OpenAQ API v2 /measurements result fields",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "date.utc",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "location",
+     "canonical_meaning": "station_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "parameter",
+     "canonical_meaning": "pollutant",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "value",
+     "canonical_meaning": "concentration_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "unit",
+     "canonical_meaning": "concentration_unit",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "coordinates.latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "coordinates.longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    }
+   ],
+   "golden_sample": {
+    "date.utc": "2024-05-01T12:00:00Z",
+    "location": "Example Station",
+    "parameter": "pm25",
+    "value": 12.4,
+    "unit": "µg/m³",
+    "coordinates.latitude": 35.68,
+    "coordinates.longitude": 139.77
+   }
+  },
+  {
+   "profile_id": "sensor_community.api.reading",
+   "title": "Sensor.Community data API reading",
+   "specification": "Sensor.Community data API JSON reading (first sensordatavalues entry)",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "location.latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "location.longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "sensor.sensor_type.name",
+     "canonical_meaning": "sensor_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "sensordatavalues[0].value_type",
+     "canonical_meaning": "value_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "sensordatavalues[0].value",
+     "canonical_meaning": "reading_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01 12:00:00",
+    "location.latitude": 35.68,
+    "location.longitude": 139.77,
+    "sensor.sensor_type.name": "SDS011",
+    "sensordatavalues[0].value_type": "P2",
+    "sensordatavalues[0].value": 12.4
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129029.gnss_position",
+   "title": "NMEA 2000 PGN 129029 GNSS Position Data",
+   "specification": "NMEA 2000 PGN 129029 GNSS Position Data (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "date",
+     "canonical_meaning": "days_since_1970",
+     "source_unit": "raw",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "seconds_since_midnight",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-16,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      9223372036854775807
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-16,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      9223372036854775807
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      9223372036854775807
+     ]
+    },
+    {
+     "source_field": "method",
+     "canonical_meaning": "gnss_method",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "number_of_svs",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "pdop",
+     "canonical_meaning": "pdop",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "geoidal_separation",
+     "canonical_meaning": "geoid_separation",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "date": 19844,
+    "time": 432000000,
+    "latitude": 354123456000000000,
+    "longitude": 1397654321000000000,
+    "altitude": 52100000,
+    "method": 2,
+    "number_of_svs": 14,
+    "hdop": 90,
+    "pdop": 160,
+    "geoidal_separation": 3980
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129539.gnss_dops",
+   "title": "NMEA 2000 PGN 129539 GNSS DOPs",
+   "specification": "NMEA 2000 PGN 129539 GNSS DOPs (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "actual_mode",
+     "canonical_meaning": "gnss_dop_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      7
+     ]
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "vdop",
+     "canonical_meaning": "vdop",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "tdop",
+     "canonical_meaning": "tdop",
+     "source_unit": "raw",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "actual_mode": 2,
+    "hdop": 90,
+    "vdop": 140,
+    "tdop": 110
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129540.gnss_sats_in_view",
+   "title": "NMEA 2000 PGN 129540 GNSS Sats in View",
+   "specification": "NMEA 2000 PGN 129540 GNSS Sats in View (first satellite) (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "sats_in_view",
+     "canonical_meaning": "satellites_visible",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "prn",
+     "canonical_meaning": "satellite_prn",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "elevation",
+     "canonical_meaning": "satellite_elevation",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "azimuth",
+     "canonical_meaning": "satellite_azimuth",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "snr",
+     "canonical_meaning": "satellite_cn0",
+     "source_unit": "raw",
+     "canonical_unit": "dB",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "sats_in_view": 11,
+    "prn": 5,
+    "elevation": 5236,
+    "azimuth": 19373,
+    "snr": 4425
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn126992.system_time",
+   "title": "NMEA 2000 PGN 126992 System Time",
+   "specification": "NMEA 2000 PGN 126992 System Time (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "source",
+     "canonical_meaning": "time_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "date",
+     "canonical_meaning": "days_since_1970",
+     "source_unit": "raw",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "seconds_since_midnight",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "source": 0,
+    "date": 19844,
+    "time": 432000000
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129033.time_date",
+   "title": "NMEA 2000 PGN 129033 Time & Date",
+   "specification": "NMEA 2000 PGN 129033 Time & Date (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "date",
+     "canonical_meaning": "days_since_1970",
+     "source_unit": "raw",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "seconds_since_midnight",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "local_offset",
+     "canonical_meaning": "local_time_offset",
+     "source_unit": "min",
+     "canonical_unit": "s",
+     "scale": 60.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "date": 19844,
+    "time": 432000000,
+    "local_offset": 540
+   }
+  },
+  {
+   "profile_id": "dronecan.gnss.auxiliary",
+   "title": "DroneCAN uavcan.equipment.gnss.Auxiliary",
+   "specification": "DroneCAN DSDL uavcan.equipment.gnss.Auxiliary (1061)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "gdop",
+     "canonical_meaning": "gdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pdop",
+     "canonical_meaning": "pdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vdop",
+     "canonical_meaning": "vdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "tdop",
+     "canonical_meaning": "tdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sats_visible",
+     "canonical_meaning": "satellites_visible",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sats_used",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "gdop": 1.9,
+    "pdop": 1.6,
+    "hdop": 0.9,
+    "vdop": 1.4,
+    "tdop": 1.1,
+    "sats_visible": 23,
+    "sats_used": 14
+   }
+  },
+  {
+   "profile_id": "dronecan.ardupilot.gnss_heading",
+   "title": "DroneCAN ardupilot.gnss.Heading",
+   "specification": "DroneCAN DSDL ardupilot.gnss.Heading",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "heading_valid",
+     "canonical_meaning": "heading_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading_accuracy_valid",
+     "canonical_meaning": "heading_accuracy_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading_rad",
+     "canonical_meaning": "heading",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading_accuracy_rad",
+     "canonical_meaning": "heading_accuracy",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "heading_valid": 1,
+    "heading_accuracy_valid": 1,
+    "heading_rad": 1.58,
+    "heading_accuracy_rad": 0.007
+   }
+  },
+  {
+   "profile_id": "mavlink.common.gps_rtk",
+   "title": "MAVLink GPS_RTK",
+   "specification": "MAVLink common.xml message GPS_RTK (#127)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_last_baseline_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "rtk_receiver_id",
+     "canonical_meaning": "rtk_receiver_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wn",
+     "canonical_meaning": "gps_week",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "tow",
+     "canonical_meaning": "gps_time_of_week",
+     "source_unit": "ms",
+     "canonical_unit": "s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rtk_health",
+     "canonical_meaning": "rtk_health",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rtk_rate",
+     "canonical_meaning": "rtk_rate",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "nsats",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "baseline_coords_type",
+     "canonical_meaning": "baseline_frame",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "baseline_a_mm",
+     "canonical_meaning": "baseline_north",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "baseline_b_mm",
+     "canonical_meaning": "baseline_east",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "baseline_c_mm",
+     "canonical_meaning": "baseline_down",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "iar_num_hypotheses",
+     "canonical_meaning": "ambiguity_hypotheses",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_last_baseline_ms": 183250,
+    "rtk_receiver_id": 0,
+    "wn": 2312,
+    "tow": 345600000,
+    "rtk_health": 0,
+    "rtk_rate": 5,
+    "nsats": 14,
+    "baseline_coords_type": 1,
+    "baseline_a_mm": 1120,
+    "baseline_b_mm": -480,
+    "baseline_c_mm": 30,
+    "iar_num_hypotheses": 1
+   }
+  },
+  {
+   "profile_id": "ros2.sensor_msgs.timereference",
+   "title": "ROS 2 sensor_msgs/TimeReference",
+   "specification": "ROS 2 message sensor_msgs/msg/TimeReference",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "time_ref.sec",
+     "canonical_meaning": "reference_seconds",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time_ref.nanosec",
+     "canonical_meaning": "reference_nanoseconds",
+     "source_unit": "ns",
+     "canonical_unit": "s",
+     "scale": 1e-09,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "source",
+     "canonical_meaning": "time_source",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "time_ref.sec": 1714564800,
+    "time_ref.nanosec": 249000000,
+    "source": "gps"
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "ros2.geographic_msgs.geoposestamped",
+   "title": "ROS 2 geographic_msgs/GeoPoseStamped",
+   "specification": "ROS 2 message geographic_msgs/msg/GeoPoseStamped",
+   "domain": "multi_domain",
+   "wire_family": "ros2_msg",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "header.stamp",
+   "clock_unit": "s",
+   "fields": [
+    {
+     "source_field": "pose.position.latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "pose.position.longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "pose.position.altitude",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pose.orientation.w",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "header.stamp": 1714564800.25,
+    "pose.position.latitude": 35.6812362,
+    "pose.position.longitude": 139.7671248,
+    "pose.position.altitude": 52.1,
+    "pose.orientation.w": 0.92
+   },
+   "clock_note": "header.stamp flattened to decimal seconds (sec + nanosec * 1e-9)"
+  },
+  {
+   "profile_id": "novatel.oem7.bestpos",
+   "title": "NovAtel OEM7 BESTPOS",
+   "specification": "NovAtel OEM7 BESTPOS log fields (ASCII, snake_case names)",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sol_stat",
+     "canonical_meaning": "solution_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "pos_type",
+     "canonical_meaning": "position_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "hgt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "undulation",
+     "canonical_meaning": "geoid_separation",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat_sigma",
+     "canonical_meaning": "latitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon_sigma",
+     "canonical_meaning": "longitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hgt_sigma",
+     "canonical_meaning": "altitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "num_svs",
+     "canonical_meaning": "satellites_tracked",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "num_soln_svs",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "sol_stat": "SOL_COMPUTED",
+    "pos_type": "NARROW_INT",
+    "lat": 35.6812362,
+    "lon": 139.7671248,
+    "hgt": 12.3,
+    "undulation": 39.8,
+    "lat_sigma": 0.011,
+    "lon_sigma": 0.009,
+    "hgt_sigma": 0.021,
+    "num_svs": 31,
+    "num_soln_svs": 27
+   }
+  },
+  {
+   "profile_id": "novatel.oem7.bestvel",
+   "title": "NovAtel OEM7 BESTVEL",
+   "specification": "NovAtel OEM7 BESTVEL log fields (ASCII, snake_case names)",
+   "domain": "multi_domain",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sol_stat",
+     "canonical_meaning": "solution_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "vel_type",
+     "canonical_meaning": "velocity_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "latency",
+     "canonical_meaning": "velocity_latency",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "age",
+     "canonical_meaning": "differential_age",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hor_spd",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "trk_gnd",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "vert_spd",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "sol_stat": "SOL_COMPUTED",
+    "vel_type": "DOPPLER_VELOCITY",
+    "latency": 0.15,
+    "age": 0.0,
+    "hor_spd": 1.31,
+    "trk_gnd": 91.2,
+    "vert_spd": 0.01
+   }
+  }
+ ]
+}

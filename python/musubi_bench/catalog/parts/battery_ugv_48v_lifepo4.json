@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "battery_ugv_48v_lifepo4",
+  "label": "48 V LiFePO4 Ground Vehicle Battery",
+  "category": "power",
+  "mass_g": 19000,
+  "power_w": 0,
+  "bus_kind": "power",
+  "capacity_wh": 2048,
+  "ports_provided": {},
+  "description": "51.2 V 40 Ah (2 kWh) lithium iron phosphate traction battery for ground robots, in a steel-cornered case with copper stud terminals, two carry handles and a BMS state-of-charge display.",
+  "half_extents_m": [0.2005, 0.1005, 0.1005],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.01], "material": "graphite", "size_m": [0.4, 0.2, 0.18]},
+    {"op": "cyl", "pos_m": [0.16, 0.05, 0.09], "material": "copper", "radius_m": 0.012, "height_m": 0.02},
+    {"op": "cyl", "pos_m": [0.16, -0.05, 0.09], "material": "safety_orange", "radius_m": 0.012, "height_m": 0.02},
+    {"op": "rod", "from_m": [-0.18, -0.06, 0.08], "to_m": [-0.18, 0.06, 0.08], "radius_m": 0.008, "material": "rubber"},
+    {"op": "rod", "from_m": [0.06, -0.06, 0.08], "to_m": [0.06, 0.06, 0.08], "radius_m": 0.008, "material": "rubber"},
+    {"op": "box", "pos_m": [-0.06, 0, 0.0805], "material": "glow_green", "size_m": [0.06, 0.03, 0.002]}
+  ]
+}

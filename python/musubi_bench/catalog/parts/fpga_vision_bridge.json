@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "fpga_vision_bridge",
+  "label": "FPGA Camera Aggregation Bridge",
+  "category": "compute",
+  "mass_g": 95,
+  "power_w": 7,
+  "bus_kind": "usb",
+  "capacity_wh": 0,
+  "ports_provided": {"csi": 4, "eth": 1},
+  "description": "FPGA board that synchronizes and timestamps four MIPI camera streams, with a pin-fin heatsink, a mezzanine connector and a USB 3 uplink to the host.",
+  "half_extents_m": [0.0355, 0.0305, 0.0085],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0071], "material": "pcb", "size_m": [0.07, 0.06, 0.0016]},
+    {"op": "box", "pos_m": [0, 0, -0.0031], "material": "graphite", "size_m": [0.027, 0.027, 0.006]},
+    {"op": "box", "pos_m": [0, 0, 0.0039], "material": "alu", "size_m": [0.03, 0.03, 0.008]},
+    {"op": "box", "pos_m": [0, 0.024, -0.0036], "material": "graphite", "size_m": [0.05, 0.008, 0.005]},
+    {"op": "box", "pos_m": [-0.031, -0.01, -0.0036], "material": "alu", "size_m": [0.008, 0.016, 0.0055]}
+  ]
+}

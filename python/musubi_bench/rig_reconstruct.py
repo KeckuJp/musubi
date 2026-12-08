@@ -17,7 +17,7 @@ import re
 
 from .catalog_loader import catalog
 from .drc import run_drc
-from .fc_params import AIRFRAME_RANGES, AP_BAUD, BOARD_ROTATIONS, audit_fc_params, read_params
+from .fc_params import AIRFRAME_RANGES, AP_BAUD, AP_HEADING_TYPES, BOARD_ROTATIONS, audit_fc_params, read_params
 from .spatial import normalize_rig, part
 
 SCHEMA = "musubi.uxv.rig-reconstruct/1"
@@ -31,21 +31,32 @@ PX4_RANGE_CFG = ("SENS_TFMINI_CFG", "SENS_SF0X_CFG", "SENS_LEDDAR1_CFG", "SENS_U
                  "SENS_TFLOW_CFG")
 PX4_RANGE_EN = ("SENS_EN_LL40LS", "SENS_EN_SF1XX", "SENS_EN_TRANGER", "SENS_EN_MB12XX", "SENS_EN_PGA460",
                 "SENS_EN_SR05", "SENS_EN_VL53L1X", "SENS_EN_TF02PRO")
-# ArduPilot GNSS driver types for moving-baseline / dual-antenna heading receivers.
-AP_HEADING_TYPES = {17, 18, 22, 23, 25, 26}
 AP_BAUD_RATE = {code: rate for rate, code in AP_BAUD.items()}
 AP_TYPE_KEYS = (("GPS_TYPE", "GPS1_TYPE"), ("GPS_TYPE2", "GPS2_TYPE"))
-# Keys that by themselves identify an airframe, a board rotation, a GNSS, a serial port or a fence.
+# Keys that by themselves identify an airframe, a board rotation, a GNSS, a serial port, a fence, or a Rover / Sub /
+# gimbal / proximity / visual-odometry payload.
 RECOGNIZED = re.compile(
     r"SYS_AUTOSTART|CA_AIRFRAME|VT_TYPE|SENS_BOARD_ROT|EKF2_GPS_POS_[XYZ]|EKF2_IMU_POS_[XYZ]|GPS_[12]_CONFIG"
     r"|GF_(?:ACTION|MAX_HOR_DIST|MAX_VER_DIST)|FRAME_CLASS|Q_ENABLE|AHRS_ORIENTATION|GPS_POS[12]_[XYZ]"
-    r"|GPS[12]_POS_[XYZ]|GPS_TYPE2?|GPS[12]_TYPE|SERIAL[0-9]_PROTOCOL|FENCE_(?:ENABLE|RADIUS|ALT_MAX)|INS_POS1_[XYZ]")
+    r"|GPS[12]_POS_[XYZ]|GPS_TYPE2?|GPS[12]_TYPE|SERIAL[0-9]_PROTOCOL|FENCE_(?:ENABLE|RADIUS|ALT_MAX)|INS_POS1_[XYZ]"
+    r"|MOT_SKID_STEER|WENC_TYPE|VISO_TYPE|VISO_POS_[XYZ]|PRX1?_TYPE|PRX1_POS_[XYZ]|MNT1_TYPE|MNT1_POS_[XYZ]"
+    r"|SURFACE_DEPTH|FRAME_CONFIG")
 FC_MOUNT = [0., 0., .02]
 BATTERY_MOUNT = [0., 0., -.032]
 GNSS_MAST = [-.04, 0., .12]
 DUAL_MAST_Y = .055
 FLOW_MOUNT = [.08, 0., -.025]
 RANGE_MOUNT = [.11, 0., -.022]
+# Default payload mounts before the hull deck offset: 360-degree LiDAR, VIO camera, ROV camera, DVL, gimbal.
+LIDAR_MOUNT = [.12, 0., .08]
+VIO_MOUNT = [.24, 0., .04]
+ROV_CAMERA_MOUNT = [.21, 0., .02]
+DVL_MOUNT = [-.06, 0., -.09]
+GIMBAL_MOUNT = [.10, 0., -.055]
+# Nose-down pitch (positive pitch raises the nose) turns a sonar's forward beam to point at the seabed.
+DOWNWARD_RPY = (0, -90, 0)
+# ArduPilot SERIALn_PROTOCOL values for a proximity LiDAR and a gimbal.
+AP_PROXIMITY, AP_GIMBAL = 11, 8
 # Default mounts sit on the deck of ground and surface hulls instead of an air frame's center plate.
 DECK_Z = dict(air=0., ground=.18, surface=.25, subsurface=0.)
 # Offsets and limits beyond these are corrupt values, not body lever arms or geofence distances.
@@ -412,6 +423,22 @@ def range_plan(p, stack):
     return enabled, ports[0] if ports else None, keys
 
 
+def host_binding(definitions, host_kind, preferred, fallback):
+    """`preferred` when the host board provides its bus, else a UART `fallback` the board can carry."""
+    bus = preferred.partition("://")[0]
+    return preferred if definitions["part_defs"][host_kind]["ports_provided"].get(bus, 0) > 0 else fallback
+
+
+def payload_plan(p, domain):
+    """(proximity LiDAR, VIO camera, subsea camera, DVL, gimbal) evidence, in mount order."""
+    proximity = ((p.num("PRX1_TYPE") or 0) > 0 or (p.num("PRX_TYPE") or 0) > 0
+                 or any(p.has(k) for k in axes("PRX1_POS")))
+    viso = (p.num("VISO_TYPE") or 0) > 0 or any(p.has(k) for k in axes("VISO_POS"))
+    vio = viso and domain in ("air", "ground")
+    subsea = domain == "subsurface"
+    return proximity, vio, subsea and not vio, subsea and viso, domain == "air" and (p.num("MNT1_TYPE") or 0) > 0
+
+
 def cage_plan(p, stack, chassis_def, notes):
     cage = dict(chassis_def["default_safety_cage"])
     bounds = {axis: list(pair) for axis, pair in cage["bounds_m"].items()}
@@ -551,6 +578,35 @@ def reconstruct_rig(params_or_text, *, source_name="fc-params", asset_catalog=No
             xyz = default([rx, RANGE_MOUNT[1], RANGE_MOUNT[2]])
         mount("rng-belly", "rangefinder_laser", "Downward Laser Altimeter", xyz, used or "default_assumed",
               connected_to="fc-core", binding=binding or "i2c://0x62")
+
+    # Domain payloads: 360-degree proximity LiDAR, VIO camera, subsea camera and DVL, UAV gimbal.
+    lidar, vio, rov_cam, dvl, gimbal = payload_plan(p, chassis_def["domain"])
+    if lidar:
+        xyz, used = arm(axes("PRX1_POS"))
+        ports = ap_serial(p, AP_PROXIMITY)
+        binding = ports[0] if ports else host_binding(definitions, fc_kind, "eth://lidar", "serial://lidar")
+        mount("lidar-360", "lidar_dome_360", "360° Obstacle LiDAR", default(LIDAR_MOUNT) if xyz is None else xyz,
+              used or "default_assumed", connected_to="fc-core", binding=binding, fov_deg=360.)
+    if vio:
+        xyz, used = arm(axes("VISO_POS"))
+        mount("cam-vio", "camera", "Visual Odometry Camera", default(VIO_MOUNT) if xyz is None else xyz,
+              used or "default_assumed", connected_to="fc-core",
+              binding=host_binding(definitions, fc_kind, "csi://cam0", "serial://vio"))
+    if rov_cam:
+        mount("cam-rov", "camera", "Subsea Forward Camera", default(ROV_CAMERA_MOUNT), "default_assumed",
+              connected_to="fc-core", binding=host_binding(definitions, fc_kind, "eth://rov-cam", "serial://rov-cam"))
+    if dvl:
+        xyz, used = arm(axes("VISO_POS"))
+        mount("dvl-belly", "sonar", "Downward Acoustic DVL / Sonar", default(DVL_MOUNT) if xyz is None else xyz,
+              used or "default_assumed", DOWNWARD_RPY, connected_to="fc-core", binding="serial://dvl")
+    if gimbal:
+        xyz, used = arm(axes("MNT1_POS"))
+        ports = ap_serial(p, AP_GIMBAL)
+        mount("gimbal-payload", "thermal_gimbal", "Stabilized EO/IR Gimbal",
+              default(GIMBAL_MOUNT) if xyz is None else xyz, used or "default_assumed", connected_to="fc-core",
+              binding=ports[0] if ports else "uart://gimbal")
+    if chassis_def["domain"] == "ground" and (p.num("WENC_TYPE") or 0) > 0:
+        notes.append("Wheel encoders enabled (WENC_TYPE); odometry comes from the wheels, not a mounted part.")
 
     cage = cage_plan(p, stack, chassis_def, notes)
     name = safe_name(source_name)

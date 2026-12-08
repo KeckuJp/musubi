@@ -833,9 +833,9 @@ class AssetCatalogTests(unittest.TestCase):
         parts = set("compute_box flight_controller gnss rtk_antenna mcu_node camera thermal_gimbal "
                     "lidar lidar_dome optical_flow sonar imu radio battery "
                     "fc_h7_redundant gnss_rtk_dualband lidar_dome_360 rangefinder_laser".split())
-        self.assertEqual(set(defs["chassis"]), set(expected))
-        self.assertEqual(set(defs["parts"]), parts)
-        self.assertEqual(set(defs["part_defs"]), parts)
+        self.assertLessEqual(set(expected), set(defs["chassis"]))
+        self.assertLessEqual(parts, set(defs["parts"]))
+        self.assertEqual(set(defs["parts"]), set(defs["part_defs"]))
         for slug, (span, domain, count) in expected.items():
             row = defs["chassis_defs"][slug]
             self.assertEqual((row["default_span_m"], row["domain"], len(row["rotors"])), (span, domain, count))

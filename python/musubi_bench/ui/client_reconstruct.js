@@ -661,13 +661,27 @@ const FC_UARTS = [['TELEM1', null, null, 1], ['TELEM2', null, null, 2], ['GPS1',
 const GNSS_SLOTS = ['GPS1', 'GPS2'];
 const SLOT_ORDER = {
   gnss: ['GPS1', 'GPS2', 'TELEM3', 'TELEM4', 'TELEM2', 'TELEM1'], rangefinder: ['TELEM2', 'TELEM3', 'TELEM4', 'TELEM1', 'GPS2', 'GPS1'],
+  proximity: ['TELEM2', 'TELEM3', 'TELEM4', 'TELEM1', 'GPS2', 'GPS1'],
   other: ['TELEM1', 'TELEM2', 'TELEM3', 'TELEM4', 'GPS2', 'GPS1'],
 };
 const AP_BAUD = new Map([[1200, 1], [2400, 2], [4800, 4], [9600, 9], [19200, 19], [38400, 38], [57600, 57], [111100, 111], [115200, 115],
   [230400, 230], [256000, 256], [460800, 460], [500000, 500], [921600, 921], [1500000, 1500]]);
 const DEFAULT_BAUD = 115200;
+// ArduPilot GNSS driver types for moving-baseline / dual-antenna heading receivers.
+const AP_HEADING_TYPES = new Set([17, 18, 22, 23, 25, 26]);
+// ArduPilot SERIALn_PROTOCOL per flight controller serial role (11 = proximity / 360-degree obstacle LiDAR).
+const SERIAL_PROTOCOLS = { rangefinder: 9, proximity: 11 };
+// A dual-band RTK receiver that can run a moving-baseline (GNSS yaw) driver type.
+const headingReceiver = (kind) => kind.startsWith('gnss_rtk') || kind.startsWith('rtk_');
 const FC_KINDS = ['flight_controller', 'fc_h7_redundant'];
+// True when a saved GPSn_TYPE is a moving-baseline driver type that enables the mounted heading receiver.
+function keepsHeadingType(rig, key, ownerId, value) {
+  const owner = rig.parts.find((q) => q.part_id === ownerId);
+  return /^GPS[12]_TYPE$/.test(key) && !!owner && headingReceiver(owner.kind) && AP_HEADING_TYPES.has(value);
+}
 const GNSS_KINDS = ['gnss', 'rtk_antenna', 'gnss_rtk_dualband'];
+const isFcKind = (kind) => FC_KINDS.includes(kind) || kind.startsWith('fc_') || kind.startsWith('rov_navigator');
+const isGnssKind = (kind) => GNSS_KINDS.includes(kind) || kind.startsWith('gnss_') || kind.startsWith('rtk_');
 
 const isProtected = (key) => PROTECTED_PREFIXES.some((p) => key.startsWith(p));
 const rebootRequired = (key) => REBOOT_PARAMS.has(key);
@@ -698,9 +712,11 @@ function partBus(p, catalog) {
 }
 
 function serialRole(p, catalog) {
-  if (GNSS_KINDS.includes(p.kind)) return 'gnss';
+  if (isGnssKind(p.kind)) return 'gnss';
+  // A 360-degree obstacle scanner on a flight controller UART is an ArduPilot proximity sensor.
+  if (p.kind.startsWith('proximity') || p.kind.endsWith('_360')) return 'proximity';
   const volume = catalog.part_defs[p.kind].sensor_volume || {};
-  if (['lidar', 'lidar_dome', 'lidar_dome_360', 'optical_flow', 'rangefinder_laser'].includes(p.kind) || volume.kind === 'downward_beam') return 'rangefinder';
+  if (['lidar', 'lidar_dome', 'optical_flow', 'rangefinder_laser'].includes(p.kind) || volume.kind === 'downward_beam') return 'rangefinder';
   return 'other';
 }
 
@@ -737,8 +753,8 @@ function slotParams(role, label, baud, gpsIndex) {
   if (role === 'gnss' && (gpsIndex === 1 || gpsIndex === 2)) {
     if (code !== null) px4 = { [`GPS_${gpsIndex}_CONFIG`]: code, [baudKey]: baud };
     if (serial !== null) ap = { [`SERIAL${serial}_PROTOCOL`]: 5, [`SERIAL${serial}_BAUD`]: apBaud, [`GPS${gpsIndex}_TYPE`]: 1 };
-  } else if (role === 'rangefinder' && serial !== null) {
-    ap = { [`SERIAL${serial}_PROTOCOL`]: 9, [`SERIAL${serial}_BAUD`]: apBaud };
+  } else if (hasOwn(SERIAL_PROTOCOLS, role) && serial !== null) {
+    ap = { [`SERIAL${serial}_PROTOCOL`]: SERIAL_PROTOCOLS[role], [`SERIAL${serial}_BAUD`]: apBaud };
   }
   return [px4, ap];
 }
@@ -758,7 +774,7 @@ export function uartAllocations(rig, catalog) {
   };
   const slots = {}, receivers = {}, reserved = {};
   for (const [p, bus] of wired) {
-    if (FC_KINDS.includes(byId[p.connected_to].kind) && bus === 'uart') {
+    if (isFcKind(byId[p.connected_to].kind) && bus === 'uart') {
       const label = explicitSlot(parseBinding(p.binding)[1]);
       if (label !== null) (reserved[p.connected_to] ||= new Set()).add(label);
     }
@@ -766,7 +782,7 @@ export function uartAllocations(rig, catalog) {
   for (const [p, bus] of wired) {
     const host = byId[p.connected_to];
     const [, endpoint, fields] = parseBinding(p.binding);
-    const onFc = FC_KINDS.includes(host.kind) && bus === 'uart';
+    const onFc = isFcKind(host.kind) && bus === 'uart';
     let label = endpoint || null, baud = null, px4 = {}, ap = {}, role = null;
     if (bus === 'uart') baud = baudRate(fields);
     if (bus === 'i2c' && i2cAddress(endpoint) !== null) label = `0x${i2cAddress(endpoint).toString(16).toUpperCase().padStart(2, '0')}`;
@@ -871,7 +887,7 @@ function fcParameters(rig, stack, catalog, floats = null) {
     [x, -y, -z].forEach((v, i) => add(`${prefix}_${'XYZ'[i]}`, v || 0, p, true));
   };
   const ap = stack === 'ardupilot';
-  const controller = parts.find((p) => FC_KINDS.includes(p.kind)) || null;
+  const controller = parts.find((p) => isFcKind(p.kind)) || null;
   const imu = first('imu') || controller;
   const board = controller || imu;
   const cage = rig.safety_cage;
@@ -887,7 +903,7 @@ function fcParameters(rig, stack, catalog, floats = null) {
     position(ap ? 'INS_POS1' : 'EKF2_IMU_POS', imu);
   }
   const instances = gnssInstances(rig, catalog);
-  const receivers = parts.filter((p) => GNSS_KINDS.includes(p.kind))
+  const receivers = parts.filter((p) => isGnssKind(p.kind))
     .map((p, i) => [p, i]).sort((a, c) => ((instances[a[0].part_id] ?? 3) - (instances[c[0].part_id] ?? 3)) || a[1] - c[1]).map(([p]) => p);
   receivers.slice(0, ap ? 2 : 1).forEach((receiver, i) => {
     if (ap) add(`GPS${i + 1}_TYPE`, 1, receiver);
@@ -907,7 +923,8 @@ const meaningOf = (key) => {
   const axis = { X: 'X forward', Y: 'Y right', Z: 'Z down' }[key[key.length - 1]];
   if (key === 'SENS_BOARD_ROT' || key === 'AHRS_ORIENTATION') return 'Board orientation in FRD body frame';
   if (key.includes('_POS') && axis && key[key.length - 2] === '_') {
-    const sensor = { EKF2_IMU: 'IMU', INS: 'IMU', EKF2_GPS: 'GNSS', GPS: 'GNSS', EKF2_OF: 'Optical flow', FLOW: 'Optical flow', RNGFND1: 'Rangefinder' };
+    const sensor = { EKF2_IMU: 'IMU', INS: 'IMU', EKF2_GPS: 'GNSS', GPS: 'GNSS', EKF2_OF: 'Optical flow', FLOW: 'Optical flow', RNGFND1: 'Rangefinder',
+      VISO: 'Visual odometry', PRX1: 'Proximity LiDAR', MNT1: 'Gimbal mount' };
     const prefix = key.split('_POS')[0];
     return `${sensor[prefix] ?? prefix} lever arm ${axis} (FRD, m)`;
   }
@@ -919,7 +936,7 @@ const meaningOf = (key) => {
   if (hasOwn(table, key)) return table[key];
   if (/^GPS_[12]_CONFIG$/.test(key)) return `GNSS ${key[4]} serial port`;
   if (/^GPS[12]_TYPE$/.test(key)) return `GNSS ${key[3]} driver type`;
-  if (/^SERIAL[0-9]_PROTOCOL$/.test(key)) return `SERIAL${key[6]} protocol (5 = GNSS, 9 = rangefinder)`;
+  if (/^SERIAL[0-9]_PROTOCOL$/.test(key)) return `SERIAL${key[6]} protocol (5 = GNSS, 9 = rangefinder, 11 = proximity)`;
   if (/^SERIAL[0-9]_BAUD$/.test(key)) return `SERIAL${key[6]} baud rate (kbps code)`;
   if (key.startsWith('SER_') && key.endsWith('_BAUD')) return 'Serial port baud rate (bps)';
   return 'Rig-derived parameter';
@@ -960,9 +977,11 @@ function sameValue(key, old, next) {
 function patchRows(rig, stack, catalog, baseline = null, baselineKind = null) {
   const [target, owners] = targetParameters(rig, stack, catalog);
   const rows = [];
-  for (const [key, next] of Object.entries(target)) {
+  for (let [key, next] of Object.entries(target)) {
     const old = baseline === null ? null : hasOwn(baseline, key) ? baseline[key] : null;
     if (AIRFRAME_KEYS.includes(key) && old === null) continue;
+    // Keep the backup's moving-baseline driver instead of resetting the heading receiver to auto (1).
+    if (old !== null && keepsHeadingType(rig, key, owners[key] ?? null, old)) next = old;
     const oldDisplay = baseline === null ? 'stock / rev-base' : old === null ? (baselineKind === 'backup' ? 'not in backup' : 'not set') : display(old);
     rows.push({
       stack, parameter: key, old_value: old, old_display: oldDisplay, new_value: next, new_display: display(next),
@@ -1151,9 +1170,9 @@ export function exportRigConfig(rig, target, catalog, { prevRig = null, baseline
 
 function driftChecks(rig, stack, catalog, values, expected) {
   const parts = rig.parts;
-  const controller = parts.find((p) => FC_KINDS.includes(p.kind)) || null;
+  const controller = parts.find((p) => isFcKind(p.kind)) || null;
   const owner = controller ? controller.part_id : null;
-  const receivers = parts.filter((p) => GNSS_KINDS.includes(p.kind));
+  const receivers = parts.filter((p) => isGnssKind(p.kind));
   const checks = [];
   const range = AIRFRAME_RANGES.find(([c]) => c === rig.chassis);
   if (stack === 'px4' && hasOwn(values, 'SYS_AUTOSTART') && range) {
@@ -1196,7 +1215,11 @@ export function auditFcParams(rig, paramText, catalog) {
       kind = 'PARAM_LEVER_ARM_MISMATCH';
       const close = Math.abs(value + wanted) <= Math.max(1e-9 * Math.max(Math.abs(value), Math.abs(wanted)), 1e-6);
       if ('YZ'.includes(key[key.length - 1]) && close) detail += ' FLU vs FRD sign flip on the body ' + key[key.length - 1] + ' axis.';
-    } else if (['GPS1_TYPE', 'GPS2_TYPE', 'FRAME_CLASS', 'Q_ENABLE'].includes(key) && value !== wanted) kind = 'PARAM_CONFIG_MISMATCH';
+    } else if (['GPS1_TYPE', 'GPS2_TYPE', 'FRAME_CLASS', 'Q_ENABLE'].includes(key) && value !== wanted) {
+      // A moving-baseline driver type is how a mounted dual-band heading receiver is enabled.
+      if (keepsHeadingType(rig, key, owners[key], value)) continue;
+      kind = 'PARAM_CONFIG_MISMATCH';
+    }
     else if ((key === 'FENCE_ENABLE' || key === 'GF_ACTION') && value !== wanted) kind = 'PARAM_FENCE_MISMATCH';
     else if (rig.safety_cage.enabled && ['FENCE_ALT_MAX', 'FENCE_RADIUS', 'GF_MAX_HOR_DIST', 'GF_MAX_VER_DIST'].includes(key) && (value <= 0 || value > wanted + 0.5)) kind = 'PARAM_FENCE_MISMATCH';
     else continue;
@@ -1230,6 +1253,17 @@ const SKY_HALF_ANGLE_DEG = 65, SKY_RANGE_M = 0.35;
 const DOWN_RANGE_M = 0.3, FORWARD_RANGE_M = 0.35, FORWARD_MAX_HALF_DEG = 45;
 const OCCLUSION_FAIL_PCT = 15;
 const RAYS = 256;
+// 360-degree LiDAR horizon ring: RING_AZIMUTHS x RING_ELEVATIONS = RAYS rays across the scan band.
+const RING_RANGE_M = 0.45, RING_ELEVATION_DEG = [-10, 25];
+const RING_AZIMUTHS = 32, RING_ELEVATIONS = 8;
+const RING_MIN_FOV_DEG = 180;
+// Catalog kinds are classified by family prefix so added catalog parts join the rules without code changes.
+const startsWithAny = (kind, prefixes) => prefixes.some((x) => kind.startsWith(x));
+export const isGnssOrSkySensor = (p) => GNSS_KINDS.includes(p.kind) || startsWithAny(p.kind, ['gnss_', 'rtk_', 'usbl_transponder']);
+export const isExternalCompass = (p) => GNSS_KINDS.includes(p.kind) || startsWithAny(p.kind, ['gnss_', 'rtk_', 'compass_']);
+export const is360Scanner = (p) => p.kind.startsWith('proximity') || p.kind.endsWith('_360');
+export const isFcOrImu = (p) => ['flight_controller', 'fc_h7_redundant', 'imu'].includes(p.kind)
+  || startsWithAny(p.kind, ['fc_', 'imu_', 'ins_', 'ahrs_', 'rov_navigator']);
 const KEEPOUT_MM = 100, KEEPOUT_WARN_MM = 125;
 const HIGH_CURRENT_W = 25;
 // Lever arms beyond this on a small airframe are almost always millimetres or centimetres typed as metres.
@@ -1281,6 +1315,26 @@ function coneRays(axisIn, halfAngleDeg) {
     const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
     const c = Math.cos(k * golden) * sinT, s = Math.sin(k * golden) * sinT;
     rays.push(axis.map((a, i) => cosT * a + c * u[i] + s * v[i]));
+  }
+  return rays;
+}
+
+// A fixed azimuth x elevation grid of rays around `axis` covering the 360-degree LiDAR scan band.
+function ringRays(axisIn) {
+  const axis = unit(axisIn);
+  const helper = Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const u = unit(cross(axis, helper));
+  const v = cross(axis, u);
+  const [low, high] = RING_ELEVATION_DEG;
+  const rays = [];
+  for (let j = 0; j < RING_ELEVATIONS; j++) {
+    const elevation = (low + ((high - low) * (j + 0.5)) / RING_ELEVATIONS) * RAD;
+    const up = Math.sin(elevation), out = Math.cos(elevation);
+    for (let i = 0; i < RING_AZIMUTHS; i++) {
+      const azimuth = (2 * Math.PI * i) / RING_AZIMUTHS;
+      const c = Math.cos(azimuth) * out, s = Math.sin(azimuth) * out;
+      rays.push(axis.map((a, k) => up * a + c * u[k] + s * v[k]));
+    }
   }
   return rays;
 }
@@ -1353,7 +1407,7 @@ function portsRule(rig, catalog, events) {
 function frameRule(rig, catalog, events, audit, leverArms) {
   const found = [];
   for (const p of rig.parts) {
-    if (['flight_controller', 'fc_h7_redundant', 'imu'].includes(p.kind)) {
+    if (isFcOrImu(p)) {
       try {
         rotationCode(p);
       } catch (exc) {
@@ -1382,7 +1436,7 @@ function frameRule(rig, catalog, events, audit, leverArms) {
   for (const arm of leverArms || []) if (arm && Array.isArray(arm.raw_xyz_m)) flagTypo(arm.part_id, arm.keys, arm.raw_xyz_m);
   for (const p of rig.parts) flagTypo(p.part_id, 'mount_xyz_m', p.mount_xyz_m);
   for (const p of rig.parts) {
-    if (GNSS_KINDS.includes(p.kind) && p.mount_xyz_m.every((v) => v === 0)) {
+    if (isGnssKind(p.kind) && p.mount_xyz_m.every((v) => v === 0)) {
       found.push(violation('frame_param_completeness', 'DRC_GNSS_ZERO_LEVER_ARM', 'warn', p.part_id, null, 'GNSS lever arm left at [0, 0, 0]',
         `${p.part_id} lever arm is [0, 0, 0], so the antenna is modelled on the IMU origin; the EKF will fuse its position and heading as if it sat on the flight controller.`,
         'Measure the antenna phase-centre offset from the IMU and set its lever-arm parameters before flight.'));
@@ -1417,8 +1471,12 @@ function coneSpecs(p, catalog) {
   const half = row.half_extents_m;
   const volume = row.sensor_volume || {};
   const fov = p.fov_deg !== null && p.fov_deg !== undefined ? p.fov_deg : volume.default_fov_deg;
-  if (GNSS_KINDS.includes(p.kind)) return ['sky_cone', [0, 0, half[2]], [0, 0, 1], SKY_HALF_ANGLE_DEG, SKY_RANGE_M];
+  if (isGnssOrSkySensor(p)) return ['sky_cone', [0, 0, half[2]], [0, 0, 1], SKY_HALF_ANGLE_DEG, SKY_RANGE_M];
   if (p.kind === 'optical_flow' || volume.kind === 'downward_beam') return ['downward_cone', [0, 0, -half[2]], [0, 0, -1], fov ? fov / 2 : 21, DOWN_RANGE_M];
+  if (is360Scanner(p) || (row.category === 'perception' && (volume.kind === 'dome' || volume.kind === 'disc' || (fov || 0) >= RING_MIN_FOV_DEG))) {
+    // A 360-degree scanner sees a horizon band, not a forward frustum; the half angle spans axis to lowest ray.
+    return ['horizon_ring', [0, 0, half[2] * 0.5], [0, 0, 1], 90 - RING_ELEVATION_DEG[0], RING_RANGE_M];
+  }
   if (volume.kind === 'frustum' || volume.kind === 'cone') {
     return ['frustum', [half[0], 0, 0], [1, 0, 0], fov ? Math.min(fov / 2, FORWARD_MAX_HALF_DEG) : FORWARD_MAX_HALF_DEG, FORWARD_RANGE_M];
   }
@@ -1436,7 +1494,7 @@ function occlusionRule(rig, catalog) {
     const axis = unit(rotate(p.mount_rpy_deg, base));
     const near = boxes.filter(([pid, box]) => pid !== p.part_id && pointBoxDistance(origin, box) <= reach);
     const hits = new Map();
-    const rays = coneRays(axis, angle);
+    const rays = kind === 'horizon_ring' ? ringRays(axis) : coneRays(axis, angle);
     for (const ray of rays) {
       let best = null;
       for (const [pid, box] of near) {
@@ -1454,12 +1512,13 @@ function occlusionRule(rig, catalog) {
       occlusion_pct: pct, occluding_parts: ranked,
     });
     if (ranked.length) {
-      const label = { sky_cone: 'GNSS sky cone', downward_cone: 'Downward sensor cone', frustum: 'Sensor FOV' }[kind];
-      const where = { sky_cone: 'upper sky cone', downward_cone: 'downward beam', frustum: 'field of view' }[kind];
+      const label = { sky_cone: 'GNSS sky cone', downward_cone: 'Downward sensor cone', frustum: 'Sensor FOV', horizon_ring: '360° LiDAR horizon ring' }[kind];
+      const where = { sky_cone: 'upper sky cone', downward_cone: 'downward beam', frustum: 'field of view', horizon_ring: '360° scan ring' }[kind];
       const hint = {
         sky_cone: 'Raise GNSS mast or relocate occluding payload outside upper sky cone.',
         downward_cone: 'Move the occluding part out of the downward beam or relocate the sensor.',
         frustum: 'Move the occluding part out of the sensor field of view.',
+        horizon_ring: 'Raise the LiDAR above, or move the occluding part out of, its 360° scan ring.',
       }[kind];
       found.push(violation('sensor_fov_occlusion', 'DRC_SENSOR_OCCLUSION', status === 'fail' ? 'error' : 'warn', p.part_id, ranked[0],
         `${label} occluded (${pyFloat(pct)}%)`, `${ranked.join(', ')} intersects ${p.part_id} ${where} (${pyFloat(pct)}% occluded).`, hint, { occlusion_pct: pct }));
@@ -1479,8 +1538,8 @@ function highCurrent(p, catalog) {
 function keepoutRule(rig, catalog) {
   const found = [], zones = [], measured = [];
   const sources = rig.parts.filter((p) => highCurrent(p, catalog));
-  const external = rig.parts.filter((p) => GNSS_KINDS.includes(p.kind));
-  const internal = rig.parts.filter((p) => ['flight_controller', 'fc_h7_redundant', 'imu'].includes(p.kind));
+  const external = rig.parts.filter((p) => isExternalCompass(p));
+  const internal = rig.parts.filter((p) => isFcOrImu(p) && !external.includes(p));
   for (const p of [...external, ...internal]) {
     const role = external.includes(p) ? 'external_gnss_mag' : external.length ? 'internal_fc_mag_backup' : 'internal_fc_mag';
     const center = p.mount_xyz_m;
@@ -1937,18 +1996,28 @@ const PX4_PORTS = new Map([[101, ['telem1', 'SER_TEL1_BAUD']], [102, ['telem2', 
   [6, ['uart6', null]], [300, ['rc_port', null]], [301, ['wifi', null]]]);
 const PX4_RANGE_CFG = ['SENS_TFMINI_CFG', 'SENS_SF0X_CFG', 'SENS_LEDDAR1_CFG', 'SENS_ULAND_CFG', 'SENS_CM8JL65_CFG', 'SENS_TFLOW_CFG'];
 const PX4_RANGE_EN = ['SENS_EN_LL40LS', 'SENS_EN_SF1XX', 'SENS_EN_TRANGER', 'SENS_EN_MB12XX', 'SENS_EN_PGA460', 'SENS_EN_SR05', 'SENS_EN_VL53L1X', 'SENS_EN_TF02PRO'];
-const AP_HEADING_TYPES = new Set([17, 18, 22, 23, 25, 26]);
 const AP_BAUD_RATE = new Map([...AP_BAUD].map(([rate, code]) => [code, rate]));
 const AP_TYPE_KEYS = [['GPS_TYPE', 'GPS1_TYPE'], ['GPS_TYPE2', 'GPS2_TYPE']];
 const RECOGNIZED = new RegExp('^(?:SYS_AUTOSTART|CA_AIRFRAME|VT_TYPE|SENS_BOARD_ROT|EKF2_GPS_POS_[XYZ]|EKF2_IMU_POS_[XYZ]|GPS_[12]_CONFIG'
   + '|GF_(?:ACTION|MAX_HOR_DIST|MAX_VER_DIST)|FRAME_CLASS|Q_ENABLE|AHRS_ORIENTATION|GPS_POS[12]_[XYZ]'
-  + '|GPS[12]_POS_[XYZ]|GPS_TYPE2?|GPS[12]_TYPE|SERIAL[0-9]_PROTOCOL|FENCE_(?:ENABLE|RADIUS|ALT_MAX)|INS_POS1_[XYZ])$');
+  + '|GPS[12]_POS_[XYZ]|GPS_TYPE2?|GPS[12]_TYPE|SERIAL[0-9]_PROTOCOL|FENCE_(?:ENABLE|RADIUS|ALT_MAX)|INS_POS1_[XYZ]'
+  + '|MOT_SKID_STEER|WENC_TYPE|VISO_TYPE|VISO_POS_[XYZ]|PRX1?_TYPE|PRX1_POS_[XYZ]|MNT1_TYPE|MNT1_POS_[XYZ]|SURFACE_DEPTH|FRAME_CONFIG)$');
 const FC_MOUNT = [0, 0, 0.02];
 const BATTERY_MOUNT = [0, 0, -0.032];
 const GNSS_MAST = [-0.04, 0, 0.12];
 const DUAL_MAST_Y = 0.055;
 const FLOW_MOUNT = [0.08, 0, -0.025];
 const RANGE_MOUNT = [0.11, 0, -0.022];
+// Default payload mounts before the hull deck offset: 360-degree LiDAR, VIO camera, ROV camera, DVL, gimbal.
+const LIDAR_MOUNT = [0.12, 0, 0.08];
+const VIO_MOUNT = [0.24, 0, 0.04];
+const ROV_CAMERA_MOUNT = [0.21, 0, 0.02];
+const DVL_MOUNT = [-0.06, 0, -0.09];
+const GIMBAL_MOUNT = [0.10, 0, -0.055];
+// Nose-down pitch (positive pitch raises the nose) turns a sonar's forward beam to point at the seabed.
+const DOWNWARD_RPY = [0, -90, 0];
+// ArduPilot SERIALn_PROTOCOL values for a proximity LiDAR and a gimbal.
+const AP_PROXIMITY = 11, AP_GIMBAL = 8;
 const DECK_Z = { air: 0, ground: 0.18, surface: 0.25, subsurface: 0 };
 const LEVER_LIMIT_M = 100;
 const FENCE_LIMIT_M = 1e6;
@@ -2148,6 +2217,21 @@ function rangePlan(p, stack) {
   return [(p.num('RNGFND1_TYPE') || 0) > 0 || !!ports.length, ports[0] || null, keys];
 }
 
+// `preferred` when the host board provides its bus, else a UART `fallback` the board can carry.
+function hostBinding(catalog, hostKind, preferred, fallback) {
+  const bus = preferred.split('://')[0];
+  return (catalog.part_defs[hostKind].ports_provided[bus] || 0) > 0 ? preferred : fallback;
+}
+
+// (proximity LiDAR, VIO camera, subsea camera, DVL, gimbal) evidence, in mount order.
+function payloadPlan(p, domain) {
+  const proximity = (p.num('PRX1_TYPE') || 0) > 0 || (p.num('PRX_TYPE') || 0) > 0 || axes('PRX1_POS').some((k) => p.has(k));
+  const viso = (p.num('VISO_TYPE') || 0) > 0 || axes('VISO_POS').some((k) => p.has(k));
+  const vio = viso && (domain === 'air' || domain === 'ground');
+  const subsea = domain === 'subsurface';
+  return [proximity, vio, subsea && !vio, subsea && viso, domain === 'air' && (p.num('MNT1_TYPE') || 0) > 0];
+}
+
 function cagePlan(p, stack, chassisDef, notes) {
   const cage = clone(chassisDef.default_safety_cage);
   const bounds = cage.bounds_m;
@@ -2287,6 +2371,47 @@ export function reconstructRig(input, catalog, sourceName = 'fc-params') {
       }
       mount('rng-belly', 'rangefinder_laser', 'Downward Laser Altimeter', xyz, used || 'default_assumed', [0, 0, 0],
         { connected_to: 'fc-core', binding: binding || 'i2c://0x62' });
+    }
+  }
+
+  // Domain payloads: 360-degree proximity LiDAR, VIO camera, subsea camera and DVL, UAV gimbal.
+  {
+    const domain = chassisDef.domain;
+    const [lidar, vio, rovCam, dvl, gimbal] = payloadPlan(p, domain);
+    const payloadArm = (pid, prefix) => {
+      const [xyz, used, arm] = lever(p, [axes(prefix)], notes);
+      noteArm(pid, arm);
+      return [xyz, used];
+    };
+    if (lidar) {
+      const [xyz, used] = payloadArm('lidar-360', 'PRX1_POS');
+      const ports = apSerial(p, AP_PROXIMITY);
+      const binding = ports.length ? ports[0] : hostBinding(catalog, fcKind, 'eth://lidar', 'serial://lidar');
+      mount('lidar-360', 'lidar_dome_360', '360° Obstacle LiDAR', xyz === null ? dflt(LIDAR_MOUNT) : xyz, used || 'default_assumed', [0, 0, 0],
+        { connected_to: 'fc-core', binding, fov_deg: 360 });
+    }
+    if (vio) {
+      const [xyz, used] = payloadArm('cam-vio', 'VISO_POS');
+      mount('cam-vio', 'camera', 'Visual Odometry Camera', xyz === null ? dflt(VIO_MOUNT) : xyz, used || 'default_assumed', [0, 0, 0],
+        { connected_to: 'fc-core', binding: hostBinding(catalog, fcKind, 'csi://cam0', 'serial://vio') });
+    }
+    if (rovCam) {
+      mount('cam-rov', 'camera', 'Subsea Forward Camera', dflt(ROV_CAMERA_MOUNT), 'default_assumed', [0, 0, 0],
+        { connected_to: 'fc-core', binding: hostBinding(catalog, fcKind, 'eth://rov-cam', 'serial://rov-cam') });
+    }
+    if (dvl) {
+      const [xyz, used] = payloadArm('dvl-belly', 'VISO_POS');
+      mount('dvl-belly', 'sonar', 'Downward Acoustic DVL / Sonar', xyz === null ? dflt(DVL_MOUNT) : xyz, used || 'default_assumed', DOWNWARD_RPY,
+        { connected_to: 'fc-core', binding: 'serial://dvl' });
+    }
+    if (gimbal) {
+      const [xyz, used] = payloadArm('gimbal-payload', 'MNT1_POS');
+      const ports = apSerial(p, AP_GIMBAL);
+      mount('gimbal-payload', 'thermal_gimbal', 'Stabilized EO/IR Gimbal', xyz === null ? dflt(GIMBAL_MOUNT) : xyz, used || 'default_assumed', [0, 0, 0],
+        { connected_to: 'fc-core', binding: ports.length ? ports[0] : 'uart://gimbal' });
+    }
+    if (domain === 'ground' && (p.num('WENC_TYPE') || 0) > 0) {
+      notes.push('Wheel encoders enabled (WENC_TYPE); odometry comes from the wheels, not a mounted part.');
     }
   }
 
@@ -2912,6 +3037,10 @@ function trackRun(decoded, rig, catalog, bound) {
 }
 
 // ---------------------------------------------------------------- 1-click sample presets
+// UAV / UGV / USV / UUV badge per preset id, kept beside the presets so the preset objects stay as published.
+export const PRESET_DOMAINS = {
+  hex_rtk_gps2: 'UAV', quad_mag_fail: 'UAV', vtol_flow_rng: 'UAV', ugv_lidar_occluded: 'UGV', usv_rtk_survey: 'USV', rov_subsea_inspect: 'UUV',
+};
 const qgc = (rows) => ['# Onboard parameters for Vehicle 1', '#', '# Stack: PX4 Pro', ...rows.header, '#', '# Vehicle-Id Component-Id Name Value Type',
   ...rows.params.map(([k, v, t]) => `1\t1\t${k}\t${v}\t${t}`)].join('\n') + '\n';
 
@@ -2954,5 +3083,30 @@ export const SAMPLE_PARAMS = [
         ['GF_MAX_HOR_DIST', '300.000000000000000000', 9], ['GF_MAX_VER_DIST', '120.000000000000000000', 9], ['CAL_MAG0_XOFF', '0.031000001356005669', 9],
         ['MC_PITCHRATE_P', '0.140000000596046448', 9]],
     }),
+  },
+  {
+    id: 'ugv_lidar_occluded', label: 'UGV · 360° LiDAR Ring Occluded', filename: 'ugv_rover_lidar_mast_occluded.param', stack: 'ardupilot', tone: 'fail',
+    expect: 'DRC FAIL · LiDAR ring 27.7% occluded',
+    title: 'ArduRover survey UGV (CRUISE_SPEED, FRAME_CLASS 1) with a 360° obstacle LiDAR (PRX1_TYPE 5), a visual odometry camera (VISO_TYPE 1) and wheel encoders (WENC_TYPE 1): the GNSS lever arm puts the receiver right in front of the LiDAR, so the 360° horizon ring is occluded, the two bodies overlap and the compass sits inside the battery keep-out.',
+    content: ['#NOTE: Mission Planner full parameter list, Rover / skid-steer survey UGV', 'CRUISE_SPEED,2.5', 'PILOT_STEER_TYPE,0', 'FRAME_CLASS,1',
+      'GPS1_TYPE,1', 'GPS_POS1_X,0.10', 'GPS_POS1_Y,0.0', 'GPS_POS1_Z,-0.10', 'PRX1_TYPE,5', 'PRX1_POS_X,0.04', 'PRX1_POS_Y,0.0', 'PRX1_POS_Z,-0.08',
+      'VISO_TYPE,1', 'VISO_POS_X,0.28', 'VISO_POS_Y,0.0', 'VISO_POS_Z,-0.04', 'WENC_TYPE,1', 'FENCE_ENABLE,1', 'FENCE_RADIUS,80'].join('\r\n') + '\r\n',
+  },
+  {
+    id: 'usv_rtk_survey', label: 'USV · Dual-RTK Hydrographic Catamaran', filename: 'usv_catamaran_dual_rtk.param', stack: 'ardupilot', tone: 'pass',
+    expect: 'DRC 6/6 PASS · moving-baseline heading',
+    title: 'ArduBoat survey catamaran (FRAME_CLASS 2) with port / starboard moving-baseline RTK receivers (GPS1_TYPE 17, GPS2_TYPE 18) 0.44 m apart for GNSS heading and a hull echosounder (RNGFND1_TYPE 20): every lever arm, the board orientation and the geofence match the rig, so all six DRC rules pass.',
+    content: ['#NOTE: Mission Planner full parameter list, Rover / boat survey catamaran', 'CRUISE_SPEED,3.0', 'FRAME_CLASS,2', 'AHRS_ORIENTATION,0',
+      'INS_POS1_X,0', 'INS_POS1_Y,0', 'INS_POS1_Z,0', 'GPS1_TYPE,17', 'GPS2_TYPE,18', 'GPS_POS1_X,0.25', 'GPS_POS1_Y,-0.22', 'GPS_POS1_Z,-0.30',
+      'GPS_POS2_X,0.25', 'GPS_POS2_Y,0.22', 'GPS_POS2_Z,-0.30', 'RNGFND1_TYPE,20', 'RNGFND1_POS_X,0.15', 'RNGFND1_POS_Y,0.0', 'RNGFND1_POS_Z,0.08',
+      'FENCE_ENABLE,1', 'FENCE_RADIUS,300', 'FENCE_ALT_MAX,10'].join('\r\n') + '\r\n',
+  },
+  {
+    id: 'rov_subsea_inspect', label: 'ROV · Subsea Camera + DVL Inspection', filename: 'ardusub_rov_dvl_inspect.param', stack: 'ardupilot', tone: 'fail',
+    expect: 'DRC FAIL · FC compass 35 mm from battery',
+    title: 'ArduSub inspection ROV (SURFACE_DEPTH, FRAME_CONFIG 1) with a forward subsea camera, a downward DVL (VISO_TYPE 1) and an echosounder altimeter (RNGFND1_TYPE 20). No GNSS works underwater, so the flight controller compass is the active magnetometer, and the default battery mount 35 mm below it fails the keep-out until the real battery enclosure position is entered.',
+    content: ['#NOTE: Mission Planner full parameter list, Sub / vectored inspection ROV', 'SURFACE_DEPTH,-10', 'FRAME_CONFIG,1', 'AHRS_ORIENTATION,0',
+      'VISO_TYPE,1', 'VISO_POS_X,-0.06', 'VISO_POS_Y,0.0', 'VISO_POS_Z,0.09', 'RNGFND1_TYPE,20', 'RNGFND1_POS_X,0.08', 'RNGFND1_POS_Y,0.0', 'RNGFND1_POS_Z,0.09',
+      'FENCE_ENABLE,1', 'FENCE_ALT_MAX,30'].join('\r\n') + '\r\n',
   },
 ];

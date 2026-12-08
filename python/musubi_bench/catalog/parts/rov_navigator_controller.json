@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "rov_navigator_controller",
+  "label": "ROV Autopilot Hat with Linux Host",
+  "category": "avionics",
+  "mass_g": 46,
+  "power_w": 4,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 4, "i2c": 2, "usb": 2, "eth": 1, "power": 1},
+  "description": "ROV autopilot add-on board stacked on a Linux single-board computer: IMU, magnetometer, barometer, 16 PWM thruster outputs and leak-sensor input, with an Ethernet jack for the tether link.",
+  "half_extents_m": [0.043, 0.0285, 0.0105],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0087], "material": "pcb", "size_m": [0.085, 0.056, 0.0016]},
+    {"op": "box", "pos_m": [0, 0, 0.0053], "material": "pcb", "size_m": [0.065, 0.056, 0.0016]},
+    {"op": "box", "pos_m": [-0.0345, 0.01, -0.0017], "material": "alu", "size_m": [0.016, 0.016, 0.013]},
+    {"op": "box", "pos_m": [0.01, 0.024, 0.0078], "material": "graphite", "size_m": [0.04, 0.006, 0.0035]},
+    {"op": "rod", "from_m": [0.028, 0.024, -0.0077], "to_m": [0.028, 0.024, 0.0043], "radius_m": 0.0015, "material": "alu"},
+    {"op": "rod", "from_m": [-0.028, -0.024, -0.0077], "to_m": [-0.028, -0.024, 0.0043], "radius_m": 0.0015, "material": "alu"}
+  ]
+}

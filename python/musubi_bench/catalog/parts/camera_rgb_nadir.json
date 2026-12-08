@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "camera_rgb_nadir",
+  "label": "20 MP Nadir Mapping Camera",
+  "category": "perception",
+  "mass_g": 260,
+  "power_w": 5,
+  "bus_kind": "usb",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Nadir mapping camera with a 1-inch 20 MP mechanical-shutter sensor and a fixed 8.8 mm lens pointed straight down, with a hot-shoe trigger and mounting plate.",
+  "half_extents_m": [0.0355, 0.0255, 0.0325],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 73, "default_range_m": 120},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.0097], "material": "graphite", "size_m": [0.07, 0.05, 0.036]},
+    {"op": "cyl", "pos_m": [0, 0, -0.0183], "material": "anod", "radius_m": 0.019, "height_m": 0.022},
+    {"op": "cyl", "pos_m": [0, 0, -0.0303], "material": "glass", "radius_m": 0.016, "height_m": 0.003},
+    {"op": "box", "pos_m": [0, 0, 0.0297], "material": "alu", "size_m": [0.05, 0.04, 0.004]},
+    {"op": "box", "pos_m": [-0.03, 0, 0.0197], "material": "rubber", "size_m": [0.006, 0.02, 0.008]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "battery_subsea_4s_tube",
+  "label": "4S Subsea Battery Tube",
+  "category": "power",
+  "mass_g": 2300,
+  "power_w": 0,
+  "bus_kind": "power",
+  "capacity_wh": 266.4,
+  "ports_provided": {},
+  "description": "14.8 V 18 Ah (266 Wh) lithium-ion pack sealed in a 300 m rated aluminum tube with an O-ring end cap, a vent plug and a two-pin wet-mate penetrator.",
+  "half_extents_m": [0.1665, 0.0545, 0.0545],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.006, 0, 0], "material": "anod", "radius_m": 0.05, "height_m": 0.3, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.161, 0, 0], "material": "alu", "radius_m": 0.054, "height_m": 0.01, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.149, 0, 0], "material": "alu", "radius_m": 0.054, "height_m": 0.01, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.16, 0.02, 0], "material": "rubber", "radius_m": 0.007, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.157, -0.02, 0], "material": "safety_orange", "radius_m": 0.004, "height_m": 0.006, "rpy_deg": [0, -90, 0]}
+  ]
+}

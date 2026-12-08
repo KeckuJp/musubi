@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "dvl_compact_rov",
+  "label": "Compact ROV Doppler Velocity Log",
+  "category": "navigation",
+  "mass_g": 400,
+  "power_w": 2.5,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Small four-beam Doppler velocity log for observation-class ROVs and small AUVs, with a short aluminum body, a potted transducer head and a side cable exit.",
+  "half_extents_m": [0.039, 0.0335, 0.0285],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 50, "default_range_m": 50},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [-0.0055, 0, 0.008], "material": "anod", "radius_m": 0.033, "height_m": 0.04},
+    {"op": "cyl", "pos_m": [-0.0055, 0, -0.016], "material": "graphite", "radius_m": 0.032, "height_m": 0.008},
+    {"op": "cyl", "pos_m": [0.0115, 0.017, -0.0215], "material": "rubber", "radius_m": 0.009, "height_m": 0.004, "rpy_deg": [22, 22, 0]},
+    {"op": "cyl", "pos_m": [-0.0225, -0.017, -0.0215], "material": "rubber", "radius_m": 0.009, "height_m": 0.004, "rpy_deg": [-22, -22, 0]},
+    {"op": "cyl", "pos_m": [0.0115, -0.017, -0.0215], "material": "rubber", "radius_m": 0.009, "height_m": 0.004, "rpy_deg": [-22, 22, 0]},
+    {"op": "cyl", "pos_m": [-0.0225, 0.017, -0.0215], "material": "rubber", "radius_m": 0.009, "height_m": 0.004, "rpy_deg": [22, -22, 0]},
+    {"op": "cyl", "pos_m": [0.0325, 0, 0.012], "material": "rubber", "radius_m": 0.006, "height_m": 0.012, "rpy_deg": [0, -90, 0]}
+  ]
+}

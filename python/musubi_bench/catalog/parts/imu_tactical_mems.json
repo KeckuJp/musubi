@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "imu_tactical_mems",
+  "label": "Precision MEMS IMU Module",
+  "category": "navigation",
+  "mass_g": 48,
+  "power_w": 1.2,
+  "bus_kind": "spi",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Factory-calibrated 6-axis MEMS IMU with low in-run bias, sealed in a machined aluminum cube with a flanged base and a board-to-board connector.",
+  "half_extents_m": [0.0265, 0.0265, 0.0105],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "axes", "default_fov_deg": 90, "default_range_m": 0.12},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.0026], "material": "anod", "size_m": [0.044, 0.047, 0.014]},
+    {"op": "box", "pos_m": [0, 0, -0.0069], "material": "alu", "size_m": [0.052, 0.052, 0.005]},
+    {"op": "box", "pos_m": [0.0235, 0, 0.0026], "material": "graphite", "size_m": [0.005, 0.02, 0.008]},
+    {"op": "cyl", "pos_m": [0.02, 0.02, -0.0069], "material": "alu", "radius_m": 0.002, "height_m": 0.0055}
+  ]
+}

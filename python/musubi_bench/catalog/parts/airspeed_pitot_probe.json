@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "airspeed_pitot_probe",
+  "label": "Differential-Pressure Pitot Airspeed Probe",
+  "category": "navigation",
+  "mass_g": 22,
+  "power_w": 0.05,
+  "bus_kind": "i2c",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Pitot-static airspeed kit: forward stainless probe, small digital differential pressure sensor board in a shell, and two silicone tubes to the probe ports.",
+  "half_extents_m": [0.0635, 0.0105, 0.009],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "rod", "from_m": [-0.037, 0, 0.006], "to_m": [0.063, 0, 0.006], "radius_m": 0.0025, "material": "alu"},
+    {"op": "box", "pos_m": [-0.049, 0, -0.002], "material": "shell", "size_m": [0.028, 0.02, 0.01]},
+    {"op": "box", "pos_m": [-0.049, 0, -0.0075], "material": "pcb", "size_m": [0.026, 0.018, 0.0016]},
+    {"op": "rod", "from_m": [-0.035, 0.004, -0.002], "to_m": [-0.017, 0.004, 0.006], "radius_m": 0.0018, "material": "rubber"},
+    {"op": "rod", "from_m": [-0.035, -0.004, -0.002], "to_m": [-0.017, -0.004, 0.006], "radius_m": 0.0018, "material": "rubber"}
+  ]
+}

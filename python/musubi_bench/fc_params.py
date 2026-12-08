@@ -52,10 +52,15 @@ FC_UARTS = (("TELEM1", None, None, 1), ("TELEM2", None, None, 2),
 GNSS_SLOTS = ("GPS1", "GPS2")
 SLOT_ORDER = dict(gnss=("GPS1", "GPS2", "TELEM3", "TELEM4", "TELEM2", "TELEM1"),
                   rangefinder=("TELEM2", "TELEM3", "TELEM4", "TELEM1", "GPS2", "GPS1"),
+                  proximity=("TELEM2", "TELEM3", "TELEM4", "TELEM1", "GPS2", "GPS1"),
                   other=("TELEM1", "TELEM2", "TELEM3", "TELEM4", "GPS2", "GPS1"))
 AP_BAUD = {1200: 1, 2400: 2, 4800: 4, 9600: 9, 19200: 19, 38400: 38, 57600: 57, 111100: 111, 115200: 115,
            230400: 230, 256000: 256, 460800: 460, 500000: 500, 921600: 921, 1500000: 1500}
 DEFAULT_BAUD = 115200
+# ArduPilot GNSS driver types for moving-baseline / dual-antenna heading receivers.
+AP_HEADING_TYPES = frozenset({17, 18, 22, 23, 25, 26})
+# ArduPilot SERIALn_PROTOCOL per flight controller serial role (11 = proximity / 360-degree obstacle LiDAR).
+SERIAL_PROTOCOLS = dict(rangefinder=9, proximity=11)
 
 
 def protected(key):
@@ -97,11 +102,34 @@ FC_KINDS = ("flight_controller", "fc_h7_redundant")
 GNSS_KINDS = ("gnss", "rtk_antenna", "gnss_rtk_dualband")
 
 
+def is_fc_kind(kind):
+    return kind in FC_KINDS or kind.startswith(("fc_", "rov_navigator"))
+
+
+def is_gnss_kind(kind):
+    return kind in GNSS_KINDS or kind.startswith(("gnss_", "rtk_"))
+
+
+def heading_receiver(kind):
+    """A dual-band RTK receiver that can run a moving-baseline (GNSS yaw) driver type."""
+    return kind.startswith(("gnss_rtk", "rtk_"))
+
+
+def keeps_heading_type(rig, key, owner_id, value):
+    """True when a saved GPSn_TYPE is a moving-baseline driver type that enables the mounted heading receiver."""
+    owner = next((p for p in rig["parts"] if p["part_id"] == owner_id), None)
+    return (bool(re.fullmatch(r"GPS[12]_TYPE", key)) and owner is not None and heading_receiver(owner["kind"])
+            and value in AP_HEADING_TYPES)
+
+
 def serial_role(part, definitions):
-    if part["kind"] in GNSS_KINDS:
+    if is_gnss_kind(part["kind"]):
         return "gnss"
+    # A 360-degree obstacle scanner on a flight controller UART is an ArduPilot proximity sensor.
+    if part["kind"].startswith("proximity") or part["kind"].endswith("_360"):
+        return "proximity"
     volume = definitions["part_defs"][part["kind"]]["sensor_volume"] or {}
-    if part["kind"] in ("lidar", "lidar_dome", "lidar_dome_360", "optical_flow", "rangefinder_laser") or volume.get("kind") == "downward_beam":
+    if part["kind"] in ("lidar", "lidar_dome", "optical_flow", "rangefinder_laser") or volume.get("kind") == "downward_beam":
         return "rangefinder"
     return "other"
 
@@ -140,9 +168,9 @@ def slot_params(role, label, baud, gps_index):
             px4 = {f"GPS_{gps_index}_CONFIG": code, baud_key: baud}
         if serial is not None:
             ap = {f"SERIAL{serial}_PROTOCOL": 5, f"SERIAL{serial}_BAUD": ap_baud, f"GPS{gps_index}_TYPE": 1}
-    elif role == "rangefinder" and serial is not None:
-        # PX4 selects a rangefinder by driver-specific keys, so only the ArduPilot protocol is derived.
-        ap = {f"SERIAL{serial}_PROTOCOL": 9, f"SERIAL{serial}_BAUD": ap_baud}
+    elif role in SERIAL_PROTOCOLS and serial is not None:
+        # PX4 selects a rangefinder or proximity sensor by driver-specific keys, so only ArduPilot's is derived.
+        ap = {f"SERIAL{serial}_PROTOCOL": SERIAL_PROTOCOLS[role], f"SERIAL{serial}_BAUD": ap_baud}
     return px4, ap
 
 
@@ -167,14 +195,14 @@ def uart_allocations(rig, definitions):
     reserved = {}
     # Ports named in a binding are reserved before automatic assignment.
     for p, bus in wired:
-        if by_id[p["connected_to"]]["kind"] in FC_KINDS and bus == "uart":
+        if is_fc_kind(by_id[p["connected_to"]]["kind"]) and bus == "uart":
             label = explicit_slot(parse_binding(p["binding"])[1])
             if label is not None:
                 reserved.setdefault(p["connected_to"], set()).add(label)
     for p, bus in wired:
         host = by_id[p["connected_to"]]
         _, endpoint, fields = parse_binding(p["binding"])
-        on_fc = host["kind"] in FC_KINDS and bus == "uart"
+        on_fc = is_fc_kind(host["kind"]) and bus == "uart"
         label, baud, px4, ap = endpoint or None, None, {}, {}
         if bus == "uart":
             baud = baud_rate(fields)
@@ -277,7 +305,7 @@ def fc_parameters(rig, stack, definitions):
             add(prefix + "_" + axis, value or 0., part)
 
     ap = stack == "ardupilot"
-    controller = next((p for p in parts if p["kind"] in FC_KINDS), None)
+    controller = next((p for p in parts if is_fc_kind(p["kind"])), None)
     imu = first("imu") or controller
     board = controller or imu
     cage = rig["safety_cage"]
@@ -294,7 +322,7 @@ def fc_parameters(rig, stack, definitions):
         add("AHRS_ORIENTATION" if ap else "SENS_BOARD_ROT", rotation_code(board), board)
         position("INS_POS1" if ap else "EKF2_IMU_POS", imu)
     instances = gnss_instances(rig, definitions)
-    receivers = sorted((p for p in parts if p["kind"] in GNSS_KINDS),
+    receivers = sorted((p for p in parts if is_gnss_kind(p["kind"])),
                        key=lambda p: instances.get(p["part_id"], len(GNSS_SLOTS) + 1))
     for i, receiver in enumerate(receivers[:2 if ap else 1], 1):
         if ap:
@@ -439,7 +467,8 @@ def meaning(key):
         return "Board orientation in FRD body frame"
     if "_POS" in key and axis and key[-2] == "_":
         sensor = dict(EKF2_IMU="IMU", INS="IMU", EKF2_GPS="GNSS", GPS="GNSS", EKF2_OF="Optical flow",
-                      FLOW="Optical flow", RNGFND1="Rangefinder")
+                      FLOW="Optical flow", RNGFND1="Rangefinder", VISO="Visual odometry", PRX1="Proximity LiDAR",
+                      MNT1="Gimbal mount")
         prefix = key.split("_POS")[0]
         return f"{sensor.get(prefix, prefix)} lever arm {axis} (FRD, m)"
     table = dict(GF_ACTION="Geofence breach action", FENCE_ENABLE="Geofence enable",
@@ -454,7 +483,7 @@ def meaning(key):
     if re.fullmatch(r"GPS[12]_TYPE", key):
         return f"GNSS {key[3]} driver type"
     if re.fullmatch(r"SERIAL[0-9]_PROTOCOL", key):
-        return f"SERIAL{key[6]} protocol (5 = GNSS, 9 = rangefinder)"
+        return f"SERIAL{key[6]} protocol (5 = GNSS, 9 = rangefinder, 11 = proximity)"
     if re.fullmatch(r"SERIAL[0-9]_BAUD", key):
         return f"SERIAL{key[6]} baud rate (kbps code)"
     if key.startswith("SER_") and key.endswith("_BAUD"):
@@ -479,6 +508,9 @@ def patch_rows(rig, stack, definitions, baseline=None, baseline_kind=None):
         old = None if baseline is None else baseline.get(key)
         if key in AIRFRAME_KEYS and old is None:
             continue
+        if old is not None and keeps_heading_type(rig, key, owners.get(key), old):
+            # Keep the backup's moving-baseline driver instead of resetting the heading receiver to auto (1).
+            new = old
         if baseline is None:
             old_display = "stock / rev-base"
         elif old is None:
@@ -652,9 +684,9 @@ def read_params(param_text):
 def drift_checks(rig, stack, definitions, values, expected):
     """Full-backup checks beyond the exported keys: airframe, GNSS ports and GNSS fusion."""
     parts = rig["parts"]
-    controller = next((p for p in parts if p["kind"] in FC_KINDS), None)
+    controller = next((p for p in parts if is_fc_kind(p["kind"])), None)
     owner = controller["part_id"] if controller else None
-    receivers = [p for p in parts if p["kind"] in GNSS_KINDS]
+    receivers = [p for p in parts if is_gnss_kind(p["kind"])]
     checks = []
     if stack == "px4" and "SYS_AUTOSTART" in values and rig["chassis"] in AIRFRAME_RANGES:
         lo, hi = AIRFRAME_RANGES[rig["chassis"]]
@@ -703,6 +735,9 @@ def audit_fc_params(rig, param_text, *, asset_catalog=None):
             if key[-1] in "YZ" and math.isclose(value, -wanted, abs_tol=1e-6):
                 detail += " FLU vs FRD sign flip on the body " + key[-1] + " axis."
         elif key in ("GPS1_TYPE", "GPS2_TYPE", "FRAME_CLASS", "Q_ENABLE") and value != wanted:
+            # A moving-baseline driver type is how a mounted dual-band heading receiver is enabled.
+            if keeps_heading_type(rig, key, owners.get(key), value):
+                continue
             kind = "PARAM_CONFIG_MISMATCH"
         elif key in ("FENCE_ENABLE", "GF_ACTION") and value != wanted:
             kind = "PARAM_FENCE_MISMATCH"

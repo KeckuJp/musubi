@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "satcom_iridium_sbd",
+  "label": "L-Band Short-Burst Satellite Modem",
+  "category": "communications",
+  "mass_g": 95,
+  "power_w": 1.8,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Global short-burst satellite data modem for position reports and command fallback beyond cellular coverage, with an integrated L-band patch antenna on top.",
+  "half_extents_m": [0.028, 0.0255, 0.0135],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 160, "default_range_m": 1000000},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0025, 0, -0.0053], "material": "graphite", "size_m": [0.05, 0.05, 0.012]},
+    {"op": "cyl", "pos_m": [0.0025, 0, 0.0067], "material": "shell", "radius_m": 0.022, "height_m": 0.012},
+    {"op": "box", "pos_m": [0.0025, 0, -0.0118], "material": "pcb", "size_m": [0.048, 0.048, 0.0016]},
+    {"op": "cyl", "pos_m": [-0.0245, 0, -0.0053], "material": "rubber", "radius_m": 0.004, "height_m": 0.006, "rpy_deg": [0, -90, 0]}
+  ]
+}

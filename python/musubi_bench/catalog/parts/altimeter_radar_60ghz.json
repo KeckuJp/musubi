@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "altimeter_radar_60ghz",
+  "label": "60 GHz Radar Altimeter",
+  "category": "perception",
+  "mass_g": 85,
+  "power_w": 1.8,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Compact 60 GHz FMCW radar altimeter for terrain following and landing, with a downward radome and two mounting tabs; unaffected by dust, light or vegetation.",
+  "half_extents_m": [0.0425, 0.027, 0.009],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 20, "default_range_m": 50},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, -0.0037, 0.0015], "material": "shell", "size_m": [0.06, 0.045, 0.014]},
+    {"op": "box", "pos_m": [0, -0.0037, -0.007], "material": "bone", "size_m": [0.05, 0.04, 0.003]},
+    {"op": "box", "pos_m": [0.036, -0.0037, 0.0065], "material": "alu", "size_m": [0.012, 0.02, 0.003]},
+    {"op": "box", "pos_m": [-0.036, -0.0037, 0.0065], "material": "alu", "size_m": [0.012, 0.02, 0.003]},
+    {"op": "cyl", "pos_m": [0, 0.0223, 0.0015], "material": "rubber", "radius_m": 0.004, "height_m": 0.008, "rpy_deg": [90, 0, 0]}
+  ]
+}

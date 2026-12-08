@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "compute_subsea_bottle",
+  "label": "Subsea Computer Pressure Bottle",
+  "category": "compute",
+  "mass_g": 2900,
+  "power_w": 18,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"eth": 3, "uart": 4, "usb": 2},
+  "description": "Vehicle computer sealed in a 300 m anodized aluminum pressure tube with O-ring end caps and three rear wet-mate penetrators for tether Ethernet, sensors and power.",
+  "half_extents_m": [0.1595, 0.0545, 0.0545],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.008, 0, 0], "material": "anod", "radius_m": 0.05, "height_m": 0.28, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.153, 0, 0], "material": "alu", "radius_m": 0.054, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.137, 0, 0], "material": "alu", "radius_m": 0.054, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.151, 0.025, 0], "material": "rubber", "radius_m": 0.007, "height_m": 0.016, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.151, -0.025, 0], "material": "rubber", "radius_m": 0.007, "height_m": 0.016, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.151, 0, 0.025], "material": "rubber", "radius_m": 0.007, "height_m": 0.016, "rpy_deg": [0, -90, 0]}
+  ]
+}

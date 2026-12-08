@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "power_hall_sensor_200a",
+  "label": "200 A Hall-Effect Power Monitor",
+  "category": "power",
+  "mass_g": 38,
+  "power_w": 0.2,
+  "bus_kind": "i2c",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Isolated 200 A hall-effect current and voltage monitor: the main battery bus bar passes through a ferrite core on a small board that reports current, voltage and energy over I2C.",
+  "half_extents_m": [0.0255, 0.0155, 0.0075],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0061], "material": "pcb", "size_m": [0.04, 0.03, 0.0016]},
+    {"op": "box", "pos_m": [0, 0, 0.0009], "material": "graphite", "size_m": [0.022, 0.022, 0.012]},
+    {"op": "box", "pos_m": [0, 0, 0.0009], "material": "copper", "size_m": [0.05, 0.008, 0.003]},
+    {"op": "box", "pos_m": [-0.016, 0.012, -0.0041], "material": "graphite", "size_m": [0.006, 0.005, 0.0035]}
+  ]
+}

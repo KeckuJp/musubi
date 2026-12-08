@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "compute_edge_orin_compact",
+  "label": "Compact Edge AI Compute Module",
+  "category": "compute",
+  "mass_g": 280,
+  "power_w": 20,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"eth": 2, "usb": 4, "csi": 4, "uart": 3, "i2c": 2, "can": 1},
+  "description": "Edge AI system-on-module on a compact carrier with four MIPI camera lanes, dual Ethernet, CAN and UART, cooled by a finned heatsink with a 40 mm fan.",
+  "half_extents_m": [0.0505, 0.044, 0.0185],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.016], "material": "pcb", "size_m": [0.1, 0.087, 0.004]},
+    {"op": "box", "pos_m": [0, 0, -0.006], "material": "alu", "size_m": [0.07, 0.045, 0.012]},
+    {"op": "box", "pos_m": [0, 0.012, 0.005], "material": "alu", "size_m": [0.07, 0.003, 0.01]},
+    {"op": "box", "pos_m": [0, -0.012, 0.005], "material": "alu", "size_m": [0.07, 0.003, 0.01]},
+    {"op": "cyl", "pos_m": [0, 0, 0.014], "material": "graphite", "radius_m": 0.02, "height_m": 0.008},
+    {"op": "box", "pos_m": [-0.045, 0, -0.008], "material": "alu", "size_m": [0.01, 0.06, 0.012]}
+  ]
+}

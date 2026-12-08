@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "weather_ultrasonic_anemometer",
+  "label": "2D Ultrasonic Anemometer",
+  "category": "perception",
+  "mass_g": 300,
+  "power_w": 1.0,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Solid-state 2D ultrasonic wind sensor with four transducers on posts between a base and a reflector cap, giving wind speed and direction with no moving parts.",
+  "half_extents_m": [0.0345, 0.0345, 0.0525],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.022], "material": "shell", "radius_m": 0.03, "height_m": 0.04},
+    {"op": "cyl", "pos_m": [0, 0, 0.048], "material": "shell", "radius_m": 0.034, "height_m": 0.008},
+    {"op": "rod", "from_m": [0.022, 0, -0.002], "to_m": [0.022, 0, 0.044], "radius_m": 0.003, "material": "alu"},
+    {"op": "rod", "from_m": [-0.022, 0, -0.002], "to_m": [-0.022, 0, 0.044], "radius_m": 0.003, "material": "alu"},
+    {"op": "rod", "from_m": [0, 0.022, -0.002], "to_m": [0, 0.022, 0.044], "radius_m": 0.003, "material": "alu"},
+    {"op": "rod", "from_m": [0, -0.022, -0.002], "to_m": [0, -0.022, 0.044], "radius_m": 0.003, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, -0.047], "material": "rubber", "radius_m": 0.008, "height_m": 0.01}
+  ]
+}

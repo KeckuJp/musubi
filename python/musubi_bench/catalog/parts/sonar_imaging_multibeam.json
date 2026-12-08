@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "sonar_imaging_multibeam",
+  "label": "Forward Imaging Multibeam Sonar",
+  "category": "perception",
+  "mass_g": 1050,
+  "power_w": 15,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Forward-looking 120-degree imaging multibeam sonar for obstacle avoidance and inspection in turbid water: a curved transducer face on a cylindrical housing with a tilt bracket.",
+  "half_extents_m": [0.068, 0.0555, 0.0565],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 120, "default_range_m": 50},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.0015, 0, 0.006], "material": "anod", "radius_m": 0.05, "height_m": 0.11, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [0.0615, 0, 0.006], "material": "rubber", "size_m": [0.012, 0.11, 0.05]},
+    {"op": "cyl", "pos_m": [-0.0605, 0, 0.006], "material": "rubber", "radius_m": 0.01, "height_m": 0.014, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [0.0015, 0, -0.05], "material": "alu", "size_m": [0.04, 0.06, 0.012]}
+  ]
+}

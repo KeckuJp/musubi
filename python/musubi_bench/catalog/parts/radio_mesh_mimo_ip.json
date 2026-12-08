@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "radio_mesh_mimo_ip",
+  "label": "2x2 MIMO IP Mesh Radio",
+  "category": "communications",
+  "mass_g": 145,
+  "power_w": 7,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "IP mesh networking radio with 2x2 MIMO for multi-vehicle links, bridging Ethernet with AES encryption; anodized enclosure with two vertical antennas.",
+  "half_extents_m": [0.0415, 0.0255, 0.055],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.004, 0, -0.0455], "material": "anod", "size_m": [0.074, 0.05, 0.018]},
+    {"op": "cyl", "pos_m": [0.024, 0.016, -0.034], "material": "copper", "radius_m": 0.005, "height_m": 0.005},
+    {"op": "cyl", "pos_m": [0.024, -0.016, -0.034], "material": "copper", "radius_m": 0.005, "height_m": 0.005},
+    {"op": "rod", "from_m": [0.024, 0.016, -0.0315], "to_m": [0.024, 0.016, 0.0545], "radius_m": 0.005, "material": "rubber"},
+    {"op": "rod", "from_m": [0.024, -0.016, -0.0315], "to_m": [0.024, -0.016, 0.0545], "radius_m": 0.005, "material": "rubber"},
+    {"op": "cyl", "pos_m": [-0.037, 0, -0.0455], "material": "rubber", "radius_m": 0.006, "height_m": 0.008, "rpy_deg": [0, -90, 0]}
+  ]
+}

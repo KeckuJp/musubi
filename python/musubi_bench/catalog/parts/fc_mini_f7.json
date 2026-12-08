@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "fc_mini_f7",
+  "label": "30.5 mm F7 Stack Flight Controller",
+  "category": "avionics",
+  "mass_g": 8,
+  "power_w": 0.6,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 4, "i2c": 1},
+  "description": "30.5 mm mounting-pattern stack flight controller with an F7-class processor, onboard IMU and barometer, four soft-mount rubber grommets and a JST connector for the stacked ESC.",
+  "half_extents_m": [0.019, 0.019, 0.0035],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0], "material": "pcb", "size_m": [0.036, 0.036, 0.0016]},
+    {"op": "box", "pos_m": [0, 0, 0.0018], "material": "graphite", "size_m": [0.009, 0.009, 0.002]},
+    {"op": "cyl", "pos_m": [0.0153, 0.0153, 0], "material": "rubber", "radius_m": 0.0032, "height_m": 0.005},
+    {"op": "cyl", "pos_m": [0.0153, -0.0153, 0], "material": "rubber", "radius_m": 0.0032, "height_m": 0.005},
+    {"op": "cyl", "pos_m": [-0.0153, 0.0153, 0], "material": "rubber", "radius_m": 0.0032, "height_m": 0.005},
+    {"op": "cyl", "pos_m": [-0.0153, -0.0153, 0], "material": "rubber", "radius_m": 0.0032, "height_m": 0.005},
+    {"op": "box", "pos_m": [-0.013, 0, 0.0018], "material": "glow_white", "size_m": [0.005, 0.012, 0.002]}
+  ]
+}

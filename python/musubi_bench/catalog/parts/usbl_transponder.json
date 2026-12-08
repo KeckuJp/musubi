@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "usbl_transponder",
+  "label": "Subsea USBL Acoustic Transponder",
+  "category": "navigation",
+  "mass_g": 1300,
+  "power_w": 1.5,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Vehicle-mounted USBL transponder that answers interrogations from a surface transceiver: an upward hemispherical transducer on a long battery-and-electronics tube held by two clamp bands.",
+  "half_extents_m": [0.0405, 0.0405, 0.1355],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 140, "default_range_m": 1000, "elevation_deg": [10, 90]},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.025], "material": "graphite", "radius_m": 0.035, "height_m": 0.2},
+    {"op": "cyl", "pos_m": [0, 0, 0.09], "material": "rubber", "radius_m": 0.036, "height_m": 0.03},
+    {"op": "sphere", "pos_m": [0, 0, 0.105], "material": "rubber", "radius_m": 0.03},
+    {"op": "box", "pos_m": [0, 0, -0.075], "material": "alu", "size_m": [0.08, 0.08, 0.014]},
+    {"op": "box", "pos_m": [0, 0, 0.025], "material": "alu", "size_m": [0.08, 0.08, 0.014]},
+    {"op": "cyl", "pos_m": [0, 0, -0.13], "material": "rubber", "radius_m": 0.01, "height_m": 0.01}
+  ]
+}

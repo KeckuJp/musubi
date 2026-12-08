@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "fc_wing_fixed",
+  "label": "Fixed-Wing Servo-Rail Flight Controller",
+  "category": "avionics",
+  "mass_g": 24,
+  "power_w": 1.2,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"uart": 6, "i2c": 1, "can": 1, "power": 1},
+  "description": "Fixed-wing autopilot board with an integrated 12-channel servo header, airspeed I2C port, CAN, and a current-sensing power input, in a slim shell for fuselage bays.",
+  "half_extents_m": [0.0255, 0.0165, 0.0065],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0043], "material": "pcb", "size_m": [0.05, 0.032, 0.003]},
+    {"op": "box", "pos_m": [0.004, 0, 0.0012], "material": "shell", "size_m": [0.04, 0.03, 0.008]},
+    {"op": "box", "pos_m": [-0.0215, 0, 0.0012], "material": "graphite", "size_m": [0.007, 0.03, 0.008]},
+    {"op": "box", "pos_m": [0.0235, 0.01, -0.0008], "material": "copper", "size_m": [0.003, 0.008, 0.004]},
+    {"op": "cyl", "pos_m": [0.01, -0.008, 0.0055], "material": "glow_green", "radius_m": 0.003, "height_m": 0.0006}
+  ]
+}
