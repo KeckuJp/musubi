@@ -1,0 +1,521 @@
+{
+ "schema": "musubi.binary-catalog/1",
+ "pack": "nmea2000_marine_nav_env",
+ "description": "NMEA 2000 single-frame navigation and environment PGNs for surface vessels (heading, attitude, depth, COG/SOG, wind, environment, temperature).",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "schema": "musubi.binary-frame-profile/1",
+   "name": "nmea2000_marine_nav_env",
+   "domain": "surface",
+   "bus": "can_raw",
+   "protocol": "nmea2000",
+   "endian": "little",
+   "frame_len": 8,
+   "checksum": {
+    "kind": "none"
+   },
+   "fields": [],
+   "sync_hex": null,
+   "description": "NMEA 2000 PGNs 127250, 127257, 128267, 129026, 130306, 130310, 130312 (single-frame only).",
+   "source_basis": "Public NMEA 2000 field layouts as documented by the canboat project: SID first, little-endian fields, the top three raw codes of each field (not available, out of range, reserved) never become measurements.",
+   "evidence_tier": "declarative_conformance",
+   "notes": [
+    "Fast-packet PGNs (for example 129029 GNSS position) need reassembly and are not part of this profile.",
+    "PGN 126208 group-function command/request and ISO request / commanded address are quarantined."
+   ],
+   "can": {
+    "schema": "musubi.can-database/1",
+    "protocol": "nmea2000",
+    "j1939_pgn_match": true,
+    "command_denylist": {
+     "frame_ids": [],
+     "pgns": [
+      59904,
+      65240,
+      126208
+     ],
+     "data_type_ids": []
+    },
+    "messages": [
+     {
+      "name": "vessel_heading",
+      "title": "PGN 127250 Vessel Heading",
+      "frame_id": 166793728,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "heading",
+        "start_bit": 8,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": 0,
+        "max": 6.2832,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "deviation",
+        "start_bit": 24,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": true,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": -3.1416,
+        "max": 3.1416,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 32764
+       },
+       {
+        "name": "variation",
+        "start_bit": 40,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": true,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": -3.1416,
+        "max": 3.1416,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 32764
+       },
+       {
+        "name": "heading_reference",
+        "start_bit": 56,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       }
+      ]
+     },
+     {
+      "name": "attitude",
+      "title": "PGN 127257 Attitude",
+      "frame_id": 233904384,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "yaw",
+        "start_bit": 8,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": true,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": -3.1416,
+        "max": 3.1416,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 32764
+       },
+       {
+        "name": "pitch",
+        "start_bit": 24,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": true,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": -3.1416,
+        "max": 3.1416,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 32764
+       },
+       {
+        "name": "roll",
+        "start_bit": 40,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": true,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": -3.1416,
+        "max": 3.1416,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 32764
+       }
+      ]
+     },
+     {
+      "name": "water_depth",
+      "title": "PGN 128267 Water Depth",
+      "frame_id": 234162944,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "depth_below_transducer",
+        "start_bit": 8,
+        "bit_len": 32,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 42949672.9,
+        "unit": "m",
+        "value_type": "int",
+        "raw_valid_max": 4294967292
+       },
+       {
+        "name": "transducer_offset",
+        "start_bit": 40,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": true,
+        "scale": 0.001,
+        "offset": 0,
+        "min": -32.764,
+        "max": 32.764,
+        "unit": "m",
+        "value_type": "int",
+        "raw_valid_max": 32764
+       },
+       {
+        "name": "maximum_range_scale",
+        "start_bit": 56,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 10,
+        "offset": 0,
+        "min": 0,
+        "max": 2520,
+        "unit": "m",
+        "value_type": "int",
+        "raw_valid_max": 252
+       }
+      ]
+     },
+     {
+      "name": "cog_sog_rapid",
+      "title": "PGN 129026 COG & SOG, Rapid Update",
+      "frame_id": 167248384,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "cog_reference",
+        "start_bit": 8,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       },
+       {
+        "name": "course_over_ground",
+        "start_bit": 16,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": 0,
+        "max": 6.2832,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "speed_over_ground",
+        "start_bit": 32,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 655.32,
+        "unit": "m/s",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       }
+      ]
+     },
+     {
+      "name": "wind_data",
+      "title": "PGN 130306 Wind Data",
+      "frame_id": 167576064,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "wind_speed",
+        "start_bit": 8,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 655.32,
+        "unit": "m/s",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "wind_angle",
+        "start_bit": 24,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.0001,
+        "offset": 0,
+        "min": 0,
+        "max": 6.2832,
+        "unit": "rad",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "wind_reference",
+        "start_bit": 40,
+        "bit_len": 3,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 4,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 4
+       }
+      ]
+     },
+     {
+      "name": "environmental_parameters",
+      "title": "PGN 130310 Environmental Parameters",
+      "frame_id": 368903680,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "water_temperature",
+        "start_bit": 8,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 655.32,
+        "unit": "K",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "outside_ambient_air_temperature",
+        "start_bit": 24,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 655.32,
+        "unit": "K",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "atmospheric_pressure",
+        "start_bit": 40,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 100,
+        "offset": 0,
+        "min": 0,
+        "max": 6553200,
+        "unit": "Pa",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       }
+      ]
+     },
+     {
+      "name": "temperature",
+      "title": "PGN 130312 Temperature",
+      "frame_id": 368904192,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "sid",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "temperature_instance",
+        "start_bit": 8,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "temperature_source",
+        "start_bit": 16,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 252,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 252
+       },
+       {
+        "name": "actual_temperature",
+        "start_bit": 24,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 655.32,
+        "unit": "K",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       },
+       {
+        "name": "thermostat_target_temperature",
+        "start_bit": 40,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.01,
+        "offset": 0,
+        "min": 0,
+        "max": 655.32,
+        "unit": "K",
+        "value_type": "int",
+        "raw_valid_max": 65532
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

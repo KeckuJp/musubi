@@ -1,0 +1,566 @@
+{
+ "schema": "musubi.binary-catalog/1",
+ "pack": "j1939_ugv_drivetrain",
+ "description": "SAE J1939-71 parameter groups for ground-vehicle drivetrain telemetry (engine, transmission, vehicle speed, fluids, electrical power, fuel economy). 29-bit identifiers are matched on PGN, so any priority and source address decodes.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "schema": "musubi.binary-frame-profile/1",
+   "name": "j1939_ugv_drivetrain",
+   "domain": "ground",
+   "bus": "can_raw",
+   "protocol": "j1939",
+   "endian": "little",
+   "frame_len": 8,
+   "checksum": {
+    "kind": "none"
+   },
+   "fields": [],
+   "sync_hex": null,
+   "description": "J1939 drivetrain telemetry PGNs: EEC1 61444, ETC2 61445, ET1 65262, CCVS1 65265, EFL/P1 65263, VEP1 65271, LFE1 65266.",
+   "source_basis": "SAE J1939-71 SPN byte positions, resolutions and offsets; raw values above the J1939 valid range (0xFB.. for 1 byte, 0xFB00.. for 2 bytes, 2 and 3 for 2-bit states) are error or not-available indicators and are never emitted as measurements.",
+   "evidence_tier": "declarative_conformance",
+   "notes": [
+    "Transport-protocol (TP.CM / TP.DT) and DM1 multi-packet reassembly are not part of this profile.",
+    "Command and configuration PGNs (TSC1, XBR, request, DM3, DM11, DM14, commanded address) are quarantined."
+   ],
+   "can": {
+    "schema": "musubi.can-database/1",
+    "protocol": "j1939",
+    "j1939_pgn_match": true,
+    "command_denylist": {
+     "frame_ids": [],
+     "pgns": [
+      0,
+      1024,
+      55552,
+      59904,
+      65228,
+      65235,
+      65240
+     ],
+     "data_type_ids": []
+    },
+    "messages": [
+     {
+      "name": "eec1",
+      "title": "Electronic Engine Controller 1",
+      "frame_id": 217056256,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "engine_torque_mode",
+        "start_bit": 0,
+        "bit_len": 4,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "int"
+       },
+       {
+        "name": "driver_demand_engine_percent_torque",
+        "start_bit": 8,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -125,
+        "min": -125,
+        "max": 125,
+        "unit": "%",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "actual_engine_percent_torque",
+        "start_bit": 16,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -125,
+        "min": -125,
+        "max": 125,
+        "unit": "%",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_speed",
+        "start_bit": 24,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.125,
+        "offset": 0,
+        "min": 0,
+        "max": 8031.875,
+        "unit": "rpm",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "source_address_of_controlling_device",
+        "start_bit": 40,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 253,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 253
+       },
+       {
+        "name": "engine_demand_percent_torque",
+        "start_bit": 56,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -125,
+        "min": -125,
+        "max": 125,
+        "unit": "%",
+        "value_type": "int",
+        "raw_valid_max": 250
+       }
+      ]
+     },
+     {
+      "name": "etc2",
+      "title": "Electronic Transmission Controller 2",
+      "frame_id": 418383104,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "transmission_selected_gear",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -125,
+        "min": -125,
+        "max": 125,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "transmission_actual_gear_ratio",
+        "start_bit": 8,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.001,
+        "offset": 0,
+        "min": 0,
+        "max": 64.255,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "transmission_current_gear",
+        "start_bit": 24,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -125,
+        "min": -125,
+        "max": 125,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 250
+       }
+      ]
+     },
+     {
+      "name": "et1",
+      "title": "Engine Temperature 1",
+      "frame_id": 419360256,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "engine_coolant_temperature",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -40,
+        "min": -40,
+        "max": 210,
+        "unit": "degC",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_fuel_temperature",
+        "start_bit": 8,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -40,
+        "min": -40,
+        "max": 210,
+        "unit": "degC",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_oil_temperature",
+        "start_bit": 16,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.03125,
+        "offset": -273,
+        "min": -273,
+        "max": 1735,
+        "unit": "degC",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "engine_turbocharger_oil_temperature",
+        "start_bit": 32,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.03125,
+        "offset": -273,
+        "min": -273,
+        "max": 1735,
+        "unit": "degC",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "engine_intercooler_temperature",
+        "start_bit": 48,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -40,
+        "min": -40,
+        "max": 210,
+        "unit": "degC",
+        "value_type": "int",
+        "raw_valid_max": 250
+       }
+      ]
+     },
+     {
+      "name": "ccvs1",
+      "title": "Cruise Control / Vehicle Speed 1",
+      "frame_id": 419361024,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "two_speed_axle_switch",
+        "start_bit": 0,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       },
+       {
+        "name": "parking_brake_switch",
+        "start_bit": 2,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       },
+       {
+        "name": "wheel_based_vehicle_speed",
+        "start_bit": 8,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.00390625,
+        "offset": 0,
+        "min": 0,
+        "max": 250.996,
+        "unit": "km/h",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "cruise_control_active",
+        "start_bit": 24,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       },
+       {
+        "name": "brake_switch",
+        "start_bit": 28,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       },
+       {
+        "name": "clutch_switch",
+        "start_bit": 30,
+        "bit_len": 2,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 1,
+        "unit": "",
+        "value_type": "int",
+        "raw_valid_max": 1
+       }
+      ]
+     },
+     {
+      "name": "eflp1",
+      "title": "Engine Fluid Level / Pressure 1",
+      "frame_id": 419360512,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "engine_fuel_delivery_pressure",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 4,
+        "offset": 0,
+        "min": 0,
+        "max": 1000,
+        "unit": "kPa",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_oil_level",
+        "start_bit": 16,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.4,
+        "offset": 0,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_oil_pressure",
+        "start_bit": 24,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 4,
+        "offset": 0,
+        "min": 0,
+        "max": 1000,
+        "unit": "kPa",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_coolant_pressure",
+        "start_bit": 48,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 2,
+        "offset": 0,
+        "min": 0,
+        "max": 500,
+        "unit": "kPa",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "engine_coolant_level",
+        "start_bit": 56,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.4,
+        "offset": 0,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "value_type": "int",
+        "raw_valid_max": 250
+       }
+      ]
+     },
+     {
+      "name": "vep1",
+      "title": "Vehicle Electrical Power 1",
+      "frame_id": 419362560,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "net_battery_current",
+        "start_bit": 0,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": -125,
+        "min": -125,
+        "max": 125,
+        "unit": "A",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "alternator_current",
+        "start_bit": 8,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 250,
+        "unit": "A",
+        "value_type": "int",
+        "raw_valid_max": 250
+       },
+       {
+        "name": "charging_system_potential",
+        "start_bit": 16,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.05,
+        "offset": 0,
+        "min": 0,
+        "max": 3212.75,
+        "unit": "V",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "battery_potential_power_input_1",
+        "start_bit": 32,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.05,
+        "offset": 0,
+        "min": 0,
+        "max": 3212.75,
+        "unit": "V",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "keyswitch_battery_potential",
+        "start_bit": 48,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.05,
+        "offset": 0,
+        "min": 0,
+        "max": 3212.75,
+        "unit": "V",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       }
+      ]
+     },
+     {
+      "name": "lfe1",
+      "title": "Fuel Economy (Liquid) 1",
+      "frame_id": 419361280,
+      "dlc": 8,
+      "signals": [
+       {
+        "name": "engine_fuel_rate",
+        "start_bit": 0,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.05,
+        "offset": 0,
+        "min": 0,
+        "max": 3212.75,
+        "unit": "L/h",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "engine_instantaneous_fuel_economy",
+        "start_bit": 16,
+        "bit_len": 16,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.001953125,
+        "offset": 0,
+        "min": 0,
+        "max": 125.5,
+        "unit": "km/L",
+        "value_type": "int",
+        "raw_valid_max": 64255
+       },
+       {
+        "name": "engine_throttle_valve_1_position",
+        "start_bit": 48,
+        "bit_len": 8,
+        "byte_order": "little_endian",
+        "signed": false,
+        "scale": 0.4,
+        "offset": 0,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "value_type": "int",
+        "raw_valid_max": 250
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

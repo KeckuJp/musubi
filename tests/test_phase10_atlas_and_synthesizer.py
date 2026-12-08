@@ -184,7 +184,8 @@ class AtlasQueryTest(unittest.TestCase):
     def test_counts_and_filters_without_checkout(self):
         result = atlas.query_atlas(limit=500)
         self.assertEqual(result["checkout_converter_count"], 0)
-        self.assertEqual(result["total"], len(PROFILES) + len(atlas.VENDOR_GATED))
+        self.assertEqual(result["binary_profile_count"], 6)
+        self.assertEqual(result["total"], len(PROFILES) + len(atlas.VENDOR_GATED) + result["binary_profile_count"])
         self.assertEqual(set(result["counts"]["by_domain"]), set(atlas.DOMAINS))
         subsurface = atlas.query_atlas(domain="subsurface", limit=500)
         self.assertTrue(all(e["domain"] == "subsurface" for e in subsurface["entries"]))

@@ -44,6 +44,30 @@ MODELED_ROTATIONS = frozenset(BOARD_ROTATIONS.values())
 DOCUMENTED_ROTATIONS = frozenset(range(43)) | {100, 101, 102}
 UNIT_HINT = ("Re-enter the lever arm in meters (mm / 1000, cm / 100) and re-run the parameter audit before "
              "flight.")
+# Hydrostatics (surface / subsurface): buoyant primitives displace 3x their volume weight, everything else 1x.
+BUOYANT_MATERIALS = ("buoyancy_yellow", "hull", "shell")
+BUOYANT_WEIGHT, DENSE_WEIGHT = 3., 1.
+METACENTRIC_WARN_MM = 10.
+SEAWATER_KG_M3, GRAVITY_MPS2 = 1025., 9.80665
+TRIM_WARN_N, TRIM_ERROR_N = (-25., 40.), (-50., 60.)
+# Open-air sensors that cannot be submerged unless fitted in a pressure housing.
+OPEN_AIR_KINDS = ("optical_flow", "lidar_2d_safety_ugv", "gas_methane_laser_sensor")
+OPEN_AIR_PREFIXES = ("airspeed_pitot",)
+DEPTH_SLUG = re.compile(r"depth_pressure_([0-9]+)bar")
+# Ground vehicles: static rollover threshold and wheel / track contact plane.
+TIPOVER_ERROR_DEG, TIPOVER_WARN_DEG = 20., 26.
+GROUND_TOLERANCE_M = 1e-4
+# Electrical: 5 V logic rails, flight-controller BEC budget and CAN termination.
+LOGIC_KINDS = ("flight_controller", "optical_flow", "rangefinder_laser")
+LOGIC_PREFIXES = ("fc_", "gnss", "rtk_", "compass_", "imu", "uwb_", "rc_elrs")
+LOGIC_RANGE_V, WIDE_RANGE_V = (4.5, 5.5), (4.5, 60.)
+RAIL_VOLTS = re.compile(r"(?<![a-z0-9.])([0-9]+(?:\.[0-9]+)?)v([0-9])?(?![a-z0-9])")
+VOLT_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+PACK_VOLTS = re.compile(r"([0-9]+(?:\.[0-9]+)?) V\b")
+DATA_SCHEMES = ("uart", "serial", "i2c", "spi", "can", "usb")
+BEC_BUSES = ("uart", "i2c", "can", "spi", "usb")
+BEC_VOLTS, BEC_LIMIT_A, BEC_WARN_A = 5., 3., 2.2
+BEC_HINT = "Insert a 5 V BEC / step-down regulator between the HV rail and the 5 V logic device."
 
 
 # Catalog kinds are classified by family prefix so added catalog parts join the rules without code changes.
@@ -201,6 +225,184 @@ def clearance_rule(rig, definitions, events):
                                overlap_count=sum(v["code"] == "DRC_PART_OVERLAP" for v in found))
 
 
+def primitive_volume(prim):
+    """(volume m^3, centre) of one catalog primitive; None for shapes that displace no modeled volume."""
+    op = prim["op"]
+    if op in ("box", "cyl", "sphere", "cone"):
+        center = prim["pos_m"]
+    if op == "box":
+        size = prim["size_m"]
+        volume = size[0] * size[1] * size[2]
+    elif op == "cyl":
+        volume = math.pi * prim["radius_m"] * prim["radius_m"] * prim["height_m"]
+    elif op == "sphere":
+        r = prim["radius_m"]
+        volume = 4. / 3. * math.pi * r * r * r
+    elif op == "cone":
+        a, b = prim["r0_m"], prim["r1_m"]
+        volume = math.pi * prim["height_m"] * (a * a + a * b + b * b) / 3.
+    elif op == "rod":
+        start, end = prim["from_m"], prim["to_m"]
+        d = [end[i] - start[i] for i in range(3)]
+        length = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        volume = math.pi * prim["radius_m"] * prim["radius_m"] * length
+        center = [(start[i] + end[i]) / 2. for i in range(3)]
+    else:
+        return None
+    return volume, center
+
+
+def buoyancy_center(rig, chassis_def, definitions):
+    """Center of buoyancy (FLU, m) and its source: explicit rig / chassis value, else the weighted centroid."""
+    for source in (rig, chassis_def):
+        explicit = source.get("buoyancy_center_xyz_m")
+        if explicit is not None:
+            return [float(v) for v in explicit], "explicit"
+    scale = rig["chassis_span_m"] / chassis_def["default_span_m"]
+    total, moment = 0., [0., 0., 0.]
+    placed = [(prim, None) for prim in chassis_def.get("primitives") or ()]
+    for p in rig["parts"]:
+        placed.extend((prim, p) for prim in spec(p, definitions).get("primitives") or ())
+    for prim, p in placed:
+        shape = primitive_volume(prim)
+        if shape is None:
+            continue
+        volume, center = shape
+        weight = volume * (BUOYANT_WEIGHT if prim.get("material") in BUOYANT_MATERIALS else DENSE_WEIGHT)
+        if p is None:
+            weight = weight * scale * scale * scale
+            point = [c * scale for c in center]
+        else:
+            rows = rotation_rows(p["mount_rpy_deg"])
+            point = [rows[i][0] * center[0] + rows[i][1] * center[1] + rows[i][2] * center[2] + p["mount_xyz_m"][i]
+                     for i in range(3)]
+        total += weight
+        for i in range(3):
+            moment[i] += weight * point[i]
+    if total <= 0.:
+        return [0., 0., 0.], "derived"
+    return [m / total for m in moment], "derived"
+
+
+def target_depth(rig):
+    """Mission depth (m, positive down) from the rig or the cage floor, else None."""
+    explicit = rig.get("target_depth_m")
+    if explicit is not None:
+        return float(explicit)
+    floor = rig["safety_cage"]["bounds_m"]["z"][0]
+    return abs(float(floor)) + 0. if floor < 0 else None
+
+
+def open_air_part(part):
+    kind = part["kind"]
+    return (kind in OPEN_AIR_KINDS or kind.startswith(OPEN_AIR_PREFIXES)) and part.get("enclosure") != "pressure_housing"
+
+
+def part_max_depth(part, definitions):
+    """Rated depth (m) of a mounted part: explicit, from a `depth_pressure_<N>bar` slug, 0 for open-air, or None."""
+    for source in (part, spec(part, definitions)):
+        rated = source.get("max_depth_m")
+        if rated is not None:
+            return float(rated)
+    match = DEPTH_SLUG.search(part["kind"])
+    if match:
+        return int(match.group(1)) * 10.
+    return 0. if open_air_part(part) else None
+
+
+def hydrostatic_checks(rig, definitions, budget, chassis_def, metrics):
+    found = []
+    cb, source = buoyancy_center(rig, chassis_def, definitions)
+    metrics.update(cb_xyz_m=[r4(v) for v in cb], cb_source=source)
+    if chassis_def["domain"] != "subsurface":
+        return found
+    dz = r1((cb[2] - budget["cog_xyz_m"][2]) * 1000)
+    metrics["metacentric_dz_mm"] = dz
+    if dz < 0:
+        found.append(violation("mass_cog_thrust", "DRC_BUOYANCY_INVERTED", "error", None, None,
+                               "Center of buoyancy below center of gravity",
+                               f"Center of buoyancy sits {-dz:g} mm below the center of gravity; the vehicle "
+                               "rolls inverted when submerged.",
+                               "Move dense parts (batteries, housings) lower or add buoyancy foam above the CoG.",
+                               metacentric_dz_mm=dz))
+    elif dz < METACENTRIC_WARN_MM and source == "explicit":
+        # A derived centroid cannot see internal ballast, so only a stated CB is held to the righting margin.
+        found.append(violation("mass_cog_thrust", "DRC_BUOYANCY_MARGIN_LOW", "warn", None, None,
+                               "Low righting margin (CB - CG)",
+                               f"Center of buoyancy is only {dz:g} mm above the center of gravity "
+                               f"(margin {METACENTRIC_WARN_MM:g} mm).",
+                               "Lower heavy parts or raise buoyancy to widen the CB - CG separation.",
+                               metacentric_dz_mm=dz))
+    net = rig.get("net_buoyancy_n")
+    if net is None and rig.get("displaced_volume_l") is not None:
+        net = (float(rig["displaced_volume_l"]) / 1000. * SEAWATER_KG_M3 * GRAVITY_MPS2
+               - budget["total_mass_g"] / 1000. * GRAVITY_MPS2)
+    if net is not None:
+        net = r1(net)
+        metrics["net_buoyancy_n"] = net
+        low, high = TRIM_WARN_N
+        if net < low or net > high:
+            hard_low, hard_high = TRIM_ERROR_N
+            severity = "error" if net < hard_low or net > hard_high else "warn"
+            state = "sinks" if net < 0 else "floats"
+            found.append(violation("mass_cog_thrust", "DRC_BUOYANCY_TRIM", severity, None, None,
+                                   "Submerged buoyancy out of trim",
+                                   f"Net buoyancy {net:g} N: the vehicle {state} outside the {low:g} to {high:g} N "
+                                   "trim band the thrusters and ballast can hold.",
+                                   "Add or remove trim weight / foam until net buoyancy is slightly positive.",
+                                   net_buoyancy_n=net))
+    depth = target_depth(rig)
+    metrics["target_depth_m"] = depth
+    for p in rig["parts"]:
+        rated = part_max_depth(p, definitions)
+        if rated is None:
+            continue
+        if rated == 0. and open_air_part(p):
+            found.append(violation("mass_cog_thrust", "DRC_DEPTH_RATING_EXCEEDED", "error", p["part_id"], None,
+                                   "Open-air sensor on a submerged hull",
+                                   f"{p['part_id']} ({p['kind']}) is an unsealed open-air sensor mounted on the "
+                                   f"submerged {rig['chassis']} hull.",
+                                   "Remove the open-air sensor or fit a pressure-rated subsea equivalent.",
+                                   target_depth_m=depth, rated_depth_m=rated))
+        elif depth is not None and rated < depth:
+            found.append(violation("mass_cog_thrust", "DRC_DEPTH_RATING_EXCEEDED", "error", p["part_id"], None,
+                                   "Part depth rating exceeded",
+                                   f"{p['part_id']} is rated to {rated:g} m but the mission reaches {depth:g} m.",
+                                   "Fit a part rated below the mission depth or raise the cage floor.",
+                                   target_depth_m=depth, rated_depth_m=rated))
+    return found
+
+
+def ground_checks(rig, definitions, budget, chassis_def, metrics):
+    found = []
+    bounds = chassis_def["bounds_m"]
+    scale = rig["chassis_span_m"] / chassis_def["default_span_m"]
+    ground_z = bounds[0][2]
+    half_track = (bounds[1][1] - bounds[0][1]) / 2. * scale
+    height = max(budget["cog_xyz_m"][2] - ground_z, .01)
+    ssf = round(half_track / height, 3) + 0.
+    tipover = r1(math.atan(half_track / height) * (180. / math.pi))
+    metrics.update(ssf=ssf, tipover_angle_deg=tipover)
+    if tipover < TIPOVER_WARN_DEG:
+        found.append(violation("mass_cog_thrust", "DRC_UGV_ROLLOVER_RISK",
+                               "error" if tipover < TIPOVER_ERROR_DEG else "warn", None, None,
+                               "Static rollover risk",
+                               f"Static stability factor {ssf:g} gives a {tipover:g} deg tip-over angle "
+                               f"(margin {TIPOVER_WARN_DEG:g} deg).",
+                               "Lower heavy parts or widen the track to raise the tip-over angle.",
+                               ssf=ssf, tipover_angle_deg=tipover))
+    for p in rig["parts"]:
+        bottom = aabb(p, definitions)[0][2]
+        if bottom < ground_z - GROUND_TOLERANCE_M:
+            mm = r1((ground_z - bottom) * 1000)
+            found.append(violation("mass_cog_thrust", "DRC_GROUND_CLEARANCE", "error", p["part_id"], None,
+                                   "Part below the ground contact plane",
+                                   f"{p['part_id']} protrudes {mm:g} mm below the wheel / track ground contact plane.",
+                                   "Raise the mount above the ground plane or move it inside the chassis.",
+                                   protrusion_mm=mm))
+    return found
+
+
 def balance_rule(rig, definitions, budget, events):
     found = []
     for e in events:
@@ -217,7 +419,179 @@ def balance_rule(rig, definitions, budget, events):
     margin = "no vertical lift" if ratio is None else f"thrust/weight {ratio:.2f}"
     detail = (f"Total {metrics['total_mass_g']:g} g, {margin}, CoG XY offset {metrics['cog_offset_mm']:g} mm "
               f"within {metrics['cog_limit_mm']:g} mm.")
+    chassis_def = definitions["chassis_defs"][rig["chassis"]]
+    domain = chassis_def.get("domain")
+    if domain in ("surface", "subsurface"):
+        found.extend(hydrostatic_checks(rig, definitions, budget, chassis_def, metrics))
+    elif domain == "ground":
+        found.extend(ground_checks(rig, definitions, budget, chassis_def, metrics))
     return found, detail, metrics
+
+
+def binding_parts(binding):
+    """(scheme, endpoint, query fields) of a wiring URI, lower-cased."""
+    scheme, sep, rest = (binding or "").lower().partition("://")
+    if not sep:
+        return None, scheme, {}
+    endpoint, _, query = rest.partition("?")
+    fields = {}
+    for pair in query.split("&"):
+        key, _, value = pair.partition("=")
+        if key:
+            fields[key] = value
+    return scheme, endpoint, fields
+
+
+def binding_voltage(binding):
+    """Rail voltage named by a binding (`power://24v`, `power://3v3`, `?v=24`, `?voltage=48`), or None."""
+    scheme, endpoint, fields = binding_parts(binding)
+    for key in ("v", "voltage"):
+        value = fields.get(key)
+        if value is not None and VOLT_NUMBER.fullmatch(value):
+            return float(value)
+    if scheme in ("power", "smbus"):
+        match = RAIL_VOLTS.search(endpoint)
+        if match:
+            return float(match.group(1)) + (int(match.group(2)) / 10. if match.group(2) else 0.)
+    return None
+
+
+def is_battery(part, definitions=None):
+    return part["kind"].startswith("battery")
+
+
+def pack_voltage(part, definitions):
+    """Nominal pack voltage: explicit `nominal_voltage_v`, else the leading `<N> V` of the catalog description."""
+    row = spec(part, definitions)
+    for source in (part, row):
+        volts = source.get("nominal_voltage_v")
+        if volts is not None:
+            return float(volts)
+    match = PACK_VOLTS.match(row.get("description") or "")
+    return float(match.group(1)) if match else None
+
+
+def is_logic_level(part):
+    kind = part["kind"]
+    return kind in LOGIC_KINDS or kind.startswith(LOGIC_PREFIXES)
+
+
+def voltage_range(part, definitions):
+    for source in (part, spec(part, definitions)):
+        rated = source.get("voltage_range_v")
+        if rated is not None:
+            return float(rated[0]), float(rated[1])
+    return LOGIC_RANGE_V if is_logic_level(part) else WIDE_RANGE_V
+
+
+def voltage_violation(consumer, supplier, supply, rated, part_id, other):
+    low, high = rated
+    hint = (BEC_HINT if supply > high and high <= LOGIC_RANGE_V[1] else
+            f"Feed {consumer} from a rail inside its rated {low:g}-{high:g} V input.")
+    return violation("bus_port_conflict", "DRC_VOLTAGE_MISMATCH", "error", part_id, other,
+                     "Supply voltage outside the rated input",
+                     f"{supplier} feeds {supply:g} V into {consumer}, rated {low:g}-{high:g} V.", hint,
+                     supply_v=supply, max_rated_v=high)
+
+
+def voltage_checks(rig, definitions):
+    found = []
+    by_id = {p["part_id"]: p for p in rig["parts"]}
+    for p in rig["parts"]:
+        host = by_id.get(p["connected_to"])
+        if is_battery(p, definitions):
+            if host is None:
+                continue
+            scheme = binding_parts(p["binding"])[0]
+            supply = binding_voltage(p["binding"])
+            if supply is None and scheme in DATA_SCHEMES:
+                supply = pack_voltage(p, definitions)
+            if supply is None:
+                continue
+            rated = voltage_range(host, definitions)
+            if supply < rated[0] or supply > rated[1]:
+                found.append(voltage_violation(host["part_id"], p["part_id"], supply, rated, p["part_id"],
+                                               host["part_id"]))
+            continue
+        supply = p.get("supply_voltage_v")
+        supply = binding_voltage(p["binding"]) if supply is None else float(supply)
+        if supply is None:
+            continue
+        rated = voltage_range(p, definitions)
+        if supply < rated[0] or supply > rated[1]:
+            source = p["connected_to"] or "The supply rail"
+            found.append(voltage_violation(p["part_id"], source, supply, rated, p["part_id"], p["connected_to"]))
+    return found
+
+
+def self_powered(part, definitions):
+    """Batteries, ESCs, PDBs, power-bus loads and port-providing hosts bring their own supply."""
+    row = spec(part, definitions)
+    kind = part["kind"]
+    return (is_battery(part, definitions) or "esc" in kind or "pdb" in kind or row["bus_kind"] == "power"
+            or bool(row["ports_provided"]))
+
+
+def peripheral_bus(part, definitions):
+    scheme = binding_parts(part["binding"])[0] or ""
+    bus = {"serial": "uart", "smbus": "power"}.get(scheme, scheme)
+    if bus not in ("uart", "can", "spi", "i2c", "csi", "eth", "usb", "power"):
+        bus = spec(part, definitions)["bus_kind"]
+    return bus
+
+
+def bec_checks(rig, definitions):
+    found, worst = [], 0.
+    for host in rig["parts"]:
+        if not (is_fc_or_imu(host, definitions) and spec(host, definitions)["ports_provided"]):
+            continue
+        load, count = 0., 0
+        for p in rig["parts"]:
+            if p["connected_to"] != host["part_id"] or self_powered(p, definitions):
+                continue
+            if peripheral_bus(p, definitions) not in BEC_BUSES:
+                continue
+            load += p.get("power_w", spec(p, definitions)["power_w"])
+            count += 1
+        current = round(load / BEC_VOLTS, 2) + 0.
+        worst = max(worst, current)
+        limit = host.get("bec_limit_a")
+        if limit is None:
+            limit = spec(host, definitions).get("bec_limit_a")
+        limit = BEC_LIMIT_A if limit is None else float(limit)
+        if current > limit or current > BEC_WARN_A:
+            watts = round(load, 2) + 0.
+            found.append(violation("bus_port_conflict", "DRC_BEC_OVERCURRENT",
+                                   "error" if current > limit else "warn", host["part_id"], None,
+                                   "Flight-controller 5 V BEC overloaded" if current > limit else
+                                   "Flight-controller 5 V BEC near its limit",
+                                   f"{host['part_id']} powers {count} peripheral(s) at {watts:g} W from its 5 V "
+                                   f"BEC: {current:g} A against a {limit:g} A limit (margin {BEC_WARN_A:g} A).",
+                                   "Power heavy peripherals from a separate 5 V BEC or the PDB instead of the "
+                                   "flight-controller rail.", bec_current_a=current, bec_limit_a=limit))
+    return found, worst
+
+
+def can_checks(rig, definitions):
+    found = []
+    on_can = [p for p in rig["parts"] if binding_parts(p["binding"])[0] == "can"]
+    if len(on_can) < 2:
+        return found
+    hint = "Multi-drop CAN bus has termination disabled; fit 120-ohm terminators at both bus ends."
+    if rig.get("can_terminated") is False:
+        found.append(violation("bus_port_conflict", "DRC_CAN_TERMINATION", "warn", None, None,
+                               "CAN bus termination disabled",
+                               f"{len(on_can)} CAN nodes share a bus with termination disabled.", hint,
+                               can_node_count=len(on_can)))
+        return found
+    hosts = {p["connected_to"] for p in on_can}
+    for p in rig["parts"]:
+        if p["part_id"] in hosts and p.get("can_terminated") is False:
+            found.append(violation("bus_port_conflict", "DRC_CAN_TERMINATION", "warn", p["part_id"], None,
+                                   "CAN bus termination disabled",
+                                   f"{p['part_id']} hosts a {len(on_can)}-node CAN bus with termination disabled.",
+                                   hint, can_node_count=len(on_can)))
+    return found
 
 
 def ports_rule(rig, definitions, events):
@@ -235,9 +609,14 @@ def ports_rule(rig, definitions, events):
                                "Host bus capacity exceeded" if code == "DRC_PORT_EXHAUSTED" else "Port or address collision",
                                c["detail"], "Move one device to a free port, address or bus.",
                                conflict_kind=c["kind"]))
+    found.extend(voltage_checks(rig, definitions))
+    bec, max_bec = bec_checks(rig, definitions)
+    found.extend(bec)
+    found.extend(can_checks(rig, definitions))
     detail = "Wiring fits host ports with no UART, I2C or URI collision."
     return found, detail, dict(conflict_count=len(conflicts),
-                               unwired_count=sum(v["code"] == "DRC_UNWIRED_SENSOR" for v in found))
+                               unwired_count=sum(v["code"] == "DRC_UNWIRED_SENSOR" for v in found),
+                               max_bec_current_a=max_bec)
 
 
 def mount_limit(rig):
