@@ -862,15 +862,20 @@ export function drcPanelHtml(drc, o = {}) {
 }
 
 // Zero-authoring import: rebuild the 3D rig from a .params backup, or from the file just audited.
-export function reconstructHtml(lastParam = '') {
+// `presets` ({id, label, filename, tone, expect, title}) add 1-click sample backups below it.
+export function reconstructHtml(lastParam = '', presets = []) {
   const last = typeof lastParam === 'string' && lastParam.trim() ? lastParam.trim() : '';
+  const rows = Array.isArray(presets) ? presets.filter((x) => x && typeof x.id === 'string' && typeof x.label === 'string') : [];
+  const tone = (x) => (['pass', 'warn', 'fail'].includes(x.tone) ? x.tone : 'warn');
   return `<div class="qrecon" role="group" aria-label="Reconstruct 3D rig from FC parameters">
       <button type="button" class="hbtn" data-act="reconstructPick" title="Rebuild chassis, board rotation, GNSS lever arms, UART ports and geofence from a QGC .params or Mission Planner .param backup">${ICON.ghost}<span>Reconstruct 3D Rig from .params</span></button>
       ${last ? `<button type="button" class="hbtn" data-act="reconstructLast" title="Rebuild the 3D rig from ${esc(last)}">${ICON.ghost}<span>Reconstruct 3D Rig from ${esc(clip(last, 26))}</span></button>` : ''}
+      ${rows.length ? `<div class="qpresets" role="group" aria-label="1-click parameter presets"><span class="qph">1-click presets</span>${rows.map((x) =>
+        `<button type="button" class="qpreset ${tone(x)}" data-preset="${esc(x.id)}" title="${esc(x.title || x.label)}"><b>${esc(x.label)}</b><small>${esc(x.filename || '')}${x.expect ? ' · ' + esc(x.expect) : ''}</small></button>`).join('')}</div>` : ''}
     </div>`;
 }
 
-// o: { open: {rev, qgc, bench}, layers, inspect, guideOpen, busy, copiedKey, exports, lastParam }
+// o: { open: {rev, qgc, bench}, layers, inspect, guideOpen, busy, copiedKey, exports, lastParam, presets }
 export function signoffPanelHtml(so, rev, qgc, bench, o = {}) {
   const open = o.open || {};
   const L = o.layers || {};
@@ -906,7 +911,7 @@ export function signoffPanelHtml(so, rev, qgc, bench, o = {}) {
       ${qgc.rebootRequired ? `<div class="qsum"><span class="rbt">[REBOOT]</span><span>${qgc.rebootCount} parameter${qgc.rebootCount === 1 ? '' : 's'} take effect only after an FC reboot in QGC.</span></div>` : ''}
       ${table}${uart}${alert}
       <button type="button" class="qsafe" data-act="patch" title="${qgc.patch ? `Download ${esc(qgc.patch.filename)}` : 'Download the rig-derived parameter file for this stack'}">${ICON.download}<span>Safe Patch (.params/.param)</span></button>
-      ${reconstructHtml(o.lastParam)}
+      ${reconstructHtml(o.lastParam, o.presets)}
       ${exportsRow}
       ${guide}`;
   // 3 — bench sheet + client-only checkboxes

@@ -2,12 +2,15 @@
 //
 // A static export (scripts/export_studio_demo.py) marks index.html with
 // <meta name="musubi-static-demo" content="demo-bundle.json">. The same UI then reads
-// every answer from that bundle, precomputed by the real Studio store, and talks to
-// no server at all: no stream, no uploads, nothing leaves the page.
+// the bundled runs from that file, precomputed by the real Studio store, and analyses
+// anything the visitor drops (.params / .param backups, flight logs, presets) with
+// client_reconstruct.js in this page's memory: no server, no stream, no upload.
+
+import * as client from './client_reconstruct.js';
 
 const ROOT = '/api/v1/';
 const STATIC_SRC = document.querySelector('meta[name="musubi-static-demo"]')?.getAttribute('content') || '';
-export const STATIC_DEMO_NOTICE = 'Static browser demo (synthetic runs). Run locally with musubi_bench.cli to drop logs or connect MCP.';
+export const STATIC_DEMO_NOTICE = 'Static browser demo: bundled runs are synthetic; dropped .params / .param backups and flight logs are analysed 100% locally in browser memory with no upload (egress=0).';
 
 async function req(path, opts = {}) {
   const r = await fetch(ROOT + path, { cache: 'no-store', ...opts });
@@ -54,23 +57,30 @@ const serverApi = {
   },
 };
 
-// Answers from the precomputed bundle. Run selection and sample loading are replayed
-// client-side over the store's own outputs; nothing here recomputes a verdict.
+// Bundled runs come from the precomputed bundle; everything the visitor adds (reconstructions,
+// audits, decoded logs, field notes) is computed by client_reconstruct.js and kept in this tab.
+// After the one bundle request nothing is fetched, streamed or sent anywhere.
 function staticApi(src) {
   let bundle = null;
   let view = null;
+  // runs: this tab's runs by id; current: the last composed rig's run (the server's rig.json);
+  // floats: per rebuilt rig, which cage limits came from parameters (printed as floats on export).
+  const local = { runs: new Map(), current: null, floats: new Map() };
   const load = () => {
     bundle ||= fetch(src, { cache: 'no-cache', credentials: 'same-origin' }).then(async (r) => {
       if (!r.ok) throw new Error(`Demo bundle unavailable (${r.status})`);
       const b = await r.json();
       const s = b.state;
       view = { runs: s.runs, active: s.active_run_id, compare: s.compare_run_id, revision: s.revision };
+      local.current = s.active_run;
       return b;
     });
     return bundle;
   };
   const sampleOf = (b, runId) => Object.values(b.sample_runs || {}).find((x) => x.entry.run_id === runId) || null;
-  const runOf = (b, runId) => b.runs?.[runId] || sampleOf(b, runId)?.run || null;
+  const runOf = (b, runId) => local.runs.get(runId) || b.runs?.[runId] || sampleOf(b, runId)?.run || null;
+  const catalogOf = (b) => b.state.asset_catalog;
+  const listed = (runId) => view.runs.some((r) => r.run_id === runId);
   const compareOf = (b, runId) => {
     const run = runId ? runOf(b, runId) : null;
     if (!run) return null;
@@ -78,21 +88,56 @@ function staticApi(src) {
   };
   const compose = (b) => {
     const s = b.state;
-    const initial = view.active === s.active_run_id && view.compare === s.compare_run_id;
+    const initial = view.active === s.active_run_id && view.compare === s.compare_run_id && !local.runs.has(view.active);
     return structuredClone({
       ...s, revision: view.revision, runs: view.runs, active_run_id: view.active, compare_run_id: view.compare,
       active_run: initial ? s.active_run : runOf(b, view.active),
       compare_run: initial ? s.compare_run : compareOf(b, view.compare),
     });
   };
-  const refuse = async () => { throw new Error(STATIC_DEMO_NOTICE); };
+  // Every rig id this tab knows, so a rebuilt rig never reuses one.
+  const knownRig = (b) => (rigId) => view.runs.some((r) => r.rig_id === rigId || runOf(b, r.run_id)?.rig?.rig_id === rigId);
+  // The parent revision of a rig and the newest run that carried it (studio_store._get / _parent_rig).
+  const lineage = (b, rig) => {
+    const parent = rig?.parent_rig_id;
+    if (!parent) return { parentRig: null, before: null };
+    for (const entry of view.runs) {
+      const run = runOf(b, entry.run_id);
+      if (run?.rig?.rig_id === parent) return { parentRig: run.rig, before: run };
+    }
+    return { parentRig: null, before: null };
+  };
+  const record = (b, run, { composed = false } = {}) => {
+    local.runs.set(run.run_id, run);
+    if (composed) local.current = run;
+    if (run.reconstruction?.cage_source) local.floats.set(run.rig.rig_id, run.reconstruction.cage_source);
+    view = { runs: [client.runEntry(run), ...view.runs.filter((r) => r.run_id !== run.run_id)], active: run.run_id, compare: null, revision: view.revision + 1 };
+    return compose(b);
+  };
+  const reconstruct = (b, paramText, filename) => {
+    const out = client.reconstructRigClient(paramText, filename || 'fc.params', catalogOf(b), local.current, { knownRig: knownRig(b) });
+    return { ...record(b, out.run, { composed: true }), reconstruction: out.reconstruction };
+  };
+  const audit = (b, paramText, runId) => {
+    const run = runOf(b, runId || view.active);
+    if (!run || !listed(run.run_id)) throw new Error('unknown run_id');
+    const out = client.auditRunClient(paramText, run, catalogOf(b), lineage(b, run.rig));
+    return { ...record(b, out.run), ...out.result };
+  };
+  // A bundled brief with the tab's field notes spliced in where the Studio prints them.
+  const withNotes = (found, run) => {
+    const notes = run.field_notes || [];
+    if (!notes.length) return found;
+    const rows = ['## Builder field notes', ...notes.map((n) => `- ${client.pyFixed(n.t_s, 3)} s · ${n.part_id || 'rig'} · ${n.author} · ${n.text}`)];
+    return { ...found, markdown: found.markdown.replace('\n\n## Mounted parts', '\n\n' + rows.join('\n\n') + '\n\n## Mounted parts') };
+  };
   return {
     staticDemo: true,
     meta: async () => structuredClone((await load()).meta),
     state: async () => compose(await load()),
     async select(runId, compareId) {
       const b = await load();
-      if (!runOf(b, runId) || !view.runs.some((r) => r.run_id === runId)) throw new Error('unknown run_id');
+      if (!runOf(b, runId) || !listed(runId)) throw new Error('unknown run_id');
       const compare = compareId ?? null;
       if (compare !== null && !runOf(b, compare)) throw new Error('unknown run_id');
       view = { ...view, active: runId, compare, revision: view.revision + 1 };
@@ -107,24 +152,59 @@ function staticApi(src) {
     },
     async brief(q) {
       const b = await load();
+      const run = runOf(b, q.run_id);
       const key = q.event_id ? 'event:' + q.event_id : q.part_id ? 'part:' + q.part_id : '';
       const found = b.briefs?.[q.run_id]?.[key];
-      if (!found) throw new Error('Brief unavailable in the static demo');
-      return structuredClone(found);
+      if (found) return structuredClone(run ? withNotes(found, run) : found);
+      if (!run || !local.runs.has(q.run_id)) throw new Error('Brief unavailable in the static demo');
+      return client.brief(run, { partId: q.part_id || null, eventId: q.event_id || null, cageFloats: local.floats.get(run.rig.rig_id) || null });
     },
     async rigExport(target, runId) {
       const b = await load();
-      const found = b.rig_exports?.[runId || view.active]?.[target];
-      if (!found) throw new Error('unknown export target');
-      if (found.error) throw new Error(found.error);
-      return structuredClone(found);
+      const id = runId || view.active;
+      const found = b.rig_exports?.[id]?.[target];
+      if (found) {
+        if (found.error) throw new Error(found.error);
+        return structuredClone(found);
+      }
+      const run = local.runs.get(id);
+      if (!run) throw new Error('unknown export target');
+      const prevRig = String(target).endsWith('_patch') ? lineage(b, run.rig).parentRig : null;
+      return client.exportRigConfig(run.rig, target, catalogOf(b), { prevRig, floats: local.floats.get(run.rig.rig_id) || null });
     },
-    drop: refuse,
-    addNote: refuse,
-    paramAudit: refuse,
-    rigReconstruct: refuse,
+    // Parameter backups rebuild the bundled / capture rigs and are audited against a builder's own rig;
+    // logs are decoded here (embedded parameters rebuild the rig and carry its trajectory).
+    async drop(file) {
+      const b = await load();
+      const name = String(file?.name || '');
+      if (/\.(param|params)$/i.test(name)) {
+        if (file.size > 1024 * 1024) throw new Error('parameter file exceeds 1 MiB');
+        const text = await file.text();
+        const active = runOf(b, view.active);
+        return ['studio', 'log'].includes(active?.rig?.authored_by) ? reconstruct(b, text, name) : audit(b, text, view.active);
+      }
+      const out = client.logRunClient(await file.arrayBuffer(), name || 'capture.log', catalogOf(b), local.current, { knownRig: knownRig(b) });
+      return record(b, out.run, { composed: !!out.reconstruction });
+    },
+    async addNote(runId, text, t_s, partId) {
+      const b = await load();
+      const run = runOf(b, runId);
+      if (!run || !listed(runId)) throw new Error('unknown run_id');
+      if (typeof text !== 'string' || !text.trim() || text.length > 1024) throw new Error('invalid builder note');
+      if (typeof t_s !== 'number' || !Number.isFinite(t_s) || t_s < 0) throw new Error('invalid builder note');
+      if (partId != null && !run.rig.parts.some((p) => p.part_id === partId)) throw new Error('unknown note part');
+      const copy = local.runs.get(runId) || structuredClone(run);
+      copy.field_notes = [...(copy.field_notes || []), {
+        note_id: `note-${(copy.field_notes || []).length + 1}`, t_s, part_id: partId ?? null, text, author: 'builder', created_at_ms: Date.now(),
+      }];
+      local.runs.set(runId, copy);
+      view = { ...view, revision: view.revision + 1 };
+      return compose(b);
+    },
+    paramAudit: async (paramText, runId) => audit(await load(), paramText, runId),
+    rigReconstruct: async (paramText, filename) => reconstruct(await load(), paramText, filename),
     stream(onState, onStatus) {
-      onStatus(true); // nothing to stream: the bundle is the whole session
+      onStatus(true); // nothing to stream: the bundle and this tab's own runs are the whole session
       return null;
     },
   };

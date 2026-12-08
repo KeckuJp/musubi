@@ -4,7 +4,8 @@
 A public alpha bundle is one flat directory holding exactly:
 
 * ``musubi-node-<version>[-<platform>].tar.gz``: the ``musubi-node`` binary plus an
-  optional ``LICENSE`` and ``NOTICE``;
+  optional ``LICENSE`` and ``NOTICE``. A ``Windows-*`` platform archive carries
+  ``musubi-node.exe`` instead, and every other archive must not carry a ``.exe``;
 * ``musubi-python-<version>.tar.gz``: ``pyproject.toml`` and the five public Python
   packages under a ``musubi-python-<version>/`` prefix;
 * at most one pure-Python ``musubi_python-<pep440>-py3-none-any.whl``;
@@ -44,7 +45,10 @@ PUBLIC_PACKAGES = ("musubi_py", "musubi_ocean", "musubi_mcp", "musubi_bridges", 
 PYTHON_TOP_FILES = frozenset({"pyproject.toml", "LICENSE", "NOTICE", "PKG-INFO", "README.md", "setup.cfg"})
 EGG_INFO_DIR = "musubi_python.egg-info"
 NODE_BINARY = "musubi-node"
-NODE_MEMBERS = frozenset({NODE_BINARY, "LICENSE", "NOTICE"})
+NODE_BINARY_WINDOWS = "musubi-node.exe"
+NODE_MEMBERS = frozenset({NODE_BINARY, NODE_BINARY_WINDOWS, "LICENSE", "NOTICE"})
+# The platform label of a Windows node archive, e.g. musubi-node-1.2.3-alpha.4-Windows-X64.tar.gz.
+WINDOWS_NODE_ARCHIVE_RE = re.compile(r"-windows-[a-z0-9]+(?:[-_][a-z0-9]+)*\.tar\.gz$", re.IGNORECASE)
 DIST_INFO_FILES = frozenset({"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt"})
 LICENSE_PREFIXES = ("LICENSE", "NOTICE")
 REQUIRED_MCP_TOOLS = ("musubi_run_drc", "musubi_compose_uxv")
@@ -70,8 +74,9 @@ _RESTRICTED_DIGESTS = (
     ("12-6-6", "c175d5385cba89adeb9aeb5f97b0b1bbfc78f815b729eaa1585215fbeecb8c75"),
     ("12-6", "f08c8b7d05602c70c738ce4760cfa865e63bf00988d469a039aaecf80f937764"),
 )
-# Absolute home directories of a build host (POSIX or Windows), on canonical bytes.
-_HOST_PATH_RE = re.compile(rb"/(?:users|home)/[a-z0-9.-]+")
+# Absolute home directories of a build host on canonical bytes: /home/<name>, /Users/<name> and
+# C:\Users\<name> (folded to c:/users/<name>, also behind a \\?\ prefix).
+_HOST_PATH_RE = re.compile(rb"(?:[a-z]:)?/(?:users|home)/[a-z0-9.-]+")
 _CANON = bytes.maketrans(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ_\\", b"abcdefghijklmnopqrstuvwxyz-/")
 
 
@@ -119,6 +124,15 @@ def contains_forbidden_component(data):
 
 def contains_host_path(data):
     return _HOST_PATH_RE.search(canonical(data)) is not None
+
+
+def node_binary_name(archive_name):
+    """The executable a node archive must carry: musubi-node.exe for Windows-*, else musubi-node."""
+    return NODE_BINARY_WINDOWS if WINDOWS_NODE_ARCHIVE_RE.search(archive_name) else NODE_BINARY
+
+
+def _host_is_windows():
+    return os.name == "nt"
 
 
 def _check_name(name, where):
@@ -327,18 +341,24 @@ def _require_packages(files, base, label):
 
 
 def verify_node_archive(path):
+    binary = node_binary_name(path.name)
     files = {}
     for parts, kind, mode, data in iter_members(path):
         where = f"{path.name}!{'/'.join(parts)}"
         if data is not None:
             _scan_content(where, data)
         if kind != "file" or len(parts) != 1 or parts[0] not in NODE_MEMBERS:
-            raise Refusal("UNEXPECTED_NODE_MEMBER", f"{where} is not musubi-node, LICENSE or NOTICE")
+            raise Refusal("UNEXPECTED_NODE_MEMBER", f"{where} is not {binary}, LICENSE or NOTICE")
+        if parts[0] in (NODE_BINARY, NODE_BINARY_WINDOWS) and parts[0] != binary:
+            # A Windows archive runs only musubi-node.exe; a Linux or macOS archive never carries a .exe.
+            platform = "a Windows" if binary == NODE_BINARY_WINDOWS else "a Linux or macOS"
+            raise Refusal("WRONG_NODE_EXECUTABLE", f"{where} does not belong in {platform} archive (expected {binary})")
         files[parts[0]] = mode
-    if NODE_BINARY not in files:
-        raise Refusal("MISSING_NODE_BINARY", f"{path.name} has no {NODE_BINARY}")
-    if not files[NODE_BINARY] & 0o111:
-        raise Refusal("UNEXPECTED_NODE_MEMBER", f"{path.name}!{NODE_BINARY} is not executable")
+    if binary not in files:
+        raise Refusal("MISSING_NODE_BINARY", f"{path.name} has no {binary}")
+    # Windows has no executable bit; a POSIX binary must carry one.
+    if binary == NODE_BINARY and not files[binary] & 0o111:
+        raise Refusal("UNEXPECTED_NODE_MEMBER", f"{path.name}!{binary} is not executable")
     return sorted(files)
 
 
@@ -410,10 +430,11 @@ def verify_contents(dist_dir, inventory, version, guard):
 
 def verify_node_binary_identity(dist_dir, inventory, node_binary):
     expected = Path(node_binary).read_bytes()
+    binary = node_binary_name(inventory["node"])
     for parts, _kind, _mode, data in iter_members(Path(dist_dir) / inventory["node"]):
-        if parts == (NODE_BINARY,) and data == expected:
+        if parts == (binary,) and data == expected:
             return
-    raise Refusal("NODE_BINARY_MISMATCH", f"the archived {NODE_BINARY} differs from {node_binary}")
+    raise Refusal("NODE_BINARY_MISMATCH", f"the archived {binary} differs from {node_binary}")
 
 
 def extract_archive(path, dest):
@@ -535,10 +556,15 @@ def run_smoke_checks(dist_dir, inventory, version, *, qemu_prefix=None, skip_nod
         for folder in (work, home):
             folder.mkdir()
         extract_archive(dist_dir / inventory["node"], root / "node")
+        binary = node_binary_name(inventory["node"])
         if skip_node_exec:
             results["node_exec"] = "skipped (--skip-node-exec)"
         else:
-            smoke_node(root / "node" / NODE_BINARY, qemu_prefix, cwd=work)
+            if not qemu_prefix and (binary == NODE_BINARY_WINDOWS) != _host_is_windows():
+                # musubi-node.exe runs natively only where os.name == "nt"; never pass it unexecuted.
+                host = "a Windows" if binary == NODE_BINARY_WINDOWS else "a Linux or macOS"
+                raise Refusal("SMOKE_NODE_FAILED", f"{binary} needs {host} host, an emulator prefix or --skip-node-exec")
+            smoke_node(root / "node" / binary, qemu_prefix, cwd=work)
             results["node_exec"] = "qemu" if qemu_prefix else "native"
         extract_archive(dist_dir / inventory["python"], root / "python")
         results["python_archive"] = smoke_python(

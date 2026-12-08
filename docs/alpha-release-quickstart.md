@@ -6,7 +6,7 @@ Musubi alpha releases ship prebuilt archives. With them you can run the 3D Musub
 
 | File | Contents |
 |---|---|
-| `musubi-node-<version>-<platform>.tar.gz` | The `musubi-node` binary with `LICENSE` and `NOTICE`. Platforms: `Linux-X64`, `Linux-ARM64` (glibc 2.31 or newer), `macOS-ARM64`. |
+| `musubi-node-<version>-<platform>.tar.gz` | The `musubi-node` binary with `LICENSE` and `NOTICE`. Platforms: `Linux-X64`, `Linux-ARM64` (glibc 2.31 or newer), `macOS-ARM64`, `Windows-X64` (the binary is `musubi-node.exe`). |
 | `musubi-python-<version>.tar.gz` | `pyproject.toml` and the five public packages `musubi_py`, `musubi_ocean`, `musubi_mcp`, `musubi_bridges` and `musubi_bench`. The Studio UI and the UxV catalog are inside `musubi_bench`. |
 | `musubi_python-<pep440>-py3-none-any.whl` | The same five packages as a pure-Python wheel, with the `musubi-studio`, `musubi-bench`, `musubi-mcp` and `musubi-bridge` commands. |
 | `SHA256SUMS.txt` | The SHA-256 digest of every archive. |
@@ -39,7 +39,7 @@ Studio serves on `127.0.0.1:8765` and opens the curated sample runs. The same co
 uvx --from "$WHEEL" musubi-studio --studio-dir "$HOME/.musubi-studio" --drc --json
 ```
 
-Connect Claude Code or Codex to the 16-tool MCP server over stdio:
+Connect Claude Code or Codex to the 17-tool MCP server over stdio:
 
 ```sh
 claude mcp add --transport stdio musubi -- uvx --from "$WHEEL" musubi-mcp --studio-dir "$HOME/.musubi-studio"
@@ -71,6 +71,20 @@ Smoke-check the node over stdio. It answers one JSON line with `"ok":true` and `
 ```sh
 echo '{"op":"health"}' | ./musubi-node --stdio --node-id local
 ```
+
+On Windows, use PowerShell. `shasum` is not built in, so compare each digest with its line in `SHA256SUMS.txt` (`certutil -hashfile <file> SHA256` prints the same digest), then unpack with the built-in `tar` and run `musubi-node.exe`:
+
+```powershell
+Get-FileHash musubi-node-<version>-Windows-X64.tar.gz, musubi-python-<version>.tar.gz -Algorithm SHA256
+Get-Content SHA256SUMS.txt
+mkdir musubi
+tar -xzf musubi-node-<version>-Windows-X64.tar.gz -C musubi
+tar -xzf musubi-python-<version>.tar.gz -C musubi
+cd musubi
+'{"op":"health"}' | .\musubi-node.exe --stdio --node-id local
+```
+
+`Get-FileHash` prints upper-case hex and `SHA256SUMS.txt` lower case; the digits must match. Option A works the same way on Windows: `uvx --from (Resolve-Path musubi_python-*-py3-none-any.whl) musubi-studio --studio-dir "$HOME\.musubi-studio" --open-browser`.
 
 Launch Studio from the unpacked Python bundle:
 

@@ -1,11 +1,11 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "448bd8901466b320ca7214a476eb3713d6321512",
-  "payloadGitTreeOid": "228988dd558da373ef81eeda8d21c4cf14957862",
-  "payloadTreeDigest": "sha256:b578e4c5bc672175511627ea4f23f673b90b930185d4cf621814de5f5a02a43b",
+  "payloadCommit": "f8f54dc4e3feccb46204a724cef27e36976229de",
+  "payloadGitTreeOid": "977870bcabf5764edab91dd99373b73fdc4fdd75",
+  "payloadTreeDigest": "sha256:9b77d1743cfdd683f2e406613988125d4dd2bdee56cdeff938e04446995efc8d",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1573,
+  "fileCount": 1575,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -49,7 +49,7 @@
     },
     {
       "path": "Cargo.lock",
-      "contentDigest": "sha256:19fc65f6401dbe95b74885a1f469ef6b932ab72b179d3d3f1a599f3a3b5f042a",
+      "contentDigest": "sha256:2b5dcb1816fe19cb666e54ce7b6dedac928622bb21b5f2f84bd46c80eca863a2",
       "mode": "100644"
     },
     {
@@ -69,7 +69,7 @@
     },
     {
       "path": "README.md",
-      "contentDigest": "sha256:9f2d155c98d33eaff70740c8d40c0dc88c91715b9ed5fa8b4ed0df446aa863ac",
+      "contentDigest": "sha256:b278296fbff0d59bd22565381c960c6f198cb7757e4c963306b24dfa1cacbc39",
       "mode": "100644"
     },
     {
@@ -1654,7 +1654,7 @@
     },
     {
       "path": "docs/alpha-release-quickstart.md",
-      "contentDigest": "sha256:cfe132f795470101b361c069fbd9e5f6d9374c5d00baf8c5bcf8a04e8006b361",
+      "contentDigest": "sha256:da7ef338deee142cac84f78ea348163fc281458cd2aa8b270a183f8fb8d2adb5",
       "mode": "100644"
     },
     {
@@ -1679,7 +1679,7 @@
     },
     {
       "path": "docs/mcp-server.md",
-      "contentDigest": "sha256:2a7e87fe7418a7ed25290ea9e3798e3ec2d5834f11fa78de09b6d984b7964cd2",
+      "contentDigest": "sha256:46c1611fd5f3524ae229aa6956f89551a295733b1854c93ace32e60e75871b6f",
       "mode": "100644"
     },
     {
@@ -5074,7 +5074,7 @@
     },
     {
       "path": "python/musubi_bench/drc.py",
-      "contentDigest": "sha256:2a2f490e0d94a17d0a2e7f7d71dcaad9a6cf23b5653117b4dc61494ece43bfc6",
+      "contentDigest": "sha256:84ae51ecfa8fb6ac6138d8308d0d32227edd29cd9e093a8be42a55e61de37502",
       "mode": "100644"
     },
     {
@@ -5099,7 +5099,7 @@
     },
     {
       "path": "python/musubi_bench/log_xray.py",
-      "contentDigest": "sha256:605a988ab2356a85920d6775310ca5c6e17a94274727afaadace20a20b298627",
+      "contentDigest": "sha256:9b2dd77eef7ad8bed91eae007aea1800ae71ef38fd2fddbf5c85a348324fe59d",
       "mode": "100644"
     },
     {
@@ -5124,7 +5124,7 @@
     },
     {
       "path": "python/musubi_bench/rig_reconstruct.py",
-      "contentDigest": "sha256:9bcb64e59afda8f7a9aad3135583f4e9ef6a6165a614b3dabcd407774a29398d",
+      "contentDigest": "sha256:858735487601dba3ef5c9c243d651f93942a001da866a1d37046535f2406c141",
       "mode": "100644"
     },
     {
@@ -5159,7 +5159,7 @@
     },
     {
       "path": "python/musubi_bench/studio_replay.py",
-      "contentDigest": "sha256:536fa6f1c6e58b5abf1bd2a2f3d2cb85f824b42a8b80f71678a27b11bebe19fc",
+      "contentDigest": "sha256:2c7ede86f8ac14f85a8a7ed22abd809c488cbe3939b2efb4be5bcacc6e9a299e",
       "mode": "100644"
     },
     {
@@ -5179,12 +5179,17 @@
     },
     {
       "path": "python/musubi_bench/ui/api.js",
-      "contentDigest": "sha256:54329c06b863f60925dcf61bef15234c57656418dfaa98edeba273c424e64641",
+      "contentDigest": "sha256:876499e0e893832b62fef7995c8f434206450400a808ee26b85bff962e22bd7f",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bench/ui/camera.js",
       "contentDigest": "sha256:e22575b1705f93c1a4308a91365513a7677a8900d9d504865c9390c6f44ac2a0",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/ui/client_reconstruct.js",
+      "contentDigest": "sha256:6c7144c332aba6653e82546f0c39ee47a5abdc9e82dac2b71c3d847a64bc6aeb",
       "mode": "100644"
     },
     {
@@ -5219,7 +5224,7 @@
     },
     {
       "path": "python/musubi_bench/ui/main.js",
-      "contentDigest": "sha256:e92b589eb243285a27d5fcf2677cc887e7d5d51ea53c6aa5fc339948309f992b",
+      "contentDigest": "sha256:f13accf90b50c1b9b731def27a7023ba0407da3ddba53b1d78c373ca2b81bd97",
       "mode": "100644"
     },
     {
@@ -5229,7 +5234,7 @@
     },
     {
       "path": "python/musubi_bench/ui/styles.css",
-      "contentDigest": "sha256:841e233bc8d778a1486e9315bf006b997e23ba64792acca7a8a1a7cd67fdec92",
+      "contentDigest": "sha256:24182e23deb157b49f43fffb3d4ab3e098bbd2558978fa769f77ce1864d217b7",
       "mode": "100644"
     },
     {
@@ -5239,7 +5244,7 @@
     },
     {
       "path": "python/musubi_bench/ui/ui.js",
-      "contentDigest": "sha256:94cc2c1228d106442fa2cd58246a40356752daa068784f91a9ac3bc7420d824b",
+      "contentDigest": "sha256:d69ffa9b6448b4d95e3380eb95c918383a1f317efd7af7fed20a62ad51a625be",
       "mode": "100644"
     },
     {
@@ -5364,12 +5369,12 @@
     },
     {
       "path": "sbom/dependency-sbom.json",
-      "contentDigest": "sha256:9a1a0b327840eed44b821842bb82cbeeed78b18b6b9f4daad3ddd265a55db2fe",
+      "contentDigest": "sha256:28690dd33befb3a288f0404d74270b97d1e0678de563b3622295273ab6b7f26b",
       "mode": "100644"
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:ebcd44e2e345227bc2e71d69f69f73361d434d95e55c16651c6232a175c14c92",
+      "contentDigest": "sha256:78640319a476af5c3c25a1d5f887b0e91df7365e0e4d68ad264966fb044807ee",
       "mode": "100644"
     },
     {
@@ -6299,7 +6304,7 @@
     },
     {
       "path": "scripts/verify_public_alpha_bundle.py",
-      "contentDigest": "sha256:8a0fbe7203804b1161773653d88a016d6793ee52c530bf3f5544f387fb45630c",
+      "contentDigest": "sha256:028bd227b604751841d19b6c332652b189c68281efc8814782cd4cb2b548c75a",
       "mode": "100644"
     },
     {
@@ -6318,13 +6323,18 @@
       "mode": "100644"
     },
     {
+      "path": "tests/bench/test_field_pathology_corpus.py",
+      "contentDigest": "sha256:ef8e96732fa5caae381eb53b8716ce4965a407a88998c2aa96be5addd8c0e904",
+      "mode": "100644"
+    },
+    {
       "path": "tests/bench/test_musubi_bench.py",
       "contentDigest": "sha256:5bf71202c25c908515fac5936629c3439743e4fa2d6eeeaa56a932c4720f8698",
       "mode": "100644"
     },
     {
       "path": "tests/bench/test_realworld_logs_and_reconstruct.py",
-      "contentDigest": "sha256:cc006d51feec6289935ba87ac1b9b0ab86e2d105ee8e1cbcfda671a75ec6ca22",
+      "contentDigest": "sha256:377086a124c8352fa0f4a2424045f589b94522450138b858494f494ebc52c8b1",
       "mode": "100644"
     },
     {
@@ -7759,7 +7769,7 @@
     },
     {
       "path": "tests/test_studio_static_demo.py",
-      "contentDigest": "sha256:1113bd33c5780dc8eb95549aa541953621003625585306498a64ed379638dae1",
+      "contentDigest": "sha256:f4e50ac2d400e879526243ca6326de5084a13c8692c2181d0e8e8eea3adc3914",
       "mode": "100644"
     },
     {

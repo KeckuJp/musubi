@@ -51,6 +51,11 @@ DECK_Z = dict(air=0., ground=.18, surface=.25, subsurface=0.)
 # Offsets and limits beyond these are corrupt values, not body lever arms or geofence distances.
 LEVER_LIMIT_M = 100.
 FENCE_LIMIT_M = 1e6
+# A lever arm farther than max(span x 3, 2.5 m) is not on the airframe (drc.mount_limit uses the same rule).
+SPAN_FACTOR, MIN_MOUNT_LIMIT_M = 3., 2.5
+# Rows of a field-saved parameter file: separators, comments and quotes that strict parsing rejects.
+ROW_SPLIT = re.compile(r"[\s,=]+")
+ROW_COMMENT = re.compile(r"[#;]")
 
 
 class Params:
@@ -94,11 +99,92 @@ def params_text(values):
     return "".join(f"{key},{value!r}\n" for key, value in values.items())
 
 
+def listed(items, limit=8):
+    items = list(items)
+    return ", ".join(map(str, items[:limit])) + (f" and {len(items) - limit} more" if len(items) > limit else "")
+
+
+def tolerant_params(text):
+    """Canonical parameter text and notes for a field-saved file that strict parsing rejects.
+
+    Accepts a UTF-8 byte-order mark, CRLF, `NAME,VALUE` / `NAME=VALUE` / `NAME VALUE` / QGC tab rows, scientific
+    notation, inline `#` or `;` comments and quoted fields. A later duplicate row wins. Unreadable rows,
+    non-finite values and rows from other systems are skipped and reported instead of failing the file.
+    """
+    notes = []
+    if "\ufeff" in text:
+        notes.append("removed a UTF-8 byte-order mark")
+        text = text.replace("\ufeff", "")
+    values, skipped, nonfinite, duplicates, others = {}, [], [], [], []
+    tabular, system = False, None
+    for i, line in enumerate(text.splitlines(), 1):
+        line = ROW_COMMENT.split(line, maxsplit=1)[0].strip()
+        if not line:
+            continue
+        fields = [f.strip("\"'") for f in ROW_SPLIT.split(line)]
+        fields = [f for f in fields if f]
+        if len(fields) >= 5 and all(f.isdecimal() for f in (fields[0], fields[1], fields[4])):
+            vehicle, component, key, raw = fields[:4]
+            if component != "1":
+                continue
+            system = vehicle if system is None else system
+            if vehicle != system:
+                if vehicle not in others:
+                    others.append(vehicle)
+                continue
+            tabular = True
+        elif len(fields) >= 2:
+            key, raw = fields[:2]
+        else:
+            skipped.append(i)
+            continue
+        try:
+            value = float(raw)
+        except ValueError:
+            skipped.append(i)
+            continue
+        if not NAME.fullmatch(key):
+            skipped.append(i)
+            continue
+        if not math.isfinite(value):
+            nonfinite.append(key)
+            continue
+        key = re.sub(r"^GPS([12])_POS_([XYZ])$", r"GPS_POS\1_\2", key)
+        if key in values and values[key] != value and key not in duplicates:
+            duplicates.append(key)
+        values[key] = value
+    if not values:
+        raise ValueError("no readable parameter rows")
+    if duplicates:
+        notes.append(f"kept the last of conflicting duplicate rows for {listed(duplicates)}")
+    if skipped:
+        notes.append(f"skipped unreadable row(s) {listed(skipped)}")
+    if nonfinite:
+        notes.append(f"ignored non-finite values for {listed(nonfinite)}")
+    if others:
+        notes.append(f"ignored rows from other system(s) {listed(others)}")
+    if tabular:
+        canonical = "".join(f"{system}\t1\t{k}\t{v!r}\t9\n" for k, v in values.items())
+    else:
+        canonical = params_text(values)
+    return canonical, notes
+
+
 def load(params_or_text):
     """Values, detected stack, the text the audit reads (or None) and any loading note."""
     if isinstance(params_or_text, str):
-        values, stack, _ = read_params(params_or_text)
-        return values, stack, params_or_text, None
+        try:
+            values, stack, _ = read_params(params_or_text)
+            return values, stack, params_or_text, None
+        except ValueError as exc:
+            if len(params_or_text.encode()) > 1024 * 1024:
+                raise
+            reason = exc
+        # Field-saved files: normalize once, then parse the canonical text with the same strict reader.
+        text, notes = tolerant_params(params_or_text)
+        values, stack, _ = read_params(text)
+        note = f"Parameter text needed tolerant parsing ({reason})"
+        return values, stack, text, note + (": " + "; ".join(notes) + "." if notes else ".")
     if not isinstance(params_or_text, dict):
         raise ValueError("expected parameter text or a parameter mapping")
     values = clean_values(params_or_text)
@@ -131,15 +217,42 @@ def flu(frd):
     return [x + 0., -y + 0., -z + 0.]
 
 
-def lever(p, *names, notes):
-    """FLU mount and source keys from the first FRD lever-arm family present, or (None, None)."""
+def unit_scale(value):
+    """(divisor, unit) for a lever arm typed in millimeters or centimeters instead of meters."""
+    return (1000, "mm") if abs(value) >= 50 else (100, "cm")
+
+
+def lever(p, *names, notes, limit=LEVER_LIMIT_M, typos=None):
+    """FLU mount and source keys from the first FRD lever-arm family present, or (None, None).
+
+    A component beyond `limit` that fits the airframe once read as millimeters or centimeters is a unit typo
+    (`120` typed for 0.120 m): the mount uses the scaled value so the 3D view stays bounded, and the raw entry
+    is appended to `typos` for the DRC. Anything still too far after scaling falls back to a default mount.
+    """
     for keys in names:
         if any(p.has(k) for k in keys):
-            xyz, label = flu(p.num(k) for k in keys), "/".join(keys)
-            if any(abs(v) > LEVER_LIMIT_M for v in xyz):
-                notes.append(f"{label} is more than {LEVER_LIMIT_M:g} m from the origin, which is not a body lever "
-                             "arm; a default mount is used instead.")
-                return None, None
+            frd = [float(p.num(k)) for k in keys]
+            label = "/".join(keys)
+            if all(abs(v) <= limit for v in frd):
+                return flu(frd), label
+            scaled, found = list(frd), []
+            for i, (key, value) in enumerate(zip(keys, frd)):
+                if abs(value) <= limit:
+                    continue
+                divisor, unit = unit_scale(value)
+                if abs(value) / divisor > limit:
+                    notes.append(f"{label} is {max(abs(v) for v in frd):g} m from the origin, which is not a body "
+                                 "lever arm even as millimeters; a default mount is used instead.")
+                    return None, None
+                scaled[i] = value / divisor
+                found.append(dict(parameter=key, entered_m=value, suggested_m=round(value / divisor, 6), unit=unit))
+            xyz = flu(scaled)
+            for item in found:
+                notes.append(f"{item['parameter']} = {item['entered_m']:g} m is beyond the {limit:g} m airframe "
+                             f"limit and reads as {item['entered_m']:g} {item['unit']} entered as meters; the 3D "
+                             f"mount uses {item['suggested_m']:.3f} m until the parameter is corrected.")
+            if typos is not None:
+                typos.append(dict(keys=label, raw_xyz_m=flu(frd), mount_xyz_m=xyz, limit_m=limit, entries=found))
             return xyz, label
     return None, None
 
@@ -347,6 +460,11 @@ def reconstruct_rig(params_or_text, *, source_name="fc-params", asset_catalog=No
     chassis = detect_chassis(p, stack, notes)
     chassis_def = definitions["chassis_defs"][chassis]
     deck = DECK_Z.get(chassis_def["domain"], 0.)
+    limit = max(chassis_def["default_span_m"] * SPAN_FACTOR, MIN_MOUNT_LIMIT_M)
+    typos, flags = [], []
+
+    def arm(*names):
+        return lever(p, *names, notes=notes, limit=limit, typos=typos)
 
     def default(xyz):
         return [xyz[0], xyz[1], xyz[2] + deck]
@@ -356,15 +474,24 @@ def reconstruct_rig(params_or_text, *, source_name="fc-params", asset_catalog=No
     def mount(pid, kind, label, xyz, source, rpy=(0, 0, 0), **kw):
         parts.append(part(pid, kind, xyz, rpy, label=label, **kw))
         provenance[pid] = dict(kind=kind, mount_xyz_m=source)
+        for typo in typos:
+            if typo["keys"] == source and "part_id" not in typo:
+                # The raw entry stays visible while the 3D mount uses the camera-safe corrected value.
+                typo["part_id"] = pid
+                provenance[pid]["unit_typo_raw_xyz_m"] = typo["raw_xyz_m"]
+                flags.extend(dict(kind="unit_typo", part_id=pid, limit_m=limit, **entry) for entry in typo["entries"])
 
     # Flight controller: model from serial port usage, mount from the IMU lever arm and board rotation.
     uarts = uart_peripherals(p, stack)
     fc_kind = "fc_h7_redundant" if uarts > 4 else "flight_controller"
-    imu, imu_keys = lever(p, axes("EKF2_IMU_POS") if stack == "px4" else axes("INS_POS1"), notes=notes)
+    imu, imu_keys = arm(axes("EKF2_IMU_POS") if stack == "px4" else axes("INS_POS1"))
     rot_key = "SENS_BOARD_ROT" if stack == "px4" else "AHRS_ORIENTATION"
     code = integer(p.get(rot_key, 0))
     if code not in ROTATION_ANGLES:
-        notes.append(f"{rot_key} {p.get(rot_key)} is not a standard board rotation; the board is mounted level.")
+        raw = p.get(rot_key)
+        notes.append(f"{rot_key} {raw:g} is not a standard board rotation; the board is mounted level.")
+        # The raw code goes to the DRC so frame_param_completeness flags it instead of passing silently.
+        flags.append(dict(kind="board_rotation", part_id="fc-core", parameter=rot_key, raw_value=raw))
         code = 0
     mount("fc-core", fc_kind, definitions["part_defs"][fc_kind]["label"],
           imu if imu is not None else default(FC_MOUNT), imu_keys or "default_assumed", board_rpy(code))
@@ -378,10 +505,10 @@ def reconstruct_rig(params_or_text, *, source_name="fc-params", asset_catalog=No
     gnss_kind = "gnss_rtk_dualband" if heading_gnss(p, stack) else "gnss"
     if present:
         if stack == "px4":
-            arms = [lever(p, axes("EKF2_GPS_POS"), axes("SENS_GPS0_OFF", ("X", "Y", "Z")), notes=notes),
-                    lever(p, axes("SENS_GPS1_OFF", ("X", "Y", "Z")), notes=notes)]
+            arms = [arm(axes("EKF2_GPS_POS"), axes("SENS_GPS0_OFF", ("X", "Y", "Z"))),
+                    arm(axes("SENS_GPS1_OFF", ("X", "Y", "Z")))]
         else:
-            arms = [lever(p, axes("GPS_POS1"), notes=notes), lever(p, axes("GPS_POS2"), notes=notes)]
+            arms = [arm(axes("GPS_POS1")), arm(axes("GPS_POS2"))]
         receivers = [("gnss-primary", "Primary GNSS", first_binding)]
         if dual:
             receivers.append(("gnss-secondary", "Secondary GNSS", second_binding))
@@ -411,12 +538,12 @@ def reconstruct_rig(params_or_text, *, source_name="fc-params", asset_catalog=No
 
     enabled, keys = flow_plan(p, stack)
     if enabled:
-        xyz, used = lever(p, keys, notes=notes)
+        xyz, used = arm(keys)
         mount("flow-belly", "optical_flow", "Optical Flow", default(FLOW_MOUNT) if xyz is None else xyz,
               used or "default_assumed", connected_to="fc-core", binding="i2c://0x42")
     enabled, binding, keys = range_plan(p, stack)
     if enabled:
-        xyz, used = lever(p, keys, notes=notes)
+        xyz, used = arm(keys)
         if xyz is None:
             # Sit clear of any mounted optical-flow sensor's bounding box rather than overlapping it.
             flow_part = next((q for q in parts if q["kind"] == "optical_flow"), None)
@@ -444,11 +571,14 @@ def reconstruct_rig(params_or_text, *, source_name="fc-params", asset_catalog=No
         if waived:
             kept = [f for f in audit["findings"] if f not in waived]
             audit = dict(audit, findings=kept, passed=not kept, waived_findings=waived)
-    drc = run_drc(rig, asset_catalog=definitions, param_audit=audit)
+    drc = run_drc(rig, asset_catalog=definitions, param_audit=audit, source_flags=flags)
     recognized = sorted(p.used | {k for k in values if RECOGNIZED.fullmatch(k)})
+    unit_typos = [dict(part_id=typo["part_id"], parameters=typo["keys"], unit_typo_raw_xyz_m=typo["raw_xyz_m"],
+                       mount_xyz_m=typo["mount_xyz_m"], limit_m=limit, entries=typo["entries"])
+                  for typo in typos if "part_id" in typo]
     return dict(schema=SCHEMA, source_name=name, detected_stack=stack, chassis=chassis, parameter_count=len(values),
                 recognized_keys=recognized, notes=notes, provenance=provenance, rig=rig, drc_report=drc,
-                param_audit=audit)
+                param_audit=audit, unit_typos=unit_typos)
 
 
 def can_reconstruct_from_params(params):

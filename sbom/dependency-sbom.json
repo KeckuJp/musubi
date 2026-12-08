@@ -2,7 +2,7 @@
   "schemaVersion": "musubi.sbom.dependency/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "lockfileSha256": "sha256:19fc65f6401dbe95b74885a1f469ef6b932ab72b179d3d3f1a599f3a3b5f042a",
+    "lockfileSha256": "sha256:2b5dcb1816fe19cb666e54ce7b6dedac928622bb21b5f2f84bd46c80eca863a2",
     "coveragePolicy": "ALL_LOCKFILE_PACKAGES_WITH_CHECKSUM_BOUND_LICENSE_EVIDENCE"
   },
   "generator": {
@@ -1955,11 +1955,11 @@
     },
     {
       "name": "pin-project-lite",
-      "version": "0.2.17",
+      "version": "0.2.19",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "spdxLicenseId": "Apache-2.0 OR MIT",
-      "licenseEvidenceDigest": "sha256:5ff92a3fb77b88400bc6dce7d79458e7b847274835f63a07be131c929c4e8055",
-      "checksum": "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+      "licenseEvidenceDigest": "sha256:0fcc0fe2a6f8c9a0e5665f0b6d3f2e2c1a59f547b8422fe8cae00c9880d6e878",
+      "checksum": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe",
       "directDependencyOf": []
     },
     {
@@ -2306,11 +2306,11 @@
     },
     {
       "name": "serde_json",
-      "version": "1.0.150",
+      "version": "1.0.157",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "spdxLicenseId": "MIT OR Apache-2.0",
-      "licenseEvidenceDigest": "sha256:0a5ce91ccf7854b9d694f6f50e06639daacc166a547de7b095d4e2e0b4792fa3",
-      "checksum": "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9",
+      "licenseEvidenceDigest": "sha256:d4ad85edf80676a150b64e32696193967b52d71cb6a7199b680f6a6eb1415567",
+      "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
       "directDependencyOf": [
         "musubi-adapter-spi",
         "musubi-adapter-usv-json",

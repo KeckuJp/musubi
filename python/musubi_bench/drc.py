@@ -6,9 +6,10 @@ parameter write, a reboot or a physical bench check on anyone's behalf.
 
 from copy import deepcopy
 import math
+import re
 
 from .catalog_loader import catalog, rotation_rows
-from .fc_params import rotation_code, uart_allocations
+from .fc_params import BOARD_ROTATIONS, rotation_code, uart_allocations
 from .spatial import inspect_mounts
 
 SCHEMA = "musubi.uxv.drc/1"
@@ -29,6 +30,16 @@ OCCLUSION_FAIL_PCT = 15.
 RAYS = 256
 KEEPOUT_MM, KEEPOUT_WARN_MM = 100., 125.
 HIGH_CURRENT_W = 25.
+# A mount or lever arm farther than max(span x 3, 2.5 m) from the body origin is not on the airframe.
+SPAN_FACTOR, MIN_MOUNT_LIMIT_M = 3., 2.5
+LEVER_KEY = re.compile(r"EKF2_(?:GPS|IMU|OF|RNG|EV)_POS_[XYZ]|SENS_GPS[01]_OFF[XYZ]|GPS_POS[12]_[XYZ]"
+                       r"|GPS[12]_POS_[XYZ]|INS_POS[123]_[XYZ]|FLOW_POS_[XYZ]|RNGFND[1-9]_POS_[XYZ]|VISO_POS_[XYZ]")
+ROTATION_KEYS = ("SENS_BOARD_ROT", "AHRS_ORIENTATION")
+MODELED_ROTATIONS = frozenset(BOARD_ROTATIONS.values())
+# Rotation enum values the controllers document (0..42 plus the custom slots); Studio models a subset.
+DOCUMENTED_ROTATIONS = frozenset(range(43)) | {100, 101, 102}
+UNIT_HINT = ("Re-enter the lever arm in meters (mm / 1000, cm / 100) and re-run the parameter audit before "
+             "flight.")
 
 
 def r4(value):
@@ -178,7 +189,45 @@ def ports_rule(rig, definitions, events):
                                unwired_count=sum(v["code"] == "DRC_UNWIRED_SENSOR" for v in found))
 
 
-def frame_rule(rig, definitions, events, param_audit):
+def mount_limit(rig):
+    """Farthest plausible mount or lever arm for this airframe, in meters."""
+    return max(rig["chassis_span_m"] * SPAN_FACTOR, MIN_MOUNT_LIMIT_M)
+
+
+def unit_typo_text(value):
+    """The likely millimeter or centimeter reading of a lever arm typed as meters."""
+    divisor, unit = (1000, "mm") if abs(value) >= 50 else (100, "cm")
+    return f"{value:.1f} m entered — did you mean {value / divisor:.3f} m ({value:g} {unit})?"
+
+
+def rotation_value(value):
+    """The integer rotation code a parameter value names, or None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return int(value) if float(value).is_integer() else None
+
+
+def rotation_violation(parameter, raw, part_id, source):
+    code = rotation_value(raw)
+    shown = f"{raw:g}" if isinstance(raw, (int, float)) else str(raw)
+    if code in DOCUMENTED_ROTATIONS:
+        severity, why = "warn", "is a controller rotation Studio cannot draw, so the 3D board is shown level"
+    else:
+        severity, why = "error", "is not a documented board rotation code; the 3D board is shown level"
+    return violation("frame_param_completeness", "DRC_BOARD_ROTATION_CODE", severity, part_id, None,
+                     f"Unknown {parameter} code {shown}", f"{parameter} {shown} {why} ({source}).",
+                     f"Set {parameter} to the rotation the board is actually mounted at (a 45 or 90 degree step), "
+                     "then compare the parameters again.", parameter=parameter, raw_value=raw)
+
+
+def unit_typo_violation(parameter, entered, part_id, limit, source):
+    return violation("frame_param_completeness", "DRC_UNIT_TYPO", "error", part_id, None,
+                     f"{parameter} looks like a mm/cm unit typo",
+                     f"{parameter}: {unit_typo_text(entered)} It is beyond the {limit:g} m airframe limit "
+                     f"({source}).", UNIT_HINT, parameter=parameter, entered_m=entered, limit_m=limit)
+
+
+def frame_rule(rig, definitions, events, param_audit, source_flags=None):
     found = []
     for p in rig["parts"]:
         if p["kind"] in ("flight_controller", "fc_h7_redundant", "imu"):
@@ -200,11 +249,49 @@ def frame_rule(rig, definitions, events, param_audit):
                                "Cage not expressible as a home-centered geofence",
                                "The enabled cage needs a positive radius and ceiling around home.",
                                "Include the takeoff point inside the cage bounds."))
+    limit = mount_limit(rig)
+    for p in rig["parts"]:
+        xyz = p["mount_xyz_m"]
+        reach = math.sqrt(sum(v * v for v in xyz))
+        if reach > limit:
+            # Usually a lever arm typed in mm or cm; the WebGL scene and cage math assume body-sized offsets.
+            axis = max(range(3), key=lambda i: abs(xyz[i]))
+            found.append(violation("frame_param_completeness", "DRC_MOUNT_OUT_OF_RANGE", "error", p["part_id"], None,
+                                   "Mount offset beyond the airframe",
+                                   f"{p['part_id']} sits {reach:.1f} m from the body origin (limit {limit:g} m): "
+                                   f"{'XYZ'[axis]} {unit_typo_text(xyz[axis])}", UNIT_HINT,
+                                   offset_m=r4(reach), limit_m=limit))
+    # Flags from rebuilding the rig name the raw parameter even when the audit could not run.
+    covered = set()
+    for flag in source_flags or ():
+        if flag.get("parameter") in covered:
+            continue
+        if flag.get("kind") == "unit_typo":
+            found.append(unit_typo_violation(flag["parameter"], flag["entered_m"], flag.get("part_id"), limit,
+                                             f"drawn at the corrected {flag['suggested_m']:.3f} m"))
+        elif flag.get("kind") == "board_rotation":
+            found.append(rotation_violation(flag["parameter"], flag["raw_value"], flag.get("part_id"),
+                                            "from the saved parameters"))
+        else:
+            continue
+        covered.add(flag["parameter"])
     metrics = dict(param_audit=param_audit is not None)
     if param_audit is not None:
         metrics.update(detected_stack=param_audit["detected_stack"], checked_count=param_audit["checked_count"],
                        complete=param_audit["complete"])
         for f in param_audit["findings"]:
+            key, actual = f["parameter"], f.get("actual")
+            if key in covered:
+                continue
+            number = isinstance(actual, (int, float)) and not isinstance(actual, bool) and math.isfinite(actual)
+            if number and LEVER_KEY.fullmatch(key) and abs(actual) > limit:
+                covered.add(key)
+                found.append(unit_typo_violation(key, actual, f["part_id"], limit, "saved parameter audit"))
+                continue
+            if number and key in ROTATION_KEYS and rotation_value(actual) not in MODELED_ROTATIONS:
+                covered.add(key)
+                found.append(rotation_violation(key, actual, f["part_id"], "saved parameter audit"))
+                continue
             found.append(violation("frame_param_completeness", "DRC_PARAM_MISMATCH", f["severity"], f["part_id"], None,
                                    f["title"], f["detail"], f["fix_hint"], parameter=f["parameter"],
                                    reboot_required=bool(f.get("reboot_required"))))
@@ -332,13 +419,17 @@ def keepout_rule(rig, definitions):
     return found, detail, dict(keepout_radius_mm=KEEPOUT_MM, min_measured_mm=least), zones
 
 
-def run_drc(rig, *, asset_catalog=None, param_audit=None):
-    """Evaluate the six agent DRC rules in fixed order. Same rig, same bytes."""
+def run_drc(rig, *, asset_catalog=None, param_audit=None, source_flags=None):
+    """Evaluate the six agent DRC rules in fixed order. Same rig, same bytes.
+
+    `source_flags` are raw-parameter findings from rebuilding the rig (unit typos, unknown board rotation
+    codes) that the rig geometry alone no longer shows.
+    """
     definitions = asset_catalog if asset_catalog is not None else catalog()
     copy = deepcopy(rig)
     _, events = inspect_mounts(copy, definitions)
     results = [clearance_rule(copy, definitions, events), balance_rule(copy, definitions, copy["budget"], events),
-               ports_rule(copy, definitions, events), frame_rule(copy, definitions, events, param_audit)]
+               ports_rule(copy, definitions, events), frame_rule(copy, definitions, events, param_audit, source_flags)]
     found, detail, metrics, cones = occlusion_rule(copy, definitions)
     results.append((found, detail, metrics))
     found, detail, metrics, zones = keepout_rule(copy, definitions)

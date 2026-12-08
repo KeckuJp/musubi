@@ -6,6 +6,7 @@
 // entirely (body[data-render-idle="1"]) and nothing is drawn.
 
 import { api, STATIC_DEMO_NOTICE } from './api.js';
+import { SAMPLE_PARAMS } from './client_reconstruct.js';
 import { Renderer } from './gl.js';
 import { Stage, statusAt, SEV } from './scene.js';
 import { OrbitCamera } from './camera.js';
@@ -292,7 +293,9 @@ function renderRuns() {
 function renderSamples() {
   const s = S.st?.log_samples || [];
   $('samples').innerHTML = `<div class="hint">Load a sample flight log as a 3D run</div>` + s.map((x) =>
-    `<button data-sample="${esc(x.id)}"><b>${esc(x.label)}</b><small>${esc(x.filename || '')}</small></button>`).join('');
+    `<button data-sample="${esc(x.id)}"><b>${esc(x.label)}</b><small>${esc(x.filename || '')}</small></button>`).join('')
+    + `<div class="hint">1-click FC parameter presets · rebuild a 3D rig + Agent DRC</div>` + SAMPLE_PARAMS.map((x) =>
+      `<button class="preset ${esc(x.tone)}" data-preset="${esc(x.id)}" title="${esc(x.title)}"><b>${esc(x.label)}</b><small>${esc(x.filename)} · ${esc(x.expect)}</small></button>`).join('');
 }
 
 function renderParts() {
@@ -443,7 +446,7 @@ function closedLoopHtml(run) {
   return drcPanelHtml(drc, { bv, pv, checksOpen, layers: viewLayers(), collapsible: !inspect, copied: S.copiedKey === 'drc' })
     + signoffPanelHtml(so, rev, qgc, benchSheetView(run, S.catalog, qgc), {
       open, layers: S.layers, inspect: S.mode === 'inspect', guideOpen: S.qgcGuideOpen, busy: S.exportBusy, copiedKey: S.copiedKey, exports: EXPORTS,
-      lastParam: S.lastParamFile?.name || '',
+      lastParam: S.lastParamFile?.name || '', presets: SAMPLE_PARAMS,
     })
     + iter;
 }
@@ -647,7 +650,6 @@ function focusNote(id) {
 async function pinNote() {
   const input = $('noteInput');
   const text = [...input.value.trim()].slice(0, NOTE_MAX).join('');
-  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
   if (!text || !S.run) { input.focus({ preventScroll: true }); return; }
   if (S.noteBusy) return;
   const partId = S.sel?.type === 'part' && partById(S.sel.id) ? S.sel.id : null;
@@ -1029,10 +1031,11 @@ $('samplesBtn').addEventListener('click', (e) => {
   $('samplesBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
 });
 $('samples').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-sample]');
+  const b = e.target.closest('button[data-sample], button[data-preset]');
   if (!b) return;
   $('samples').hidden = true;
   $('samplesBtn').setAttribute('aria-expanded', 'false');
+  if (b.dataset.preset) { reconstructPreset(b.dataset.preset); return; }
   const s = (S.st?.log_samples || []).find((x) => x.id === b.dataset.sample);
   act(api.sample(b.dataset.sample), `Loaded sample · ${s?.filename || b.dataset.sample}`);
 });
@@ -1062,6 +1065,7 @@ $('card').addEventListener('click', (e) => {
   else if (b.dataset.act === 'patch') downloadPatch();
   else if (b.dataset.act === 'reconstructPick') pickReconstruct();
   else if (b.dataset.act === 'reconstructLast') reconstructParams(S.lastParamFile);
+  else if (b.dataset.preset) reconstructPreset(b.dataset.preset);
   else if (b.dataset.act === 'guide') { S.qgcGuideOpen = !S.qgcGuideOpen; renderCard(); }
   else if (b.dataset.act === 'bench') openBench();
   else if (b.dataset.layerChip) setLayer(b.dataset.layerChip, !S.layers[b.dataset.layerChip]);
@@ -1095,8 +1099,9 @@ $('noteInput').addEventListener('input', (e) => {
   if (count(c) > NOTE_MAX) e.target.value = c.slice(0, NOTE_MAX).join('');
 });
 
-// file drop + picker: flight logs bind onto the active rig, FC parameter files are audited against it
-const ACCEPT = /\.(tlog|bin|ulg|nc|jsonl|raw|param|params)$/i;
+// file drop + picker: flight logs bind onto the active rig, FC parameter files are audited against it.
+// In the static demo the same files are decoded in this tab's memory (client_reconstruct.js); nothing is uploaded.
+const ACCEPT = /\.(tlog|bin|ulg|nc|jsonl|nmea|raw|param|params)$/i;
 const PARAMS = /\.(param|params)$/i;
 async function auditParams(file) {
   if (file.size > 4 * 1024 * 1024) { toast('Parameter file is larger than 4 MiB', 'err'); return; }
@@ -1120,16 +1125,19 @@ function rememberParams(file) {
   S.lastParamFile = file;
   if (S.run) renderCard();
 }
-// Zero-authoring import: the server rebuilds chassis, board rotation, GNSS lever arms, ports and
-// geofence from the backup, saves the rig as the next revision and runs Agent ERC/DRC on it.
+// Zero-authoring import: chassis, board rotation, GNSS lever arms, ports and geofence are rebuilt
+// from the backup (by the local server, or in this tab's memory in the static demo), saved as the
+// next rig revision and checked by Agent ERC/DRC.
 async function reconstructParams(file) {
   if (!file) return;
-  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
   if (!PARAMS.test(file.name)) { toast('Choose a .param or .params file to reconstruct a rig', 'err'); return; }
   if (file.size > 1024 * 1024) { toast('Parameter file is larger than 1 MiB', 'err'); return; }
+  await reconstructText(await file.text(), file);
+}
+async function reconstructText(text, file) {
   toast(`Reconstructing a 3D rig from ${file.name}…`);
   try {
-    const res = await api.rigReconstruct(await file.text(), file.name);
+    const res = await api.rigReconstruct(text, file.name);
     const st = stateOf(res);
     if (st) applyState(st);
     S.lastParamFile = file;
@@ -1143,25 +1151,30 @@ async function reconstructParams(file) {
     toast(e?.message || 'Rig reconstruction failed', 'err');
   }
 }
+// 1-click presets: the same request a dropped backup makes, so live and static modes match.
+function reconstructPreset(id) {
+  const preset = SAMPLE_PARAMS.find((x) => x.id === id);
+  if (!preset) return;
+  reconstructText(preset.content, new File([preset.content], preset.filename, { type: 'text/plain' }));
+}
 function pickReconstruct() {
-  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
   $('reconstructInput').click();
 }
 // The bundled sample and capture-only rigs are not the builder's own, so a dropped backup rebuilds a rig.
 const unauthoredRig = () => ['studio', 'log'].includes(S.run?.rig?.authored_by);
 function upload(file) {
   if (!file) return;
-  if (api.staticDemo) { toast(STATIC_DEMO_NOTICE, 'warn'); return; }
-  if (!ACCEPT.test(file.name)) { toast('Unsupported file type — use .tlog .bin .ulg .nc .jsonl .raw .param or .params', 'err'); return; }
+  if (!ACCEPT.test(file.name)) { toast('Unsupported file type — use .tlog .bin .ulg .nc .jsonl .nmea .raw .param or .params', 'err'); return; }
   if (PARAMS.test(file.name)) {
     if (unauthoredRig()) reconstructParams(file);
     else auditParams(file);
     return;
   }
   if (file.size > 32 * 1024 * 1024) { toast('Log is larger than 32 MiB', 'err'); return; }
-  toast(`Parsing ${file.name}…`);
+  toast(api.staticDemo ? `Decoding ${file.name} in this tab (no upload)…` : `Parsing ${file.name}…`);
   act(api.drop(file), `Loaded ${file.name}`);
 }
+if (!$('fileInput').accept.includes('.nmea')) $('fileInput').accept += ',.nmea';
 $('dropBtn').addEventListener('click', () => $('fileInput').click());
 $('fileInput').addEventListener('change', (e) => { upload(e.target.files?.[0]); e.target.value = ''; });
 $('reconstructInput').addEventListener('change', (e) => { reconstructParams(e.target.files?.[0]); e.target.value = ''; });

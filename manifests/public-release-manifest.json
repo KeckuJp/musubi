@@ -1,9 +1,9 @@
 {
   "schemaVersion": "musubi.publication.public-release-manifest.v1",
   "releaseClass": "PUBLIC_SOURCE_PREVIEW",
-  "payloadCommit": "448bd8901466b320ca7214a476eb3713d6321512",
-  "payloadManifestDigest": "sha256:84b12ba043a6bcb771a4bf7652a99ac28f1bbd52419a729422193d11d7473a36",
-  "payloadTreeDigest": "sha256:b578e4c5bc672175511627ea4f23f673b90b930185d4cf621814de5f5a02a43b",
+  "payloadCommit": "f8f54dc4e3feccb46204a724cef27e36976229de",
+  "payloadManifestDigest": "sha256:b255c1236bd4d9d3c38289c6bdda3b2cff49112538efeb3789dce0af07d2a5eb",
+  "payloadTreeDigest": "sha256:9b77d1743cfdd683f2e406613988125d4dd2bdee56cdeff938e04446995efc8d",
   "sourceUrl": "https://github.com/KeckuJp/musubi",
   "targetPackages": [
     "musubi-adapter-spi",
@@ -26,7 +26,7 @@
   "copyright": "Copyright 2026 Musubi contributors",
   "noticePath": "NOTICE",
   "version": "0.0.0",
-  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md and docs/alpha-release-quickstart.md for the zero-clone uvx and prebuilt binary quickstart: 3D Musubi Studio and 1-drop .params/log 3D rig reconstruction (python/musubi_bench and docs/musubi-bench.md), QGC safe-diff workflow and 1-page bench wiring/caliper sheet (docs/qgc-workflow.md), 6-rule headless UxV ERC/DRC and 17-tool MCP server (python/musubi_mcp and docs/mcp-server.md), declarative UxV asset scaffolding (scripts/musubi_uxv_asset.py and docs/build-a-uxv-asset.md), musubi-node DDIL store-and-forward, read-only live bridges (python/musubi_bridges and docs/live-bridges.md), Argo/OceanGliders NetCDF-3 (python/musubi_ocean), and the Agent Adapter Kit (docs/build-an-adapter-with-ai.md). No hardware or device compatibility claim.",
+  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md and docs/alpha-release-quickstart.md for zero-install browser .params/log 3D DRC, zero-clone uvx, and prebuilt Linux/macOS/Windows binary quickstart: 3D Musubi Studio and 1-drop .params/log 3D rig reconstruction (python/musubi_bench and docs/musubi-bench.md), QGC safe-diff workflow and 1-page bench wiring/caliper sheet (docs/qgc-workflow.md), 6-rule headless UxV ERC/DRC and 17-tool MCP server (python/musubi_mcp and docs/mcp-server.md), declarative UxV asset scaffolding (scripts/musubi_uxv_asset.py and docs/build-a-uxv-asset.md), musubi-node DDIL store-and-forward, read-only live bridges (python/musubi_bridges and docs/live-bridges.md), Argo/OceanGliders NetCDF-3 (python/musubi_ocean), and the Agent Adapter Kit (docs/build-an-adapter-with-ai.md). No hardware or device compatibility claim.",
   "license": {
     "spdxIdentifier": "Apache-2.0",
     "version": "2.0",
@@ -47,13 +47,13 @@
   },
   "dependencyLock": {
     "path": "Cargo.lock",
-    "digest": "sha256:19fc65f6401dbe95b74885a1f469ef6b932ab72b179d3d3f1a599f3a3b5f042a"
+    "digest": "sha256:2b5dcb1816fe19cb666e54ce7b6dedac928622bb21b5f2f84bd46c80eca863a2"
   },
   "sbom": {
     "sourceSbomPath": "sbom/source-sbom.json",
-    "sourceSbomDigest": "sha256:ebcd44e2e345227bc2e71d69f69f73361d434d95e55c16651c6232a175c14c92",
+    "sourceSbomDigest": "sha256:78640319a476af5c3c25a1d5f887b0e91df7365e0e4d68ad264966fb044807ee",
     "dependencySbomPath": "sbom/dependency-sbom.json",
-    "dependencySbomDigest": "sha256:9a1a0b327840eed44b821842bb82cbeeed78b18b6b9f4daad3ddd265a55db2fe",
+    "dependencySbomDigest": "sha256:28690dd33befb3a288f0404d74270b97d1e0678de563b3622295273ab6b7f26b",
     "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"
   },
   "policies": {
