@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "subsea_led_lumen_pair",
+  "label": "Subsea LED Lamp Pair",
+  "category": "perception",
+  "mass_g": 520,
+  "power_w": 30,
+  "bus_kind": "power",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Pair of dimmable 1500-lumen subsea LED lamps with wide-beam lenses on a shared aluminum bar, each with its own pressure-rated penetrator.",
+  "half_extents_m": [0.028, 0.0605, 0.0245],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "cone", "default_fov_deg": 135, "default_range_m": 6},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0045, 0, -0.02], "material": "alu", "size_m": [0.03, 0.12, 0.008]},
+    {"op": "cyl", "pos_m": [0.0045, 0.04, 0.004], "material": "anod", "radius_m": 0.02, "height_m": 0.04, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0045, -0.04, 0.004], "material": "anod", "radius_m": 0.02, "height_m": 0.04, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.026, 0.04, 0.004], "material": "glow_white", "radius_m": 0.018, "height_m": 0.003, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.026, -0.04, 0.004], "material": "glow_white", "radius_m": 0.018, "height_m": 0.003, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.0215, 0.04, 0.004], "material": "rubber", "radius_m": 0.006, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.0215, -0.04, 0.004], "material": "rubber", "radius_m": 0.006, "height_m": 0.012, "rpy_deg": [0, -90, 0]}
+  ]
+}

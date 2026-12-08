@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "sonar_sidescan_transducer",
+  "label": "Dual-Frequency Side-Scan Sonar Transducers",
+  "category": "perception",
+  "mass_g": 2400,
+  "power_w": 12,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Hull-mounted dual-frequency side-scan sonar: a long fairing carrying port and starboard line arrays angled 30 degrees down, with a central electronics pod and cable gland.",
+  "half_extents_m": [0.1905, 0.0445, 0.0415],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 150, "default_range_m": 75},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.01, 0, -0.011], "material": "anod", "size_m": [0.36, 0.06, 0.04]},
+    {"op": "box", "pos_m": [-0.01, 0.033, -0.021], "material": "rubber", "size_m": [0.32, 0.008, 0.03], "rpy_deg": [-30, 0, 0]},
+    {"op": "box", "pos_m": [-0.01, -0.033, -0.021], "material": "rubber", "size_m": [0.32, 0.008, 0.03], "rpy_deg": [30, 0, 0]},
+    {"op": "cyl", "pos_m": [-0.01, 0, 0.019], "material": "graphite", "radius_m": 0.03, "height_m": 0.02},
+    {"op": "cyl", "pos_m": [-0.01, 0, 0.035], "material": "rubber", "radius_m": 0.008, "height_m": 0.012},
+    {"op": "cone", "pos_m": [0.18, 0, -0.011], "material": "anod", "r0_m": 0.03, "r1_m": 0.01, "height_m": 0.02, "rpy_deg": [0, -90, 0]}
+  ]
+}

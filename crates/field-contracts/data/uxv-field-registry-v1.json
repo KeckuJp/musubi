@@ -1,0 +1,637 @@
+{
+  "schema_version": "1",
+  "scope": {
+    "scope": "public"
+  },
+  "entries": [
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Vehicle depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Sea pressure (absolute pressure minus one standard atmosphere).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "vertical_datum",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared vertical datum for depth values, for example sea_surface.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "water_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "In-situ water temperature at the vehicle sensor.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "dvl_vel_x_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Doppler velocity log velocity along the instrument x axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "dvl_vel_y_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Doppler velocity log velocity along the instrument y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "dvl_vel_z_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Doppler velocity log velocity along the instrument z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "dvl_altitude_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Doppler velocity log altitude above the seabed.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "dvl_bottom_lock",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "bool",
+      "unit": null,
+      "description": "Whether the Doppler velocity log reported bottom lock for this sample.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_slant_range_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Acoustic slant range from the surface transceiver to the transponder.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_error_major_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Major axis of the slant-range projected acoustic position uncertainty.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_error_minor_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Minor axis of the slant-range projected acoustic position uncertainty.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "sigma_statistic_kind",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Statistic represented by a reported uncertainty, for example cep_1sigma_slant_projected.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "sound_speed_applied_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Sound speed applied when converting acoustic travel time to range.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "sound_speed_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Origin of the applied sound speed, for example measured_svp or assumed_constant.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "mothership_id",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Surface platform that operated the acoustic transceiver for this fix.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "transponder_beacon_id",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Acoustic transponder slot label as reported by the surface transceiver.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "acoustic_one_way_delay_ms",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "ms",
+      "description": "Difference between host receipt time and acoustic observation time.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "wheel_odom_vx_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Wheel odometry forward velocity in the body frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "wheel_odom_wz_radps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad/s",
+      "description": "Wheel odometry yaw rate in the body frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "wheel_slip_ratio",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "1",
+      "description": "Reported longitudinal wheel slip ratio.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "steering_angle_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Measured steering angle.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "track_left_rpm",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rpm",
+      "description": "Measured left track sprocket speed.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "track_right_rpm",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rpm",
+      "description": "Measured right track sprocket speed.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "bumper_range_min_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest valid range reported by bumper or proximity sensors.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "terrain_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Inclinometer pitch relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "terrain_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Inclinometer roll relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "baro_altitude_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Barometric altitude relative to the declared reference pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "agl_laser_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Laser rangefinder height above ground level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "airspeed_indicated_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Indicated airspeed.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "vibration_clip_total",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "u64",
+      "unit": "count",
+      "description": "Cumulative accelerometer clipping events reported by the flight controller.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "esc_rpm_mean",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rpm",
+      "description": "Mean motor speed reported by electronic speed controllers.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_dual_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Heading from a dual-antenna GNSS receiver.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "hull_draft_depth_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Measured hull draft, positive down from the waterline.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "water_speed_knots",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kn",
+      "description": "Speed through water from a log sensor.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "true_heading_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True heading in [0, 360).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "wind_apparent_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Apparent wind speed measured on board.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    }
+  ]
+}

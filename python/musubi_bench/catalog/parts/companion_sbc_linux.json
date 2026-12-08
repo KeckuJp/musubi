@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "companion_sbc_linux",
+  "label": "Linux Single-Board Companion Computer",
+  "category": "compute",
+  "mass_g": 48,
+  "power_w": 6,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"usb": 4, "eth": 1, "csi": 2, "uart": 2, "i2c": 1, "spi": 1},
+  "description": "Credit-card size Linux single-board computer used as a companion: quad-core SoC, gigabit Ethernet, four USB ports, two camera connectors and a 40-pin GPIO header.",
+  "half_extents_m": [0.0435, 0.0285, 0.009],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0005, 0, -0.0072], "material": "pcb", "size_m": [0.085, 0.056, 0.0016]},
+    {"op": "box", "pos_m": [0.0055, 0, -0.0047], "material": "graphite", "size_m": [0.015, 0.015, 0.0034]},
+    {"op": "box", "pos_m": [-0.0345, 0.015, 0.0008], "material": "alu", "size_m": [0.017, 0.015, 0.0145]},
+    {"op": "box", "pos_m": [-0.0345, -0.009, 0.0008], "material": "alu", "size_m": [0.017, 0.013, 0.0145]},
+    {"op": "box", "pos_m": [0.0055, 0.0245, -0.0022], "material": "graphite", "size_m": [0.051, 0.005, 0.008]},
+    {"op": "box", "pos_m": [-0.0345, -0.0225, -0.001], "material": "anod", "size_m": [0.017, 0.009, 0.011]}
+  ]
+}

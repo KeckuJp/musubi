@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "camera_fpv_lowlat",
+  "label": "Low-Latency Digital FPV Camera",
+  "category": "perception",
+  "mass_g": 6.5,
+  "power_w": 1.0,
+  "bus_kind": "csi",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "19 mm micro FPV camera with a wide 2.1 mm lens and low-latency digital output, held by two side brackets with a tilt screw.",
+  "half_extents_m": [0.0145, 0.012, 0.01],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 150, "default_range_m": 50},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.0045, 0, 0], "material": "graphite", "size_m": [0.019, 0.019, 0.019]},
+    {"op": "cyl", "pos_m": [0.009, 0, 0], "material": "anod", "radius_m": 0.0065, "height_m": 0.008, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0135, 0, 0], "material": "glass", "radius_m": 0.005, "height_m": 0.001, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [-0.0045, 0.0105, 0], "material": "alu", "size_m": [0.012, 0.002, 0.016]},
+    {"op": "box", "pos_m": [-0.0045, -0.0105, 0], "material": "alu", "size_m": [0.012, 0.002, 0.016]}
+  ]
+}

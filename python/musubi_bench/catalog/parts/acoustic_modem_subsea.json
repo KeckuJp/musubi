@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "acoustic_modem_subsea",
+  "label": "Subsea Acoustic Modem",
+  "category": "communications",
+  "mass_g": 1250,
+  "power_w": 8,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Through-water acoustic modem for command and status links between submerged vehicles and the surface, with an omnidirectional transducer head on an electronics housing.",
+  "half_extents_m": [0.0405, 0.0405, 0.0955],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 180, "default_range_m": 2000},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.019], "material": "anod", "radius_m": 0.04, "height_m": 0.12},
+    {"op": "cyl", "pos_m": [0, 0, 0.053], "material": "rubber", "radius_m": 0.035, "height_m": 0.024},
+    {"op": "sphere", "pos_m": [0, 0, 0.065], "material": "rubber", "radius_m": 0.03},
+    {"op": "cyl", "pos_m": [0, 0, -0.087], "material": "rubber", "radius_m": 0.009, "height_m": 0.016}
+  ]
+}

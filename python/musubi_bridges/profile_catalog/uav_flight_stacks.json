@@ -1,0 +1,7799 @@
+{
+ "schema": "musubi.profile_pack/1",
+ "pack": "uav_flight_stacks",
+ "description": "Open flight-stack telemetry: MAVLink common/ardupilotmega messages, PX4 uORB ULog topics, ArduPilot DataFlash messages and DroneCAN DSDL types.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "profile_id": "mavlink.common.global_position_int",
+   "title": "MAVLink GLOBAL_POSITION_INT",
+   "specification": "MAVLink common.xml message GLOBAL_POSITION_INT (#33)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "relative_alt",
+     "canonical_meaning": "altitude_above_home",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vx",
+     "canonical_meaning": "velocity_north",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vy",
+     "canonical_meaning": "velocity_east",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vz",
+     "canonical_meaning": "velocity_down",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hdg",
+     "canonical_meaning": "heading",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ],
+     "min_valid": 0.0,
+     "max_valid": 359.99
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "lat": 473977418,
+    "lon": 85455939,
+    "alt": 488120,
+    "relative_alt": 20150,
+    "vx": 152,
+    "vy": -34,
+    "vz": 5,
+    "hdg": 9130
+   }
+  },
+  {
+   "profile_id": "mavlink.common.gps_raw_int",
+   "title": "MAVLink GPS_RAW_INT",
+   "specification": "MAVLink common.xml message GPS_RAW_INT (#24)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "fix_type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eph",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "epv",
+     "canonical_meaning": "vdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "vel",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ],
+     "min_valid": 0.0,
+     "max_valid": 359.99
+    },
+    {
+     "source_field": "satellites_visible",
+     "canonical_meaning": "satellites_visible",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "fix_type": 3,
+    "lat": 473977418,
+    "lon": 85455939,
+    "alt": 488120,
+    "eph": 121,
+    "epv": 180,
+    "vel": 156,
+    "cog": 27310,
+    "satellites_visible": 14
+   }
+  },
+  {
+   "profile_id": "mavlink.common.attitude",
+   "title": "MAVLink ATTITUDE",
+   "specification": "MAVLink common.xml message ATTITUDE (#30)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -3.1416,
+     "max_valid": 3.1416
+    },
+    {
+     "source_field": "rollspeed",
+     "canonical_meaning": "roll_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pitchspeed",
+     "canonical_meaning": "pitch_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yawspeed",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "roll": 0.0213,
+    "pitch": -0.0412,
+    "yaw": 1.5935,
+    "rollspeed": 0.002,
+    "pitchspeed": -0.001,
+    "yawspeed": 0.0005
+   }
+  },
+  {
+   "profile_id": "mavlink.common.attitude_quaternion",
+   "title": "MAVLink ATTITUDE_QUATERNION",
+   "specification": "MAVLink common.xml message ATTITUDE_QUATERNION (#31)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "q1",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q2",
+     "canonical_meaning": "quaternion_x",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q3",
+     "canonical_meaning": "quaternion_y",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q4",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "rollspeed",
+     "canonical_meaning": "roll_rate",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "q1": 0.7071,
+    "q2": 0.0,
+    "q3": 0.0,
+    "q4": 0.7071,
+    "rollspeed": 0.002
+   }
+  },
+  {
+   "profile_id": "mavlink.common.vfr_hud",
+   "title": "MAVLink VFR_HUD",
+   "specification": "MAVLink common.xml message VFR_HUD (#74)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "airspeed",
+     "canonical_meaning": "indicated_airspeed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "groundspeed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "throttle",
+     "canonical_meaning": "throttle",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "climb",
+     "canonical_meaning": "climb_rate",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "airspeed": 14.2,
+    "groundspeed": 15.1,
+    "heading": 91,
+    "throttle": 46,
+    "alt": 488.1,
+    "climb": 0.3
+   }
+  },
+  {
+   "profile_id": "mavlink.common.sys_status",
+   "title": "MAVLink SYS_STATUS",
+   "specification": "MAVLink common.xml message SYS_STATUS (#1)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "voltage_battery",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "current_battery",
+     "canonical_meaning": "battery_current",
+     "source_unit": "cA",
+     "canonical_unit": "A",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -1
+     ]
+    },
+    {
+     "source_field": "battery_remaining",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "load",
+     "canonical_meaning": "processor_load",
+     "source_unit": "dpercent",
+     "canonical_unit": "percent",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "drop_rate_comm",
+     "canonical_meaning": "link_drop_rate",
+     "source_unit": "cpercent",
+     "canonical_unit": "percent",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "errors_comm",
+     "canonical_meaning": "link_errors",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "voltage_battery": 15820,
+    "current_battery": 1234,
+    "battery_remaining": 78,
+    "load": 412,
+    "drop_rate_comm": 15,
+    "errors_comm": 0
+   }
+  },
+  {
+   "profile_id": "mavlink.common.battery_status",
+   "title": "MAVLink BATTERY_STATUS",
+   "specification": "MAVLink common.xml message BATTERY_STATUS (#147)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "voltages[0]",
+     "canonical_meaning": "cell_voltage_1",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "current_battery",
+     "canonical_meaning": "battery_current",
+     "source_unit": "cA",
+     "canonical_unit": "A",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -1
+     ]
+    },
+    {
+     "source_field": "current_consumed",
+     "canonical_meaning": "charge_consumed",
+     "source_unit": "mAh",
+     "canonical_unit": "mAh",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ]
+    },
+    {
+     "source_field": "energy_consumed",
+     "canonical_meaning": "energy_consumed",
+     "source_unit": "hJ",
+     "canonical_unit": "J",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -1
+     ]
+    },
+    {
+     "source_field": "battery_remaining",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ]
+    }
+   ],
+   "golden_sample": {
+    "temperature": 2950,
+    "voltages[0]": 3955,
+    "current_battery": 1234,
+    "current_consumed": 820,
+    "energy_consumed": 1180,
+    "battery_remaining": 78
+   }
+  },
+  {
+   "profile_id": "mavlink.common.scaled_imu",
+   "title": "MAVLink SCALED_IMU",
+   "specification": "MAVLink common.xml message SCALED_IMU (#26)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "xacc",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "mG",
+     "canonical_unit": "m/s^2",
+     "scale": 0.00980665,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yacc",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "mG",
+     "canonical_unit": "m/s^2",
+     "scale": 0.00980665,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "zacc",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "mG",
+     "canonical_unit": "m/s^2",
+     "scale": 0.00980665,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xgyro",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "mrad/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ygyro",
+     "canonical_meaning": "angular_rate_y",
+     "source_unit": "mrad/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "zgyro",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "mrad/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xmag",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "mgauss",
+     "canonical_unit": "T",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "imu_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "xacc": 12,
+    "yacc": -8,
+    "zacc": -1001,
+    "xgyro": 2,
+    "ygyro": -1,
+    "zgyro": 0,
+    "xmag": 212,
+    "temperature": 4120
+   }
+  },
+  {
+   "profile_id": "mavlink.common.raw_imu",
+   "title": "MAVLink RAW_IMU",
+   "specification": "MAVLink common.xml message RAW_IMU (#27), unscaled sensor counts",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "xacc",
+     "canonical_meaning": "raw_acceleration_x",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yacc",
+     "canonical_meaning": "raw_acceleration_y",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "zacc",
+     "canonical_meaning": "raw_acceleration_z",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xgyro",
+     "canonical_meaning": "raw_angular_rate_x",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "id",
+     "canonical_meaning": "imu_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "imu_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "xacc": 31,
+    "yacc": -20,
+    "zacc": -2048,
+    "xgyro": 4,
+    "id": 0,
+    "temperature": 4120
+   }
+  },
+  {
+   "profile_id": "mavlink.common.highres_imu",
+   "title": "MAVLink HIGHRES_IMU",
+   "specification": "MAVLink common.xml message HIGHRES_IMU (#105)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "xacc",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yacc",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "zacc",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xgyro",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xmag",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "abs_pressure",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pressure_alt",
+     "canonical_meaning": "pressure_altitude",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "imu_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "xacc": 0.12,
+    "yacc": -0.08,
+    "zacc": -9.81,
+    "xgyro": 0.002,
+    "xmag": 0.212,
+    "abs_pressure": 956.4,
+    "pressure_alt": 488.0,
+    "temperature": 41.2
+   }
+  },
+  {
+   "profile_id": "mavlink.common.scaled_pressure",
+   "title": "MAVLink SCALED_PRESSURE",
+   "specification": "MAVLink common.xml message SCALED_PRESSURE (#29)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "press_abs",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "press_diff",
+     "canonical_meaning": "differential_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "baro_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature_press_diff",
+     "canonical_meaning": "differential_sensor_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "press_abs": 956.4,
+    "press_diff": 1.21,
+    "temperature": 3120,
+    "temperature_press_diff": 2890
+   }
+  },
+  {
+   "profile_id": "mavlink.common.local_position_ned",
+   "title": "MAVLink LOCAL_POSITION_NED",
+   "specification": "MAVLink common.xml message LOCAL_POSITION_NED (#32)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "x",
+     "canonical_meaning": "position_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "position_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "position_down",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vx",
+     "canonical_meaning": "velocity_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vy",
+     "canonical_meaning": "velocity_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vz",
+     "canonical_meaning": "velocity_down",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "x": 12.4,
+    "y": -3.1,
+    "z": -20.2,
+    "vx": 1.5,
+    "vy": -0.3,
+    "vz": 0.05
+   }
+  },
+  {
+   "profile_id": "mavlink.common.rc_channels",
+   "title": "MAVLink RC_CHANNELS",
+   "specification": "MAVLink common.xml message RC_CHANNELS (#65)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "chancount",
+     "canonical_meaning": "rc_channel_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "chan1_raw",
+     "canonical_meaning": "rc_channel_1_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "chan2_raw",
+     "canonical_meaning": "rc_channel_2_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "chan3_raw",
+     "canonical_meaning": "rc_channel_3_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "rssi",
+     "canonical_meaning": "rc_rssi",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "chancount": 16,
+    "chan1_raw": 1500,
+    "chan2_raw": 1502,
+    "chan3_raw": 1100,
+    "rssi": 210
+   }
+  },
+  {
+   "profile_id": "mavlink.common.servo_output_raw",
+   "title": "MAVLink SERVO_OUTPUT_RAW",
+   "specification": "MAVLink common.xml message SERVO_OUTPUT_RAW (#36)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "port",
+     "canonical_meaning": "servo_output_port",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "servo1_raw",
+     "canonical_meaning": "servo_output_1_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "servo2_raw",
+     "canonical_meaning": "servo_output_2_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "servo3_raw",
+     "canonical_meaning": "servo_output_3_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "servo4_raw",
+     "canonical_meaning": "servo_output_4_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "port": 0,
+    "servo1_raw": 1480,
+    "servo2_raw": 1475,
+    "servo3_raw": 1490,
+    "servo4_raw": 1486
+   }
+  },
+  {
+   "profile_id": "mavlink.common.nav_controller_output",
+   "title": "MAVLink NAV_CONTROLLER_OUTPUT",
+   "specification": "MAVLink common.xml message NAV_CONTROLLER_OUTPUT (#62)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "nav_roll",
+     "canonical_meaning": "navigation_roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "nav_pitch",
+     "canonical_meaning": "navigation_pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "nav_bearing",
+     "canonical_meaning": "navigation_bearing",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_bearing",
+     "canonical_meaning": "waypoint_bearing",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wp_dist",
+     "canonical_meaning": "waypoint_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "alt_error",
+     "canonical_meaning": "altitude_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xtrack_error",
+     "canonical_meaning": "cross_track_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "nav_roll": 4.2,
+    "nav_pitch": -1.1,
+    "nav_bearing": 91,
+    "target_bearing": 93,
+    "wp_dist": 142,
+    "alt_error": 0.4,
+    "xtrack_error": 1.2
+   }
+  },
+  {
+   "profile_id": "mavlink.common.wind_cov",
+   "title": "MAVLink WIND_COV",
+   "specification": "MAVLink common.xml message WIND_COV (#231)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "wind_x",
+     "canonical_meaning": "wind_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wind_y",
+     "canonical_meaning": "wind_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wind_z",
+     "canonical_meaning": "wind_down",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wind_alt",
+     "canonical_meaning": "wind_altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "horiz_accuracy",
+     "canonical_meaning": "wind_horizontal_accuracy",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "wind_x": 2.1,
+    "wind_y": -0.7,
+    "wind_z": 0.1,
+    "wind_alt": 488.0,
+    "horiz_accuracy": 0.5
+   }
+  },
+  {
+   "profile_id": "mavlink.common.home_position",
+   "title": "MAVLink HOME_POSITION",
+   "specification": "MAVLink common.xml message HOME_POSITION (#242)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "home_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "home_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "home_down",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "latitude": 473977418,
+    "longitude": 85455939,
+    "altitude": 468000,
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+   }
+  },
+  {
+   "profile_id": "mavlink.common.distance_sensor",
+   "title": "MAVLink DISTANCE_SENSOR",
+   "specification": "MAVLink common.xml message DISTANCE_SENSOR (#132)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "min_distance",
+     "canonical_meaning": "range_minimum",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "max_distance",
+     "canonical_meaning": "range_maximum",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current_distance",
+     "canonical_meaning": "range",
+     "source_unit": "cm",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "orientation",
+     "canonical_meaning": "sensor_orientation",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "covariance",
+     "canonical_meaning": "range_variance",
+     "source_unit": "cm^2",
+     "canonical_unit": "m^2",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "min_distance": 20,
+    "max_distance": 4000,
+    "current_distance": 512,
+    "orientation": 25,
+    "covariance": 9
+   }
+  },
+  {
+   "profile_id": "mavlink.common.optical_flow_rad",
+   "title": "MAVLink OPTICAL_FLOW_RAD",
+   "specification": "MAVLink common.xml message OPTICAL_FLOW_RAD (#106)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "integration_time_us",
+     "canonical_meaning": "flow_integration_time",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "integrated_x",
+     "canonical_meaning": "flow_x",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "integrated_y",
+     "canonical_meaning": "flow_y",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "quality",
+     "canonical_meaning": "flow_quality",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "distance",
+     "canonical_meaning": "flow_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "integration_time_us": 20000,
+    "integrated_x": 0.012,
+    "integrated_y": -0.004,
+    "quality": 212,
+    "distance": 1.8
+   }
+  },
+  {
+   "profile_id": "mavlink.common.adsb_vehicle",
+   "title": "MAVLink ADSB_VEHICLE",
+   "specification": "MAVLink common.xml message ADSB_VEHICLE (#246)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "ICAO_address",
+     "canonical_meaning": "icao_address",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 359.99
+    },
+    {
+     "source_field": "hor_velocity",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ver_velocity",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "callsign",
+     "canonical_meaning": "callsign",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "ICAO_address": 11259375,
+    "lat": 474102000,
+    "lon": 85601000,
+    "altitude": 1524000,
+    "heading": 27000,
+    "hor_velocity": 6430,
+    "ver_velocity": -250,
+    "callsign": "SWR123"
+   }
+  },
+  {
+   "profile_id": "mavlink.common.high_latency2",
+   "title": "MAVLink HIGH_LATENCY2",
+   "specification": "MAVLink common.xml message HIGH_LATENCY2 (#235)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg/2",
+     "canonical_unit": "deg",
+     "scale": 2.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "groundspeed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s_x5",
+     "canonical_unit": "m/s",
+     "scale": 0.2,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eph",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "dm",
+     "canonical_unit": "m",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "battery",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ]
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250,
+    "latitude": 473977418,
+    "longitude": 85455939,
+    "altitude": 488,
+    "heading": 45,
+    "groundspeed": 75,
+    "eph": 12,
+    "battery": 78
+   }
+  },
+  {
+   "profile_id": "mavlink.common.estimator_status",
+   "title": "MAVLink ESTIMATOR_STATUS",
+   "specification": "MAVLink common.xml message ESTIMATOR_STATUS (#230)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "vel_ratio",
+     "canonical_meaning": "velocity_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pos_horiz_ratio",
+     "canonical_meaning": "horizontal_position_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pos_vert_ratio",
+     "canonical_meaning": "vertical_position_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mag_ratio",
+     "canonical_meaning": "magnetometer_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pos_horiz_accuracy",
+     "canonical_meaning": "horizontal_position_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pos_vert_accuracy",
+     "canonical_meaning": "vertical_position_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "vel_ratio": 0.21,
+    "pos_horiz_ratio": 0.14,
+    "pos_vert_ratio": 0.31,
+    "mag_ratio": 0.08,
+    "pos_horiz_accuracy": 0.6,
+    "pos_vert_accuracy": 0.9
+   }
+  },
+  {
+   "profile_id": "mavlink.common.altitude",
+   "title": "MAVLink ALTITUDE",
+   "specification": "MAVLink common.xml message ALTITUDE (#141)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "altitude_monotonic",
+     "canonical_meaning": "altitude_monotonic",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_amsl",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_local",
+     "canonical_meaning": "altitude_local",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_relative",
+     "canonical_meaning": "altitude_above_home",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_terrain",
+     "canonical_meaning": "altitude_above_terrain",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bottom_clearance",
+     "canonical_meaning": "bottom_clearance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "altitude_monotonic": 488.2,
+    "altitude_amsl": 488.1,
+    "altitude_local": 20.2,
+    "altitude_relative": 20.1,
+    "altitude_terrain": 19.6,
+    "bottom_clearance": 19.4
+   }
+  },
+  {
+   "profile_id": "mavlink.common.esc_status",
+   "title": "MAVLink ESC_STATUS",
+   "specification": "MAVLink common.xml message ESC_STATUS (#291)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "index",
+     "canonical_meaning": "esc_index_offset",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rpm[0]",
+     "canonical_meaning": "motor_1_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "voltage[0]",
+     "canonical_meaning": "motor_1_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current[0]",
+     "canonical_meaning": "motor_1_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "index": 0,
+    "rpm[0]": 8120,
+    "voltage[0]": 15.7,
+    "current[0]": 6.2
+   }
+  },
+  {
+   "profile_id": "mavlink.common.esc_info",
+   "title": "MAVLink ESC_INFO",
+   "specification": "MAVLink common.xml message ESC_INFO (#290)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "counter",
+     "canonical_meaning": "esc_info_counter",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "count",
+     "canonical_meaning": "esc_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_count[0]",
+     "canonical_meaning": "motor_1_error_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature[0]",
+     "canonical_meaning": "motor_1_esc_temperature",
+     "source_unit": "cdegC",
+     "canonical_unit": "degC",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "counter": 42,
+    "count": 4,
+    "error_count[0]": 0,
+    "temperature[0]": 4410
+   }
+  },
+  {
+   "profile_id": "mavlink.common.gps2_raw",
+   "title": "MAVLink GPS2_RAW",
+   "specification": "MAVLink common.xml message GPS2_RAW (#124)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "fix_type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "dgps_numch",
+     "canonical_meaning": "dgps_channel_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "dgps_age",
+     "canonical_meaning": "dgps_age",
+     "source_unit": "ms",
+     "canonical_unit": "s",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "fix_type": 6,
+    "lat": 473977420,
+    "lon": 85455941,
+    "alt": 488130,
+    "dgps_numch": 12,
+    "dgps_age": 800
+   }
+  },
+  {
+   "profile_id": "mavlink.common.terrain_report",
+   "title": "MAVLink TERRAIN_REPORT",
+   "specification": "MAVLink common.xml message TERRAIN_REPORT (#136)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "spacing",
+     "canonical_meaning": "terrain_grid_spacing",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "terrain_height",
+     "canonical_meaning": "terrain_height_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current_height",
+     "canonical_meaning": "height_above_terrain",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pending",
+     "canonical_meaning": "terrain_blocks_pending",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "loaded",
+     "canonical_meaning": "terrain_blocks_loaded",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "lat": 473977418,
+    "lon": 85455939,
+    "spacing": 100,
+    "terrain_height": 468.2,
+    "current_height": 19.9,
+    "pending": 0,
+    "loaded": 504
+   }
+  },
+  {
+   "profile_id": "mavlink.common.power_status",
+   "title": "MAVLink POWER_STATUS",
+   "specification": "MAVLink common.xml message POWER_STATUS (#125)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "Vcc",
+     "canonical_meaning": "board_supply_voltage",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Vservo",
+     "canonical_meaning": "servo_rail_voltage",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "flags",
+     "canonical_meaning": "power_status_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "Vcc": 5110,
+    "Vservo": 5020,
+    "flags": 3
+   }
+  },
+  {
+   "profile_id": "mavlink.common.radio_status",
+   "title": "MAVLink RADIO_STATUS",
+   "specification": "MAVLink common.xml message RADIO_STATUS (#109)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "rssi",
+     "canonical_meaning": "local_rssi",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "remrssi",
+     "canonical_meaning": "remote_rssi",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "txbuf",
+     "canonical_meaning": "transmit_buffer_free",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "noise",
+     "canonical_meaning": "local_noise",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "remnoise",
+     "canonical_meaning": "remote_noise",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "rxerrors",
+     "canonical_meaning": "receive_errors",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fixed",
+     "canonical_meaning": "corrected_packets",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "rssi": 182,
+    "remrssi": 176,
+    "txbuf": 96,
+    "noise": 41,
+    "remnoise": 39,
+    "rxerrors": 0,
+    "fixed": 2
+   }
+  },
+  {
+   "profile_id": "mavlink.common.mission_current",
+   "title": "MAVLink MISSION_CURRENT",
+   "specification": "MAVLink common.xml message MISSION_CURRENT (#42)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "seq",
+     "canonical_meaning": "mission_item_sequence",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "total",
+     "canonical_meaning": "mission_item_total",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "mission_state",
+     "canonical_meaning": "mission_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "seq": 4,
+    "total": 12,
+    "mission_state": 3
+   }
+  },
+  {
+   "profile_id": "mavlink.common.gimbal_device_attitude_status",
+   "title": "MAVLink GIMBAL_DEVICE_ATTITUDE_STATUS",
+   "specification": "MAVLink common.xml message GIMBAL_DEVICE_ATTITUDE_STATUS (#285)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "q[0]",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q[3]",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "angular_velocity_x",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "angular_velocity_z",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "failure_flags",
+     "canonical_meaning": "gimbal_failure_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "q[0]": 0.9659,
+    "q[3]": 0.2588,
+    "angular_velocity_x": 0.001,
+    "angular_velocity_z": 0.0,
+    "failure_flags": 0
+   }
+  },
+  {
+   "profile_id": "mavlink.ardupilotmega.camera_feedback",
+   "title": "MAVLink CAMERA_FEEDBACK",
+   "specification": "MAVLink ardupilotmega.xml message CAMERA_FEEDBACK (#180)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_usec",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "img_idx",
+     "canonical_meaning": "image_index",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt_msl",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "alt_rel",
+     "canonical_meaning": "altitude_above_home",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_usec": 183250000,
+    "img_idx": 17,
+    "lat": 473977418,
+    "lng": 85455939,
+    "alt_msl": 488.1,
+    "alt_rel": 20.1,
+    "roll": 1.2,
+    "pitch": -2.0,
+    "yaw": 91.3
+   }
+  },
+  {
+   "profile_id": "mavlink.ardupilotmega.ahrs2",
+   "title": "MAVLink AHRS2",
+   "specification": "MAVLink ardupilotmega.xml message AHRS2 (#178)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    }
+   ],
+   "golden_sample": {
+    "roll": 0.021,
+    "pitch": -0.041,
+    "yaw": 1.593,
+    "altitude": 488.0,
+    "lat": 473977418,
+    "lng": 85455939
+   }
+  },
+  {
+   "profile_id": "mavlink.ardupilotmega.wind",
+   "title": "MAVLink WIND",
+   "specification": "MAVLink ardupilotmega.xml message WIND (#168)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "direction",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_z",
+     "canonical_meaning": "wind_vertical_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "direction": 251,
+    "speed": 3.4,
+    "speed_z": 0.1
+   }
+  },
+  {
+   "profile_id": "mavlink.ardupilotmega.meminfo",
+   "title": "MAVLink MEMINFO",
+   "specification": "MAVLink ardupilotmega.xml message MEMINFO (#152)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "brkval",
+     "canonical_meaning": "heap_top",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "freemem",
+     "canonical_meaning": "free_memory_16bit",
+     "source_unit": "bytes",
+     "canonical_unit": "bytes",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "freemem32",
+     "canonical_meaning": "free_memory",
+     "source_unit": "bytes",
+     "canonical_unit": "bytes",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "brkval": 0,
+    "freemem": 65535,
+    "freemem32": 212480
+   }
+  },
+  {
+   "profile_id": "mavlink.common.efi_status",
+   "title": "MAVLink EFI_STATUS",
+   "specification": "MAVLink common.xml message EFI_STATUS (#225)",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "health",
+     "canonical_meaning": "efi_health",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rpm",
+     "canonical_meaning": "engine_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fuel_consumed",
+     "canonical_meaning": "fuel_consumed",
+     "source_unit": "cm^3",
+     "canonical_unit": "cm^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fuel_flow",
+     "canonical_meaning": "fuel_flow",
+     "source_unit": "cm^3/min",
+     "canonical_unit": "cm^3/min",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "engine_load",
+     "canonical_meaning": "engine_load",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "barometric_pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "kPa",
+     "canonical_unit": "Pa",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cylinder_head_temperature",
+     "canonical_meaning": "cylinder_head_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "exhaust_gas_temperature",
+     "canonical_meaning": "exhaust_gas_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "health": 1,
+    "rpm": 5210,
+    "fuel_consumed": 412.5,
+    "fuel_flow": 18.2,
+    "engine_load": 62,
+    "barometric_pressure": 95.6,
+    "cylinder_head_temperature": 142,
+    "exhaust_gas_temperature": 612
+   }
+  },
+  {
+   "profile_id": "mavlink.common.generator_status",
+   "title": "MAVLink GENERATOR_STATUS",
+   "specification": "MAVLink common.xml message GENERATOR_STATUS (#373)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "generator_speed",
+     "canonical_meaning": "generator_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "battery_current",
+     "canonical_meaning": "battery_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "load_current",
+     "canonical_meaning": "load_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "power_generated",
+     "canonical_meaning": "power_generated",
+     "source_unit": "W",
+     "canonical_unit": "W",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bus_voltage",
+     "canonical_meaning": "bus_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rectifier_temperature",
+     "canonical_meaning": "rectifier_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "runtime",
+     "canonical_meaning": "generator_runtime",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "generator_speed": 6200,
+    "battery_current": -4.2,
+    "load_current": 18.6,
+    "power_generated": 920,
+    "bus_voltage": 49.4,
+    "rectifier_temperature": 58,
+    "runtime": 5420
+   }
+  },
+  {
+   "profile_id": "mavlink.common.open_drone_id_location",
+   "title": "MAVLink OPEN_DRONE_ID_LOCATION",
+   "specification": "MAVLink common.xml message OPEN_DRONE_ID_LOCATION (#12901), ASTM F3411 location fields",
+   "domain": "air",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "status",
+     "canonical_meaning": "remote_id_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "direction",
+     "canonical_meaning": "track_direction",
+     "source_unit": "cdeg",
+     "canonical_unit": "deg",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      36100
+     ],
+     "min_valid": 0.0,
+     "max_valid": 359.99
+    },
+    {
+     "source_field": "speed_horizontal",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      25500
+     ]
+    },
+    {
+     "source_field": "speed_vertical",
+     "canonical_meaning": "vertical_speed",
+     "source_unit": "cm/s",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      6300
+     ]
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      0
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude_geodetic",
+     "canonical_meaning": "altitude_wgs84",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1000
+     ]
+    },
+    {
+     "source_field": "height",
+     "canonical_meaning": "height_above_reference",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1000
+     ]
+    }
+   ],
+   "golden_sample": {
+    "status": 2,
+    "direction": 9100,
+    "speed_horizontal": 1500,
+    "speed_vertical": 20,
+    "latitude": 473977418,
+    "longitude": 85455939,
+    "altitude_geodetic": 535.2,
+    "height": 20.1
+   }
+  },
+  {
+   "profile_id": "mavlink.common.heartbeat",
+   "title": "MAVLink HEARTBEAT",
+   "specification": "MAVLink common.xml message HEARTBEAT (#0)",
+   "domain": "multi_domain",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "type",
+     "canonical_meaning": "vehicle_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "autopilot",
+     "canonical_meaning": "autopilot_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "base_mode",
+     "canonical_meaning": "base_mode_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "custom_mode",
+     "canonical_meaning": "custom_mode",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "system_status",
+     "canonical_meaning": "system_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mavlink_version",
+     "canonical_meaning": "mavlink_version",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "type": 2,
+    "autopilot": 3,
+    "base_mode": 81,
+    "custom_mode": 5,
+    "system_status": 4,
+    "mavlink_version": 3
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_local_position",
+   "title": "PX4 vehicle_local_position",
+   "specification": "PX4 uORB topic vehicle_local_position (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "x",
+     "canonical_meaning": "position_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "position_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "position_down",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vx",
+     "canonical_meaning": "velocity_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vy",
+     "canonical_meaning": "velocity_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vz",
+     "canonical_meaning": "velocity_down",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "dist_bottom",
+     "canonical_meaning": "height_above_ground",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eph",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "epv",
+     "canonical_meaning": "vertical_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "x": 12.4,
+    "y": -3.1,
+    "z": -20.2,
+    "vx": 1.5,
+    "vy": -0.3,
+    "vz": 0.05,
+    "heading": 1.59,
+    "dist_bottom": 20.0,
+    "eph": 0.6,
+    "epv": 0.9
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_global_position",
+   "title": "PX4 vehicle_global_position",
+   "specification": "PX4 uORB topic vehicle_global_position (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eph",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "epv",
+     "canonical_meaning": "vertical_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "terrain_alt",
+     "canonical_meaning": "terrain_altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "lat": 47.3977418,
+    "lon": 8.5455939,
+    "alt": 488.1,
+    "eph": 0.6,
+    "epv": 0.9,
+    "terrain_alt": 468.0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_attitude",
+   "title": "PX4 vehicle_attitude",
+   "specification": "PX4 uORB topic vehicle_attitude (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "q[0]",
+     "canonical_meaning": "quaternion_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q[1]",
+     "canonical_meaning": "quaternion_x",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q[2]",
+     "canonical_meaning": "quaternion_y",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q[3]",
+     "canonical_meaning": "quaternion_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "q[0]": 0.7071,
+    "q[1]": 0.0,
+    "q[2]": 0.0,
+    "q[3]": 0.7071
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_combined",
+   "title": "PX4 sensor_combined",
+   "specification": "PX4 uORB topic sensor_combined (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "gyro_rad[0]",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gyro_rad[1]",
+     "canonical_meaning": "angular_rate_y",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gyro_rad[2]",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accelerometer_m_s2[0]",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accelerometer_m_s2[1]",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accelerometer_m_s2[2]",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "gyro_rad[0]": 0.002,
+    "gyro_rad[1]": -0.001,
+    "gyro_rad[2]": 0.0,
+    "accelerometer_m_s2[0]": 0.12,
+    "accelerometer_m_s2[1]": -0.08,
+    "accelerometer_m_s2[2]": -9.81
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_gps",
+   "title": "PX4 sensor_gps",
+   "specification": "PX4 uORB topic sensor_gps (ULog, PX4 v1.14 and later field names)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "latitude_deg",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude_deg",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "altitude_msl_m",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eph",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vel_m_s",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cog_rad",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fix_type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "satellites_used",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "latitude_deg": 47.3977418,
+    "longitude_deg": 8.5455939,
+    "altitude_msl_m": 488.12,
+    "eph": 0.9,
+    "vel_m_s": 1.56,
+    "cog_rad": 1.59,
+    "fix_type": 3,
+    "satellites_used": 14
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_gps_position",
+   "title": "PX4 vehicle_gps_position",
+   "specification": "PX4 uORB topic vehicle_gps_position (ULog, PX4 v1.13 and earlier integer fields)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vel_m_s",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fix_type",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "satellites_used",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "lat": 473977418,
+    "lon": 85455939,
+    "alt": 488120,
+    "vel_m_s": 1.56,
+    "fix_type": 3,
+    "satellites_used": 14
+   }
+  },
+  {
+   "profile_id": "px4.ulog.battery_status",
+   "title": "PX4 battery_status",
+   "specification": "PX4 uORB topic battery_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "voltage_v",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current_a",
+     "canonical_meaning": "battery_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "discharged_mah",
+     "canonical_meaning": "charge_consumed",
+     "source_unit": "mAh",
+     "canonical_unit": "mAh",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "remaining",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cell_count",
+     "canonical_meaning": "battery_cell_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "voltage_v": 15.82,
+    "current_a": 12.3,
+    "discharged_mah": 820,
+    "remaining": 0.78,
+    "temperature": 29.5,
+    "cell_count": 4
+   }
+  },
+  {
+   "profile_id": "px4.ulog.esc_status",
+   "title": "PX4 esc_status",
+   "specification": "PX4 uORB topic esc_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "esc_count",
+     "canonical_meaning": "esc_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "esc[0].esc_rpm",
+     "canonical_meaning": "motor_1_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "esc[0].esc_voltage",
+     "canonical_meaning": "motor_1_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "esc[0].esc_current",
+     "canonical_meaning": "motor_1_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "esc[0].esc_temperature",
+     "canonical_meaning": "motor_1_esc_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "esc_count": 4,
+    "esc[0].esc_rpm": 8120,
+    "esc[0].esc_voltage": 15.7,
+    "esc[0].esc_current": 6.2,
+    "esc[0].esc_temperature": 44.1
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_status",
+   "title": "PX4 vehicle_status",
+   "specification": "PX4 uORB topic vehicle_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "arming_state",
+     "canonical_meaning": "arming_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "nav_state",
+     "canonical_meaning": "navigation_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vehicle_type",
+     "canonical_meaning": "vehicle_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "failsafe",
+     "canonical_meaning": "failsafe_active",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "arming_state": 2,
+    "nav_state": 3,
+    "vehicle_type": 1,
+    "failsafe": 0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.airspeed_validated",
+   "title": "PX4 airspeed_validated",
+   "specification": "PX4 uORB topic airspeed_validated (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "indicated_airspeed_m_s",
+     "canonical_meaning": "indicated_airspeed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "calibrated_airspeed_m_s",
+     "canonical_meaning": "calibrated_airspeed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "true_airspeed_m_s",
+     "canonical_meaning": "true_airspeed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "indicated_airspeed_m_s": 14.2,
+    "calibrated_airspeed_m_s": 14.3,
+    "true_airspeed_m_s": 14.9
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_air_data",
+   "title": "PX4 vehicle_air_data",
+   "specification": "PX4 uORB topic vehicle_air_data (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "baro_alt_meter",
+     "canonical_meaning": "pressure_altitude",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "baro_temp_celcius",
+     "canonical_meaning": "baro_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "baro_pressure_pa",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rho",
+     "canonical_meaning": "air_density",
+     "source_unit": "kg/m^3",
+     "canonical_unit": "kg/m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "baro_alt_meter": 488.0,
+    "baro_temp_celcius": 31.2,
+    "baro_pressure_pa": 95640,
+    "rho": 1.09
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_magnetometer",
+   "title": "PX4 vehicle_magnetometer",
+   "specification": "PX4 uORB topic vehicle_magnetometer (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "magnetometer_ga[0]",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetometer_ga[1]",
+     "canonical_meaning": "magnetic_field_y",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetometer_ga[2]",
+     "canonical_meaning": "magnetic_field_z",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "magnetometer_ga[0]": 0.212,
+    "magnetometer_ga[1]": 0.018,
+    "magnetometer_ga[2]": 0.421
+   }
+  },
+  {
+   "profile_id": "px4.ulog.input_rc",
+   "title": "PX4 input_rc",
+   "specification": "PX4 uORB topic input_rc (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "channel_count",
+     "canonical_meaning": "rc_channel_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rssi",
+     "canonical_meaning": "rc_rssi",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ]
+    },
+    {
+     "source_field": "values[0]",
+     "canonical_meaning": "rc_channel_1_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "values[1]",
+     "canonical_meaning": "rc_channel_2_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rc_lost",
+     "canonical_meaning": "rc_signal_lost",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "channel_count": 16,
+    "rssi": 92,
+    "values[0]": 1500,
+    "values[1]": 1502,
+    "rc_lost": 0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_angular_velocity",
+   "title": "PX4 vehicle_angular_velocity",
+   "specification": "PX4 uORB topic vehicle_angular_velocity (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "xyz[0]",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xyz[1]",
+     "canonical_meaning": "angular_rate_y",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xyz[2]",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "xyz[0]": 0.002,
+    "xyz[1]": -0.001,
+    "xyz[2]": 0.0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_acceleration",
+   "title": "PX4 vehicle_acceleration",
+   "specification": "PX4 uORB topic vehicle_acceleration (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "xyz[0]",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xyz[1]",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xyz[2]",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "xyz[0]": 0.12,
+    "xyz[1]": -0.08,
+    "xyz[2]": -9.81
+   }
+  },
+  {
+   "profile_id": "px4.ulog.distance_sensor",
+   "title": "PX4 distance_sensor",
+   "specification": "PX4 uORB topic distance_sensor (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "min_distance",
+     "canonical_meaning": "range_minimum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "max_distance",
+     "canonical_meaning": "range_maximum",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current_distance",
+     "canonical_meaning": "range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "signal_quality",
+     "canonical_meaning": "range_signal_quality",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ]
+    },
+    {
+     "source_field": "orientation",
+     "canonical_meaning": "sensor_orientation",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "min_distance": 0.2,
+    "max_distance": 40.0,
+    "current_distance": 5.12,
+    "signal_quality": 95,
+    "orientation": 25
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_odometry",
+   "title": "PX4 vehicle_odometry",
+   "specification": "PX4 uORB topic vehicle_odometry (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "position[0]",
+     "canonical_meaning": "position_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "position[1]",
+     "canonical_meaning": "position_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "position[2]",
+     "canonical_meaning": "position_down",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity[0]",
+     "canonical_meaning": "velocity_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity[1]",
+     "canonical_meaning": "velocity_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "velocity[2]",
+     "canonical_meaning": "velocity_down",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "position[0]": 12.4,
+    "position[1]": -3.1,
+    "position[2]": -20.2,
+    "velocity[0]": 1.5,
+    "velocity[1]": -0.3,
+    "velocity[2]": 0.05
+   }
+  },
+  {
+   "profile_id": "px4.ulog.wind",
+   "title": "PX4 wind",
+   "specification": "PX4 uORB topic wind (ULog, PX4 v1.13 and later)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "windspeed_north",
+     "canonical_meaning": "wind_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "windspeed_east",
+     "canonical_meaning": "wind_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "variance_north",
+     "canonical_meaning": "wind_north_variance",
+     "source_unit": "m^2/s^2",
+     "canonical_unit": "m^2/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "variance_east",
+     "canonical_meaning": "wind_east_variance",
+     "source_unit": "m^2/s^2",
+     "canonical_unit": "m^2/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "windspeed_north": 2.1,
+    "windspeed_east": -0.7,
+    "variance_north": 0.2,
+    "variance_east": 0.2
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_land_detected",
+   "title": "PX4 vehicle_land_detected",
+   "specification": "PX4 uORB topic vehicle_land_detected (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "landed",
+     "canonical_meaning": "landed",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "maybe_landed",
+     "canonical_meaning": "maybe_landed",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ground_contact",
+     "canonical_meaning": "ground_contact",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "freefall",
+     "canonical_meaning": "freefall",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "landed": 0,
+    "maybe_landed": 0,
+    "ground_contact": 0,
+    "freefall": 0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.failure_detector_status",
+   "title": "PX4 failure_detector_status",
+   "specification": "PX4 uORB topic failure_detector_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "fd_roll",
+     "canonical_meaning": "roll_failure",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fd_pitch",
+     "canonical_meaning": "pitch_failure",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fd_alt",
+     "canonical_meaning": "altitude_failure",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fd_ext",
+     "canonical_meaning": "external_failure",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "fd_roll": 0,
+    "fd_pitch": 0,
+    "fd_alt": 0,
+    "fd_ext": 0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_optical_flow",
+   "title": "PX4 sensor_optical_flow",
+   "specification": "PX4 uORB topic sensor_optical_flow (ULog, PX4 v1.14 and later)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "pixel_flow[0]",
+     "canonical_meaning": "flow_x",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pixel_flow[1]",
+     "canonical_meaning": "flow_y",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "integration_timespan_us",
+     "canonical_meaning": "flow_integration_time",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "quality",
+     "canonical_meaning": "flow_quality",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "distance_m",
+     "canonical_meaning": "flow_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "pixel_flow[0]": 0.012,
+    "pixel_flow[1]": -0.004,
+    "integration_timespan_us": 20000,
+    "quality": 212,
+    "distance_m": 1.8
+   }
+  },
+  {
+   "profile_id": "px4.ulog.home_position",
+   "title": "PX4 home_position",
+   "specification": "PX4 uORB topic home_position (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "yaw",
+     "canonical_meaning": "home_yaw",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "valid_hpos",
+     "canonical_meaning": "home_horizontal_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "lat": 47.3977418,
+    "lon": 8.5455939,
+    "alt": 468.0,
+    "yaw": 1.57,
+    "valid_hpos": 1
+   }
+  },
+  {
+   "profile_id": "px4.ulog.vehicle_imu_status",
+   "title": "PX4 vehicle_imu_status",
+   "specification": "PX4 uORB topic vehicle_imu_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "accel_error_count",
+     "canonical_meaning": "accelerometer_error_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gyro_error_count",
+     "canonical_meaning": "gyro_error_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accel_rate_hz",
+     "canonical_meaning": "accelerometer_rate",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "gyro_rate_hz",
+     "canonical_meaning": "gyro_rate",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature_accel",
+     "canonical_meaning": "accelerometer_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "accel_error_count": 0,
+    "gyro_error_count": 0,
+    "accel_rate_hz": 800.0,
+    "gyro_rate_hz": 800.0,
+    "temperature_accel": 41.2
+   }
+  },
+  {
+   "profile_id": "px4.ulog.radio_status",
+   "title": "PX4 radio_status",
+   "specification": "PX4 uORB topic radio_status (ULog)",
+   "domain": "multi_domain",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "rssi",
+     "canonical_meaning": "local_rssi",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "remote_rssi",
+     "canonical_meaning": "remote_rssi",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "txbuf",
+     "canonical_meaning": "transmit_buffer_free",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rxerrors",
+     "canonical_meaning": "receive_errors",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "rssi": 182,
+    "remote_rssi": 176,
+    "txbuf": 96,
+    "rxerrors": 0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.system_power",
+   "title": "PX4 system_power",
+   "specification": "PX4 uORB topic system_power (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "voltage5v_v",
+     "canonical_meaning": "board_5v_rail_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "usb_connected",
+     "canonical_meaning": "usb_connected",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "brick_valid",
+     "canonical_meaning": "power_brick_valid_mask",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "voltage5v_v": 5.11,
+    "usb_connected": 0,
+    "brick_valid": 1
+   }
+  },
+  {
+   "profile_id": "px4.ulog.power_monitor",
+   "title": "PX4 power_monitor",
+   "specification": "PX4 uORB topic power_monitor (ULog)",
+   "domain": "multi_domain",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "voltage_v",
+     "canonical_meaning": "monitored_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current_a",
+     "canonical_meaning": "monitored_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "power_w",
+     "canonical_meaning": "monitored_power",
+     "source_unit": "W",
+     "canonical_unit": "W",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "voltage_v": 15.8,
+    "current_a": 12.3,
+    "power_w": 194.3
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_accel",
+   "title": "PX4 sensor_accel",
+   "specification": "PX4 uORB topic sensor_accel (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "device_id",
+     "canonical_meaning": "sensor_device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "accelerometer_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "device_id": 2621474,
+    "x": 0.12,
+    "y": -0.08,
+    "z": -9.81,
+    "temperature": 41.2
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_gyro",
+   "title": "PX4 sensor_gyro",
+   "specification": "PX4 uORB topic sensor_gyro (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "device_id",
+     "canonical_meaning": "sensor_device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "angular_rate_y",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "gyro_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "device_id": 2621474,
+    "x": 0.002,
+    "y": -0.001,
+    "z": 0.0,
+    "temperature": 41.2
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_mag",
+   "title": "PX4 sensor_mag",
+   "specification": "PX4 uORB topic sensor_mag (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "device_id",
+     "canonical_meaning": "sensor_device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "x",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "y",
+     "canonical_meaning": "magnetic_field_y",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "z",
+     "canonical_meaning": "magnetic_field_z",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "magnetometer_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "device_id": 396809,
+    "x": 0.212,
+    "y": 0.018,
+    "z": 0.421,
+    "temperature": 33.0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.sensor_baro",
+   "title": "PX4 sensor_baro",
+   "specification": "PX4 uORB topic sensor_baro (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "device_id",
+     "canonical_meaning": "sensor_device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pressure",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "baro_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_count",
+     "canonical_meaning": "sensor_error_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "device_id": 6620170,
+    "pressure": 95640,
+    "temperature": 31.2,
+    "error_count": 0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.position_controller_status",
+   "title": "PX4 position_controller_status",
+   "specification": "PX4 uORB topic position_controller_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "nav_bearing",
+     "canonical_meaning": "navigation_bearing",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "xtrack_error",
+     "canonical_meaning": "cross_track_error",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wp_dist",
+     "canonical_meaning": "waypoint_distance",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "acceptance_radius",
+     "canonical_meaning": "waypoint_acceptance_radius",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "nav_bearing": 1.59,
+    "xtrack_error": 1.2,
+    "wp_dist": 142.0,
+    "acceptance_radius": 2.0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.rtl_time_estimate",
+   "title": "PX4 rtl_time_estimate",
+   "specification": "PX4 uORB topic rtl_time_estimate (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "valid",
+     "canonical_meaning": "estimate_valid",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "time_estimate",
+     "canonical_meaning": "return_time_estimate",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "safe_time_estimate",
+     "canonical_meaning": "return_time_estimate_with_margin",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "valid": 1,
+    "time_estimate": 184.0,
+    "safe_time_estimate": 221.0
+   }
+  },
+  {
+   "profile_id": "px4.ulog.estimator_status",
+   "title": "PX4 estimator_status",
+   "specification": "PX4 uORB topic estimator_status (ULog)",
+   "domain": "air",
+   "wire_family": "px4_ulog",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "vel_test_ratio",
+     "canonical_meaning": "velocity_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pos_test_ratio",
+     "canonical_meaning": "horizontal_position_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "hgt_test_ratio",
+     "canonical_meaning": "height_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "tas_test_ratio",
+     "canonical_meaning": "true_airspeed_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "vel_test_ratio": 0.21,
+    "pos_test_ratio": 0.14,
+    "hgt_test_ratio": 0.31,
+    "tas_test_ratio": 0.05
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.att",
+   "title": "ArduPilot DataFlash ATT",
+   "specification": "ArduPilot DataFlash log message ATT (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "DesRoll",
+     "canonical_meaning": "desired_roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DesPitch",
+     "canonical_meaning": "desired_pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DesYaw",
+     "canonical_meaning": "desired_yaw",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "DesRoll": 4.1,
+    "Roll": 4.0,
+    "DesPitch": -1.1,
+    "Pitch": -1.0,
+    "DesYaw": 91.0,
+    "Yaw": 91.3
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.gps",
+   "title": "ArduPilot DataFlash GPS",
+   "specification": "ArduPilot DataFlash log message GPS (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Status",
+     "canonical_meaning": "gnss_fix_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "NSats",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "HDop",
+     "canonical_meaning": "hdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "Lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "Alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Spd",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "GCrs",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VZ",
+     "canonical_meaning": "velocity_down",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Status": 3,
+    "NSats": 14,
+    "HDop": 0.9,
+    "Lat": 47.3977418,
+    "Lng": 8.5455939,
+    "Alt": 488.12,
+    "Spd": 1.56,
+    "GCrs": 91.3,
+    "VZ": 0.05
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.bat",
+   "title": "ArduPilot DataFlash BAT",
+   "specification": "ArduPilot DataFlash log message BAT (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Volt",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VoltR",
+     "canonical_meaning": "battery_voltage_resting",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Curr",
+     "canonical_meaning": "battery_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "CurrTot",
+     "canonical_meaning": "charge_consumed",
+     "source_unit": "Ah",
+     "canonical_unit": "Ah",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "EnrgTot",
+     "canonical_meaning": "energy_consumed",
+     "source_unit": "Wh",
+     "canonical_unit": "Wh",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Temp",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Volt": 15.82,
+    "VoltR": 16.1,
+    "Curr": 12.3,
+    "CurrTot": 0.82,
+    "EnrgTot": 12.9,
+    "Temp": 29.5
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.baro",
+   "title": "ArduPilot DataFlash BARO",
+   "specification": "ArduPilot DataFlash log message BARO (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Alt",
+     "canonical_meaning": "pressure_altitude",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Press",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Temp",
+     "canonical_meaning": "baro_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "CRt",
+     "canonical_meaning": "climb_rate",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Alt": 20.1,
+    "Press": 95640,
+    "Temp": 31.2,
+    "CRt": 0.3
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.imu",
+   "title": "ArduPilot DataFlash IMU",
+   "specification": "ArduPilot DataFlash log message IMU (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "GyrX",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "GyrY",
+     "canonical_meaning": "angular_rate_y",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "GyrZ",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "AccX",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "AccY",
+     "canonical_meaning": "acceleration_y",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "AccZ",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "T",
+     "canonical_meaning": "imu_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "GyrX": 0.002,
+    "GyrY": -0.001,
+    "GyrZ": 0.0,
+    "AccX": 0.12,
+    "AccY": -0.08,
+    "AccZ": -9.81,
+    "T": 41.2
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.mag",
+   "title": "ArduPilot DataFlash MAG",
+   "specification": "ArduPilot DataFlash log message MAG (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "MagX",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "mgauss",
+     "canonical_unit": "T",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "MagY",
+     "canonical_meaning": "magnetic_field_y",
+     "source_unit": "mgauss",
+     "canonical_unit": "T",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "MagZ",
+     "canonical_meaning": "magnetic_field_z",
+     "source_unit": "mgauss",
+     "canonical_unit": "T",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Health",
+     "canonical_meaning": "sensor_healthy",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "MagX": 212,
+    "MagY": 18,
+    "MagZ": 421,
+    "Health": 1
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.rcin",
+   "title": "ArduPilot DataFlash RCIN",
+   "specification": "ArduPilot DataFlash log message RCIN (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "C1",
+     "canonical_meaning": "rc_channel_1_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "C3",
+     "canonical_meaning": "rc_channel_3_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "C4",
+     "canonical_meaning": "rc_channel_4_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "C5",
+     "canonical_meaning": "rc_channel_5_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "C1": 1500,
+    "C3": 1100,
+    "C4": 1497,
+    "C5": 1900
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.rcou",
+   "title": "ArduPilot DataFlash RCOU",
+   "specification": "ArduPilot DataFlash log message RCOU (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "C1",
+     "canonical_meaning": "servo_output_1_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "C3",
+     "canonical_meaning": "servo_output_3_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "C4",
+     "canonical_meaning": "servo_output_4_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "C5",
+     "canonical_meaning": "servo_output_5_pulse",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "C1": 1480,
+    "C3": 1490,
+    "C4": 1486,
+    "C5": 1100
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.ctun",
+   "title": "ArduPilot DataFlash CTUN",
+   "specification": "ArduPilot DataFlash log message CTUN (Copter) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "ThO",
+     "canonical_meaning": "throttle_output",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "Alt",
+     "canonical_meaning": "altitude_above_origin",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "BAlt",
+     "canonical_meaning": "pressure_altitude",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DAlt",
+     "canonical_meaning": "desired_altitude",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "ThO": 0.46,
+    "Alt": 20.1,
+    "BAlt": 20.3,
+    "DAlt": 20.0
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.xkf1",
+   "title": "ArduPilot DataFlash XKF1",
+   "specification": "ArduPilot DataFlash log message XKF1 (EKF3 core outputs) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VN",
+     "canonical_meaning": "velocity_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VE",
+     "canonical_meaning": "velocity_east",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VD",
+     "canonical_meaning": "velocity_down",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PN",
+     "canonical_meaning": "position_north",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PE",
+     "canonical_meaning": "position_east",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "PD",
+     "canonical_meaning": "position_down",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Roll": 4.0,
+    "Pitch": -1.0,
+    "Yaw": 91.3,
+    "VN": 1.5,
+    "VE": -0.3,
+    "VD": 0.05,
+    "PN": 12.4,
+    "PE": -3.1,
+    "PD": -20.2
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.xkf4",
+   "title": "ArduPilot DataFlash XKF4",
+   "specification": "ArduPilot DataFlash log message XKF4 (EKF3 innovation test ratios) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "SV",
+     "canonical_meaning": "velocity_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SP",
+     "canonical_meaning": "horizontal_position_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SH",
+     "canonical_meaning": "height_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SM",
+     "canonical_meaning": "magnetometer_test_ratio",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "SV": 0.21,
+    "SP": 0.14,
+    "SH": 0.31,
+    "SM": 0.08
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.pos",
+   "title": "ArduPilot DataFlash POS",
+   "specification": "ArduPilot DataFlash log message POS (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "Lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "Alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "RelHomeAlt",
+     "canonical_meaning": "altitude_above_home",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "RelOriginAlt",
+     "canonical_meaning": "altitude_above_origin",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Lat": 47.3977418,
+    "Lng": 8.5455939,
+    "Alt": 488.1,
+    "RelHomeAlt": 20.1,
+    "RelOriginAlt": 20.1
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.vibe",
+   "title": "ArduPilot DataFlash VIBE",
+   "specification": "ArduPilot DataFlash log message VIBE (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "VibeX",
+     "canonical_meaning": "vibration_x",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VibeY",
+     "canonical_meaning": "vibration_y",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VibeZ",
+     "canonical_meaning": "vibration_z",
+     "source_unit": "m/s/s",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Clip",
+     "canonical_meaning": "accelerometer_clip_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "VibeX": 8.2,
+    "VibeY": 7.9,
+    "VibeZ": 12.4,
+    "Clip": 0
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.rfnd",
+   "title": "ArduPilot DataFlash RFND",
+   "specification": "ArduPilot DataFlash log message RFND (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Instance",
+     "canonical_meaning": "rangefinder_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Dist",
+     "canonical_meaning": "range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Stat",
+     "canonical_meaning": "rangefinder_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Orient",
+     "canonical_meaning": "sensor_orientation",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Instance": 0,
+    "Dist": 5.12,
+    "Stat": 4,
+    "Orient": 25
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.esc",
+   "title": "ArduPilot DataFlash ESC",
+   "specification": "ArduPilot DataFlash log message ESC (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Instance",
+     "canonical_meaning": "esc_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "RPM",
+     "canonical_meaning": "motor_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Volt",
+     "canonical_meaning": "esc_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Curr",
+     "canonical_meaning": "esc_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Temp",
+     "canonical_meaning": "esc_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "CTot",
+     "canonical_meaning": "esc_charge_consumed",
+     "source_unit": "mAh",
+     "canonical_unit": "mAh",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Instance": 0,
+    "RPM": 8120,
+    "Volt": 15.7,
+    "Curr": 6.2,
+    "Temp": 44,
+    "CTot": 210
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.powr",
+   "title": "ArduPilot DataFlash POWR",
+   "specification": "ArduPilot DataFlash log message POWR (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Vcc",
+     "canonical_meaning": "board_supply_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VServo",
+     "canonical_meaning": "servo_rail_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Flags",
+     "canonical_meaning": "power_status_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Vcc": 5.11,
+    "VServo": 5.02,
+    "Flags": 3
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.pm",
+   "title": "ArduPilot DataFlash PM",
+   "specification": "ArduPilot DataFlash log message PM (performance monitoring) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "NLon",
+     "canonical_meaning": "long_loop_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "NLoop",
+     "canonical_meaning": "loop_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "MaxT",
+     "canonical_meaning": "longest_loop_time",
+     "source_unit": "us",
+     "canonical_unit": "s",
+     "scale": 1e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Mem",
+     "canonical_meaning": "free_memory",
+     "source_unit": "bytes",
+     "canonical_unit": "bytes",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Load",
+     "canonical_meaning": "processor_load",
+     "source_unit": "dpercent",
+     "canonical_unit": "percent",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "NLon": 2,
+    "NLoop": 4000,
+    "MaxT": 3120,
+    "Mem": 212480,
+    "Load": 412
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.arsp",
+   "title": "ArduPilot DataFlash ARSP",
+   "specification": "ArduPilot DataFlash log message ARSP (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Airspeed",
+     "canonical_meaning": "indicated_airspeed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "DiffPress",
+     "canonical_meaning": "differential_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Temp",
+     "canonical_meaning": "airspeed_sensor_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "RawPress",
+     "canonical_meaning": "raw_differential_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Airspeed": 14.2,
+    "DiffPress": 121.0,
+    "Temp": 28.9,
+    "RawPress": 124.0
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.mode",
+   "title": "ArduPilot DataFlash MODE",
+   "specification": "ArduPilot DataFlash log message MODE (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Mode",
+     "canonical_meaning": "flight_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ModeNum",
+     "canonical_meaning": "flight_mode_number",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Rsn",
+     "canonical_meaning": "mode_reason",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Mode": 5,
+    "ModeNum": 5,
+    "Rsn": 1
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.ahr2",
+   "title": "ArduPilot DataFlash AHR2",
+   "specification": "ArduPilot DataFlash log message AHR2 (backup attitude estimate) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Roll",
+     "canonical_meaning": "roll",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "Lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Roll": 4.0,
+    "Pitch": -1.0,
+    "Yaw": 91.3,
+    "Alt": 488.0,
+    "Lat": 47.3977418,
+    "Lng": 8.5455939
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.gpa",
+   "title": "ArduPilot DataFlash GPA",
+   "specification": "ArduPilot DataFlash log message GPA (GNSS accuracy) (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "multi_domain",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "VDop",
+     "canonical_meaning": "vdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "HAcc",
+     "canonical_meaning": "horizontal_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "VAcc",
+     "canonical_meaning": "vertical_accuracy",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "SAcc",
+     "canonical_meaning": "speed_accuracy",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "VDop": 1.4,
+    "HAcc": 0.9,
+    "VAcc": 1.4,
+    "SAcc": 0.2
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.terr",
+   "title": "ArduPilot DataFlash TERR",
+   "specification": "ArduPilot DataFlash log message TERR (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "Status",
+     "canonical_meaning": "terrain_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "Lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "TerrH",
+     "canonical_meaning": "terrain_height_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "CHeight",
+     "canonical_meaning": "height_above_terrain",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "Status": 2,
+    "Lat": 47.3977418,
+    "Lng": 8.5455939,
+    "TerrH": 468.2,
+    "CHeight": 19.9
+   }
+  },
+  {
+   "profile_id": "ardupilot.dataflash.rate",
+   "title": "ArduPilot DataFlash RATE",
+   "specification": "ArduPilot DataFlash log message RATE (values as scaled by the log's FMT/FMTU multipliers)",
+   "domain": "air",
+   "wire_family": "ardupilot_bin",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "TimeUS",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "R",
+     "canonical_meaning": "roll_rate",
+     "source_unit": "deg/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.017453292519943295,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "P",
+     "canonical_meaning": "pitch_rate",
+     "source_unit": "deg/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.017453292519943295,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "Y",
+     "canonical_meaning": "yaw_rate",
+     "source_unit": "deg/s",
+     "canonical_unit": "rad/s",
+     "scale": 0.017453292519943295,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "TimeUS": 183250000,
+    "R": 1.2,
+    "P": -0.4,
+    "Y": 0.1
+   }
+  },
+  {
+   "profile_id": "dronecan.gnss.fix2",
+   "title": "DroneCAN uavcan.equipment.gnss.Fix2",
+   "specification": "DroneCAN DSDL uavcan.equipment.gnss.Fix2 (1063)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "latitude_deg_1e8",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1e-08,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "longitude_deg_1e8",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1e-08,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "height_msl_mm",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "mm",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ned_velocity[0]",
+     "canonical_meaning": "velocity_north",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "sats_used",
+     "canonical_meaning": "satellites_used",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "gnss_fix_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pdop",
+     "canonical_meaning": "pdop",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "latitude_deg_1e8": 4739774180,
+    "longitude_deg_1e8": 854559390,
+    "height_msl_mm": 488120,
+    "ned_velocity[0]": 1.5,
+    "sats_used": 14,
+    "status": 3,
+    "pdop": 1.6
+   }
+  },
+  {
+   "profile_id": "dronecan.ahrs.magnetic_field_strength2",
+   "title": "DroneCAN uavcan.equipment.ahrs.MagneticFieldStrength2",
+   "specification": "DroneCAN DSDL uavcan.equipment.ahrs.MagneticFieldStrength2 (1002)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sensor_id",
+     "canonical_meaning": "sensor_device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetic_field_ga[0]",
+     "canonical_meaning": "magnetic_field_x",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetic_field_ga[1]",
+     "canonical_meaning": "magnetic_field_y",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "magnetic_field_ga[2]",
+     "canonical_meaning": "magnetic_field_z",
+     "source_unit": "gauss",
+     "canonical_unit": "T",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "sensor_id": 0,
+    "magnetic_field_ga[0]": 0.212,
+    "magnetic_field_ga[1]": 0.018,
+    "magnetic_field_ga[2]": 0.421
+   }
+  },
+  {
+   "profile_id": "dronecan.air_data.raw_air_data",
+   "title": "DroneCAN uavcan.equipment.air_data.RawAirData",
+   "specification": "DroneCAN DSDL uavcan.equipment.air_data.RawAirData (1027)",
+   "domain": "air",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "static_pressure",
+     "canonical_meaning": "static_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "differential_pressure",
+     "canonical_meaning": "differential_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "static_air_temperature",
+     "canonical_meaning": "static_air_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pitot_temperature",
+     "canonical_meaning": "pitot_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "static_pressure": 95640,
+    "differential_pressure": 121.0,
+    "static_air_temperature": 300.1,
+    "pitot_temperature": 301.0
+   }
+  },
+  {
+   "profile_id": "dronecan.power.battery_info",
+   "title": "DroneCAN uavcan.equipment.power.BatteryInfo",
+   "specification": "DroneCAN DSDL uavcan.equipment.power.BatteryInfo (1092)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "voltage",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current",
+     "canonical_meaning": "battery_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "remaining_capacity_wh",
+     "canonical_meaning": "remaining_energy",
+     "source_unit": "Wh",
+     "canonical_unit": "Wh",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "state_of_health_pct",
+     "canonical_meaning": "battery_state_of_health",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      127
+     ]
+    },
+    {
+     "source_field": "state_of_charge_pct",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    }
+   ],
+   "golden_sample": {
+    "temperature": 302.6,
+    "voltage": 15.82,
+    "current": 12.3,
+    "remaining_capacity_wh": 61.2,
+    "state_of_health_pct": 97,
+    "state_of_charge_pct": 78
+   }
+  },
+  {
+   "profile_id": "dronecan.esc.status",
+   "title": "DroneCAN uavcan.equipment.esc.Status",
+   "specification": "DroneCAN DSDL uavcan.equipment.esc.Status (1034)",
+   "domain": "air",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "esc_index",
+     "canonical_meaning": "esc_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_count",
+     "canonical_meaning": "esc_error_count",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "voltage",
+     "canonical_meaning": "esc_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current",
+     "canonical_meaning": "esc_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "esc_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rpm",
+     "canonical_meaning": "motor_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "power_rating_pct",
+     "canonical_meaning": "esc_power_rating",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "esc_index": 0,
+    "error_count": 0,
+    "voltage": 15.7,
+    "current": 6.2,
+    "temperature": 317.2,
+    "rpm": 8120,
+    "power_rating_pct": 46
+   }
+  },
+  {
+   "profile_id": "dronecan.range_sensor.measurement",
+   "title": "DroneCAN uavcan.equipment.range_sensor.Measurement",
+   "specification": "DroneCAN DSDL uavcan.equipment.range_sensor.Measurement (1050)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "sensor_id",
+     "canonical_meaning": "sensor_device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "field_of_view",
+     "canonical_meaning": "field_of_view",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "reading_type",
+     "canonical_meaning": "range_reading_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "range",
+     "canonical_meaning": "range",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "sensor_id": 1,
+    "field_of_view": 0.035,
+    "reading_type": 1,
+    "range": 5.12
+   }
+  },
+  {
+   "profile_id": "dronecan.ahrs.raw_imu",
+   "title": "DroneCAN uavcan.equipment.ahrs.RawIMU",
+   "specification": "DroneCAN DSDL uavcan.equipment.ahrs.RawIMU (1003)",
+   "domain": "air",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "us",
+   "fields": [
+    {
+     "source_field": "integration_interval",
+     "canonical_meaning": "integration_interval",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rate_gyro_latest[0]",
+     "canonical_meaning": "angular_rate_x",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "rate_gyro_latest[2]",
+     "canonical_meaning": "angular_rate_z",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accelerometer_latest[0]",
+     "canonical_meaning": "acceleration_x",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accelerometer_latest[2]",
+     "canonical_meaning": "acceleration_z",
+     "source_unit": "m/s^2",
+     "canonical_unit": "m/s^2",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": 183250000,
+    "integration_interval": 0.0025,
+    "rate_gyro_latest[0]": 0.002,
+    "rate_gyro_latest[2]": 0.0,
+    "accelerometer_latest[0]": 0.12,
+    "accelerometer_latest[2]": -9.81
+   }
+  },
+  {
+   "profile_id": "dronecan.device.temperature",
+   "title": "DroneCAN uavcan.equipment.device.Temperature",
+   "specification": "DroneCAN DSDL uavcan.equipment.device.Temperature (1110)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "device_id",
+     "canonical_meaning": "device_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "device_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "error_flags",
+     "canonical_meaning": "temperature_error_flags",
+     "source_unit": "flags",
+     "canonical_unit": "bitmask",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "device_id": 3,
+    "temperature": 318.4,
+    "error_flags": 0
+   }
+  },
+  {
+   "profile_id": "dronecan.protocol.node_status",
+   "title": "DroneCAN uavcan.protocol.NodeStatus",
+   "specification": "DroneCAN DSDL uavcan.protocol.NodeStatus (341)",
+   "domain": "multi_domain",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "uptime_sec",
+     "canonical_meaning": "node_uptime",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "health",
+     "canonical_meaning": "node_health",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mode",
+     "canonical_meaning": "node_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vendor_specific_status_code",
+     "canonical_meaning": "vendor_status_code",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "uptime_sec": 5421,
+    "health": 0,
+    "mode": 0,
+    "vendor_specific_status_code": 0
+   }
+  },
+  {
+   "profile_id": "dronecan.ice.reciprocating_status",
+   "title": "DroneCAN uavcan.equipment.ice.reciprocating.Status",
+   "specification": "DroneCAN DSDL uavcan.equipment.ice.reciprocating.Status (1120)",
+   "domain": "air",
+   "wire_family": "dronecan_dbc",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "state",
+     "canonical_meaning": "engine_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "engine_load_percent",
+     "canonical_meaning": "engine_load",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "engine_speed_rpm",
+     "canonical_meaning": "engine_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "atmospheric_pressure_kpa",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "kPa",
+     "canonical_unit": "Pa",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "oil_temperature",
+     "canonical_meaning": "oil_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "fuel_consumption_rate_cm3pm",
+     "canonical_meaning": "fuel_flow",
+     "source_unit": "cm^3/min",
+     "canonical_unit": "cm^3/min",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "state": 2,
+    "engine_load_percent": 62,
+    "engine_speed_rpm": 5210,
+    "atmospheric_pressure_kpa": 95.6,
+    "oil_temperature": 371.2,
+    "fuel_consumption_rate_cm3pm": 18.2
+   }
+  }
+ ]
+}

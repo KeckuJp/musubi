@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ahrs_subsea_titanium",
+  "label": "Titanium-Housed Subsea AHRS",
+  "category": "navigation",
+  "mass_g": 640,
+  "power_w": 2,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Subsea attitude and heading reference rated to 3000 m: MEMS gyros, accelerometers and magnetometers in a titanium cylinder with bolted end caps and a wet-mate connector.",
+  "half_extents_m": [0.0695, 0.0325, 0.0325],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "axes", "default_fov_deg": 90, "default_range_m": 0.15},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0.007, 0, 0], "material": "alu", "radius_m": 0.03, "height_m": 0.11, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.065, 0, 0], "material": "anod", "radius_m": 0.032, "height_m": 0.008, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.051, 0, 0], "material": "anod", "radius_m": 0.032, "height_m": 0.008, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.062, 0, 0], "material": "rubber", "radius_m": 0.009, "height_m": 0.014, "rpy_deg": [0, -90, 0]}
+  ]
+}

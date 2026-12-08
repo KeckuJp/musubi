@@ -23,6 +23,9 @@ from musubi_bench.provenance import MODES
 from musubi_bench.rig_reconstruct import reconstruct_rig
 from musubi_bench.spatial import assets, normalize_rig
 from musubi_bench.studio_store import StudioStore
+from musubi_bridges.atlas import (DOMAINS as ATLAS_DOMAINS, EVIDENCE_TIERS, WIRE_FAMILIES, identify_and_decode,
+                                  load_declarative_profiles, query_atlas)
+from musubi_bridges.synthesizer import SYNTH_DOMAINS, synthesize_profile
 from musubi_py import MusubiNodeClient
 
 LIMIT = 1024 * 1024
@@ -97,6 +100,18 @@ TOOLS = {
                                    "flight log and run headless ERC/DRC.", {
         "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "path": STRING,
         "save_in_studio": {"type": "boolean"}}),
+    "musubi_query_atlas": tool("Query the local compatibility atlas of declarative open-specification profiles, "
+                               "vendor-gated kits and tested checkout converters. With sample_text, also rank "
+                               "matching profiles and decode the sample when the best match scores 0.6 or more.", {
+        "domain": choice(*ATLAS_DOMAINS), "wire_family": choice(*WIRE_FAMILIES),
+        "evidence_tier": choice(*EVIDENCE_TIERS), "query": STRING,
+        "sample_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "filename": STRING,
+        "limit": {"type": "integer", "minimum": 1, "maximum": 1000}}),
+    "musubi_synthesize_profile": tool("Draft a declarative profile, recorded PROFILE.json and MEANINGS.json, and a "
+                                      "five-check conformance report from a CSV, TSV, JSONL or KEY=value sample. "
+                                      "Columns without an explicit unit token stay untyped for a person to confirm.", {
+        "sample_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "name": {"type": "string", "pattern": "^" + SLUG + "$"}, "domain": choice(*SYNTH_DOMAINS)}, ["sample_text"]),
 }
 CAPTURES = (".bin", ".ulg", ".tlog", ".jsonl", ".csv", ".nc")
 PARAM_FILES = (".param", ".params")
@@ -160,13 +175,23 @@ def kit(root, script):
     return runpy.run_path(str(path))
 
 
+def _declarative_profile_count():
+    """Profile count, or None when the packs are not installed, so capabilities still answer."""
+    try:
+        return len(load_declarative_profiles())
+    except ValueError:
+        return None
+
+
 def capabilities():
     return {"tier_1": ["crates/adapter-mavlink", "crates/adapter-usv-json"],
             "observation": "VerticalProfile",
             "formats": ["civil CTD CSV", "decoded IMC CSV", "Argo", "OceanGliders"],
             "ocean": "python/musubi_ocean", "musubi-node": "crates/musubi-node",
             "agent_adapter_kit": ["docs/build-an-adapter-with-ai.md",
-                                  "scripts/musubi_adapter_init.py", "crates/conformance"]}
+                                  "scripts/musubi_adapter_init.py", "crates/conformance"],
+            "declarative_profile_count": _declarative_profile_count(),
+            "atlas": "python/musubi_bridges/atlas.py", "synthesizer": "python/musubi_bridges/synthesizer.py"}
 
 
 class LocalClient(MusubiNodeClient):
@@ -351,6 +376,18 @@ def call(root, name, args, studio_dir=None):
         return scaffold(root, **args)
     if name == "musubi_check_adapter_surface":
         return scan(root, **args)
+    if name == "musubi_query_atlas":
+        filters = {k: args[k] for k in ("domain", "wire_family", "evidence_tier", "query", "limit") if k in args}
+        result = query_atlas(repo_root=root, **filters)
+        if "sample_text" in args:
+            result["identification"] = identify_and_decode(args["sample_text"], filename=args.get("filename", ""),
+                                                           repo_root=root)
+        elif "filename" in args:
+            raise ValueError("filename needs sample_text")
+        return result
+    if name == "musubi_synthesize_profile":
+        return synthesize_profile(args["sample_text"], name=args.get("name", "custom_sensor"),
+                                  domain=args.get("domain", "unknown"))
     studio_dir = studio_dir or os.environ.get("MUSUBI_STUDIO_DIR") or root / ".musubi-studio"
     if name == "musubi_list_uxv_assets":
         return assets(studio_dir)

@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "camera_stereo_vio",
+  "label": "Global-Shutter Stereo VIO Camera",
+  "category": "perception",
+  "mass_g": 72,
+  "power_w": 3.5,
+  "bus_kind": "usb",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Stereo depth camera bar with two global-shutter imagers on a 50 mm baseline, an IR pattern projector and an on-board IMU for visual-inertial odometry.",
+  "half_extents_m": [0.016, 0.0455, 0.013],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 87, "default_range_m": 10},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0003, 0, 0], "material": "shell", "size_m": [0.025, 0.09, 0.025]},
+    {"op": "cyl", "pos_m": [0.0138, 0.025, 0], "material": "glass", "radius_m": 0.0055, "height_m": 0.003, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0138, -0.025, 0], "material": "glass", "radius_m": 0.0055, "height_m": 0.003, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0138, 0, 0], "material": "graphite", "radius_m": 0.004, "height_m": 0.003, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.0132, 0, 0], "material": "rubber", "radius_m": 0.004, "height_m": 0.004, "rpy_deg": [0, -90, 0]}
+  ]
+}

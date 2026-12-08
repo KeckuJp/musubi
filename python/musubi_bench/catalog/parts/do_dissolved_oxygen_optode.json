@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "do_dissolved_oxygen_optode",
+  "label": "Dissolved-Oxygen Optode",
+  "category": "perception",
+  "mass_g": 120,
+  "power_w": 0.4,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Luminescence-quenching dissolved-oxygen optode with a replaceable sensing foil cap, a slim pressure-rated body and a sealed connector.",
+  "half_extents_m": [0.0185, 0.0185, 0.052],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.0025], "material": "anod", "radius_m": 0.018, "height_m": 0.08},
+    {"op": "cyl", "pos_m": [0, 0, -0.0465], "material": "safety_orange", "radius_m": 0.016, "height_m": 0.008},
+    {"op": "cyl", "pos_m": [0, 0, -0.051], "material": "glass", "radius_m": 0.01, "height_m": 0.001},
+    {"op": "cyl", "pos_m": [0, 0, 0.0445], "material": "rubber", "radius_m": 0.007, "height_m": 0.014}
+  ]
+}

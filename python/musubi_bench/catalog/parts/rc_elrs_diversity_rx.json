@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "rc_elrs_diversity_rx",
+  "label": "2.4 GHz Diversity Long-Range RC Receiver",
+  "category": "communications",
+  "mass_g": 2.5,
+  "power_w": 0.25,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Tiny open-protocol 2.4 GHz long-range RC receiver with antenna diversity, two T-dipole antennas and a bind/status LED; outputs CRSF serial to the flight controller.",
+  "half_extents_m": [0.027, 0.0275, 0.003],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0173, 0, -0.0004], "material": "pcb", "size_m": [0.018, 0.012, 0.0035]},
+    {"op": "rod", "from_m": [0.0083, 0.004, -0.0004], "to_m": [-0.0227, 0.012, -0.0004], "radius_m": 0.0007, "material": "rubber"},
+    {"op": "rod", "from_m": [0.0083, -0.004, -0.0004], "to_m": [-0.0227, -0.012, -0.0004], "radius_m": 0.0007, "material": "rubber"},
+    {"op": "box", "pos_m": [-0.0247, 0.012, -0.0004], "material": "rubber", "size_m": [0.003, 0.03, 0.0015]},
+    {"op": "box", "pos_m": [-0.0247, -0.012, -0.0004], "material": "rubber", "size_m": [0.003, 0.03, 0.0015]},
+    {"op": "box", "pos_m": [0.0213, 0, 0.0018], "material": "glow_cyan", "size_m": [0.003, 0.003, 0.0006]}
+  ]
+}

@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from functools import reduce
 from itertools import islice
+import math
 import operator
 import os
 import re
@@ -40,6 +41,40 @@ def _optional(raw):
     return number(raw) if raw else None
 
 
+PLATFORM_DOMAINS = ("surface", "subsurface", "ground")
+# XDR transducer type -> accepted unit -> (derived field, scale to the derived unit).
+_XDR = {
+    "P": {"B": ("pressure_dbar", 10.0), "P": ("pressure_dbar", 1e-4)},
+    "C": {"C": ("temperature_c", 1.0)},
+    "A": {"D": ("angle_deg", 1.0)},
+    "D": {"M": ("depth_m", 1.0)},
+}
+
+
+def _non_negative(raw):
+    value = _optional(raw)
+    if value is not None and value < 0:
+        raise Refusal("invalid_field")
+    return value
+
+
+def _transducers(fields):
+    if not fields or len(fields) % 4 or len(fields) > 16:
+        raise Refusal("invalid_field")
+    rows = []
+    for index in range(0, len(fields), 4):
+        kind, raw, unit, name = fields[index:index + 4]
+        if not re.fullmatch("[A-Z]", kind) or not re.fullmatch("[A-Z]?", unit):
+            raise Refusal("invalid_field")
+        row = dict(type=kind, value=_optional(raw), unit=unit, name=name)
+        if kind in _XDR:
+            # A known transducer type with an unexpected unit is refused, never guessed.
+            field, scale = _XDR[kind][_choice(unit, tuple(_XDR[kind]))]
+            row[field] = None if row["value"] is None else row["value"] * scale
+        rows.append(row)
+    return rows
+
+
 def parse_nmea_sentence(line):
     try:
         if line is None or len(line) > 1024:
@@ -56,7 +91,8 @@ def parse_nmea_sentence(line):
         if not re.fullmatch("[A-Z]{5}", tag):
             raise Refusal("invalid_sentence")
         kind = tag[2:]
-        minimum = {"GGA": 12, "RMC": 9, "DPT": 2, "DBT": 6, "VTG": 8, "MDA": 20, "MWV": 5}
+        minimum = {"GGA": 12, "RMC": 9, "DPT": 2, "DBT": 6, "VTG": 8, "MDA": 20, "MWV": 5,
+                   "HDT": 2, "MTW": 2, "GST": 8, "XDR": 4}
         if kind in minimum and len(f) < minimum[kind]:
             raise Refusal("truncated_sentence")
         d = dict(kind=kind, talker=tag[:2])
@@ -116,8 +152,32 @@ def parse_nmea_sentence(line):
                 if d[name] is not None:
                     _choice(f[idx+1], (unit,))
             d.update(relative_humidity=_optional(f[8]), absolute_humidity=_optional(f[9]))
+        elif kind == "HDT":
+            _choice(f[1], ("T",))
+            heading = number(f[0])
+            if not 0 <= heading <= 360:
+                raise Refusal("invalid_field")
+            d["heading_true_deg"] = heading % 360
+        elif kind == "MTW":
+            _choice(f[1], ("C",))
+            d["water_temp_c"] = number(f[0])
+        elif kind == "GST":
+            d["utc"] = _utc(f[0]).isoformat()
+            d.update(rms_m=_non_negative(f[1]), error_major_m=_non_negative(f[2]),
+                     error_minor_m=_non_negative(f[3]), error_orientation_deg=_optional(f[4]),
+                     sigma_lat_m=_non_negative(f[5]), sigma_lon_m=_non_negative(f[6]),
+                     sigma_alt_m=_non_negative(f[7]))
+            d["sigma_horizontal_m"] = (None if d["sigma_lat_m"] is None or d["sigma_lon_m"] is None
+                                       else math.hypot(d["sigma_lat_m"], d["sigma_lon_m"]))
+        elif kind == "XDR":
+            d["transducers"] = _transducers(f)
         else:
             raise Refusal("unsupported_sentence")
+        if kind == "XDR" and all(row["value"] is None for row in d["transducers"]):
+            raise Refusal("missing_measurements")
+        if kind == "GST" and all(d[k] is None for k in ("rms_m", "sigma_lat_m", "sigma_lon_m",
+                                                         "sigma_alt_m", "error_major_m")):
+            raise Refusal("missing_measurements")
         if kind in ("MDA", "VTG") and all(value is None for key, value in d.items()
                                               if key not in ("kind", "talker")):
             raise Refusal("missing_measurements")
@@ -129,8 +189,19 @@ def parse_nmea_sentence(line):
 
 
 class Nmea0183Bridge(Bridge):
-    def __init__(self, client, platform_id="vessel-1", max_position_age_s=30):
+    """Single-feed NMEA ingest.
+
+    ``platform_domain`` defaults to ``"surface"``. For ``"subsurface"`` and ``"ground"`` feeds a
+    DPT/DBT sounding is measured from a transducer that is not at the sea surface, so it is kept
+    in ``latest`` but no sea-surface-referenced profile is emitted.
+    """
+
+    def __init__(self, client, platform_id="vessel-1", max_position_age_s=30,
+                 platform_domain="surface"):
         super().__init__(client)
+        if platform_domain not in PLATFORM_DOMAINS:
+            raise ValueError(f"platform_domain must be one of {PLATFORM_DOMAINS}")
+        self.platform_domain = platform_domain
         self.platform_id = platform_id
         self.max_position_age_s = max_position_age_s
         self.latest = {}
@@ -153,11 +224,12 @@ class Nmea0183Bridge(Bridge):
         self.latest[kind] = d
         if kind in ("GGA", "RMC"):
             self._position = time.monotonic(), d
-            self.submit(self.client.ingest, platform_id=self.platform_id, platform_domain="surface",
+            self.submit(self.client.ingest, platform_id=self.platform_id,
+                        platform_domain=self.platform_domain,
                         adapter="nmea0183", source=f"{self.platform_id}/{d['talker']}",
                         observed_at_us=d.get("observed_at_us"),
                         **{k: d[k] for k in ("lat_deg", "lon_deg", "alt_m")})
-        elif kind in ("DBT", "DPT"):
+        elif kind in ("DBT", "DPT") and self.platform_domain == "surface":
             if not self._position or time.monotonic() - self._position[0] > self.max_position_age_s:
                 raise Refusal("missing_position_for_depth")
             fix = self._position[1]

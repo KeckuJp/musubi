@@ -1,0 +1,28 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "compute_rugged_ip67_ai",
+  "label": "Rugged IP67 Fanless AI Computer",
+  "category": "compute",
+  "mass_g": 1650,
+  "power_w": 45,
+  "bus_kind": null,
+  "capacity_wh": 0,
+  "ports_provided": {"eth": 4, "usb": 2, "can": 2, "uart": 2},
+  "description": "Sealed fanless AI computer for vehicle roofs and decks: a finned die-cast enclosure, four M12 Ethernet and two CAN connectors on the front panel, and wide-input 9-36 V power.",
+  "half_extents_m": [0.0855, 0.0655, 0.0335],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.005, 0, -0.008], "material": "alu", "size_m": [0.16, 0.13, 0.05]},
+    {"op": "box", "pos_m": [-0.005, -0.05, 0.025], "material": "alu", "size_m": [0.15, 0.006, 0.016]},
+    {"op": "box", "pos_m": [-0.005, -0.025, 0.025], "material": "alu", "size_m": [0.15, 0.006, 0.016]},
+    {"op": "box", "pos_m": [-0.005, 0, 0.025], "material": "alu", "size_m": [0.15, 0.006, 0.016]},
+    {"op": "box", "pos_m": [-0.005, 0.025, 0.025], "material": "alu", "size_m": [0.15, 0.006, 0.016]},
+    {"op": "box", "pos_m": [-0.005, 0.05, 0.025], "material": "alu", "size_m": [0.15, 0.006, 0.016]},
+    {"op": "cyl", "pos_m": [0.08, -0.045, -0.013], "material": "rubber", "radius_m": 0.007, "height_m": 0.01, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.08, -0.015, -0.013], "material": "rubber", "radius_m": 0.007, "height_m": 0.01, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.08, 0.015, -0.013], "material": "rubber", "radius_m": 0.007, "height_m": 0.01, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.08, 0.045, -0.013], "material": "rubber", "radius_m": 0.007, "height_m": 0.01, "rpy_deg": [0, -90, 0]}
+  ]
+}

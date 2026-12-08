@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "echosounder_multibeam_bathymetry",
+  "label": "Multibeam Bathymetric Echosounder",
+  "category": "perception",
+  "mass_g": 6400,
+  "power_w": 45,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Compact 130-degree swath multibeam echosounder in a Mills-cross layout: a fore-aft projector bar and an athwartships receiver array under a sealed processing head.",
+  "half_extents_m": [0.1605, 0.1405, 0.0625],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 130, "default_range_m": 150},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.002], "material": "anod", "size_m": [0.16, 0.16, 0.08]},
+    {"op": "box", "pos_m": [0, 0, -0.05], "material": "rubber", "size_m": [0.32, 0.05, 0.024]},
+    {"op": "box", "pos_m": [0, 0, -0.05], "material": "rubber", "size_m": [0.05, 0.28, 0.024]},
+    {"op": "cyl", "pos_m": [0, 0, 0.052], "material": "rubber", "radius_m": 0.012, "height_m": 0.02},
+    {"op": "box", "pos_m": [0, 0, 0.0435], "material": "alu", "size_m": [0.18, 0.18, 0.003]}
+  ]
+}

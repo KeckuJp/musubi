@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "tether_interface_rov",
+  "label": "ROV Tether Interface Module",
+  "category": "communications",
+  "mass_g": 680,
+  "power_w": 5,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Tether termination and long-distance Ethernet extender: a strain-relief boot and armour clamp on the tether, and a sealed interface box that converts twisted-pair to vehicle Ethernet.",
+  "half_extents_m": [0.0805, 0.0305, 0.0205],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.03, 0, 0], "material": "anod", "size_m": [0.08, 0.06, 0.04]},
+    {"op": "cyl", "pos_m": [0.025, 0, 0], "material": "alu", "radius_m": 0.016, "height_m": 0.03, "rpy_deg": [0, -90, 0]},
+    {"op": "cone", "pos_m": [0.06, 0, 0], "material": "rubber", "r0_m": 0.014, "r1_m": 0.006, "height_m": 0.04, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [-0.075, 0, 0], "material": "rubber", "radius_m": 0.007, "height_m": 0.01, "rpy_deg": [0, -90, 0]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "echosounder_singlebeam",
+  "label": "Single-Beam Survey Echosounder",
+  "category": "perception",
+  "mass_g": 650,
+  "power_w": 2.5,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "200 kHz narrow-beam survey echosounder transducer with a threaded through-hull stem, backing nut and NMEA depth output.",
+  "half_extents_m": [0.0405, 0.0405, 0.0405],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 12, "default_range_m": 200},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, -0.022], "material": "anod", "radius_m": 0.04, "height_m": 0.03},
+    {"op": "cyl", "pos_m": [0, 0, -0.0385], "material": "rubber", "radius_m": 0.036, "height_m": 0.003},
+    {"op": "cyl", "pos_m": [0, 0, 0.012], "material": "alu", "radius_m": 0.016, "height_m": 0.04},
+    {"op": "cyl", "pos_m": [0, 0, 0.012], "material": "graphite", "radius_m": 0.024, "height_m": 0.008},
+    {"op": "cyl", "pos_m": [0, 0, 0.036], "material": "rubber", "radius_m": 0.006, "height_m": 0.008}
+  ]
+}

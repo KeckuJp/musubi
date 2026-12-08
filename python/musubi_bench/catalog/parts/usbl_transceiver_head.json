@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "usbl_transceiver_head",
+  "label": "USBL Transceiver Head",
+  "category": "navigation",
+  "mass_g": 8200,
+  "power_w": 18,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Hull or pole-mounted USBL transceiver head with a downward hydrophone array face, a mounting flange and a top connector, tracking subsea transponders in range and bearing.",
+  "half_extents_m": [0.1105, 0.1105, 0.129],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 120, "default_range_m": 1000},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0035], "material": "anod", "radius_m": 0.07, "height_m": 0.2},
+    {"op": "cyl", "pos_m": [0, 0, -0.1115], "material": "rubber", "radius_m": 0.075, "height_m": 0.03},
+    {"op": "cyl", "pos_m": [0, 0, 0.0885], "material": "alu", "radius_m": 0.11, "height_m": 0.02},
+    {"op": "cyl", "pos_m": [0, 0, 0.1135], "material": "rubber", "radius_m": 0.015, "height_m": 0.03},
+    {"op": "cyl", "pos_m": [0, 0, -0.1275], "material": "graphite", "radius_m": 0.05, "height_m": 0.002}
+  ]
+}

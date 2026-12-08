@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "subsea_grabber_2jaw",
+  "label": "Subsea Two-Jaw Grabber",
+  "category": "power",
+  "mass_g": 1100,
+  "power_w": 12,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Electric two-jaw subsea grabber for sample recovery and light intervention: a sealed motor tube driving parallel aluminum jaws with rubber pads, rated to 300 m.",
+  "half_extents_m": [0.122, 0.0365, 0.0305],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [-0.0492, 0, 0], "material": "anod", "radius_m": 0.03, "height_m": 0.12, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [0.0258, 0, 0], "material": "alu", "size_m": [0.03, 0.07, 0.04]},
+    {"op": "box", "pos_m": [0.0808, 0.025, 0], "material": "alu", "size_m": [0.08, 0.01, 0.03], "rpy_deg": [0, 0, -8]},
+    {"op": "box", "pos_m": [0.0808, -0.025, 0], "material": "alu", "size_m": [0.08, 0.01, 0.03], "rpy_deg": [0, 0, 8]},
+    {"op": "box", "pos_m": [0.1058, 0.016, 0], "material": "rubber", "size_m": [0.03, 0.005, 0.026]},
+    {"op": "box", "pos_m": [0.1058, -0.016, 0], "material": "rubber", "size_m": [0.03, 0.005, 0.026]},
+    {"op": "cyl", "pos_m": [-0.1152, 0, 0], "material": "rubber", "radius_m": 0.008, "height_m": 0.012, "rpy_deg": [0, -90, 0]}
+  ]
+}

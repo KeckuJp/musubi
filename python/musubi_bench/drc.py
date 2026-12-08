@@ -28,6 +28,10 @@ SKY_HALF_ANGLE_DEG, SKY_RANGE_M = 65., .35
 DOWN_RANGE_M, FORWARD_RANGE_M, FORWARD_MAX_HALF_DEG = .30, .35, 45.
 OCCLUSION_FAIL_PCT = 15.
 RAYS = 256
+# 360-degree LiDAR horizon ring: RING_AZIMUTHS x RING_ELEVATIONS = RAYS rays across the scan band.
+RING_RANGE_M, RING_ELEVATION_DEG = .45, (-10., 25.)
+RING_AZIMUTHS, RING_ELEVATIONS = 32, 8
+RING_MIN_FOV_DEG = 180.
 KEEPOUT_MM, KEEPOUT_WARN_MM = 100., 125.
 HIGH_CURRENT_W = 25.
 # A mount or lever arm farther than max(span x 3, 2.5 m) from the body origin is not on the airframe.
@@ -40,6 +44,35 @@ MODELED_ROTATIONS = frozenset(BOARD_ROTATIONS.values())
 DOCUMENTED_ROTATIONS = frozenset(range(43)) | {100, 101, 102}
 UNIT_HINT = ("Re-enter the lever arm in meters (mm / 1000, cm / 100) and re-run the parameter audit before "
              "flight.")
+
+
+# Catalog kinds are classified by family prefix so added catalog parts join the rules without code changes.
+GNSS_KINDS = ("gnss", "rtk_antenna", "gnss_rtk_dualband")
+
+
+def is_gnss_or_sky_sensor(part, definitions=None):
+    """A GNSS antenna (or a surfaced USBL transponder) that needs an open upper sky cone."""
+    kind = part["kind"]
+    return kind in GNSS_KINDS or kind.startswith(("gnss_", "rtk_", "usbl_transponder"))
+
+
+def is_external_compass(part, definitions=None):
+    """A GNSS mast or stand-alone compass carrying the active external magnetometer."""
+    kind = part["kind"]
+    return kind in GNSS_KINDS or kind.startswith(("gnss_", "rtk_", "compass_"))
+
+
+def is_fc_or_imu(part, definitions=None):
+    """A flight controller, IMU, INS or AHRS board whose rotation and magnetometer the rules check."""
+    kind = part["kind"]
+    return kind in ("flight_controller", "fc_h7_redundant", "imu") or kind.startswith(
+        ("fc_", "imu_", "ins_", "ahrs_", "rov_navigator"))
+
+
+def is_360_scanner(part, definitions=None):
+    """A 360-degree obstacle / proximity scanner (`proximity*` or `*_360` catalog families)."""
+    kind = part["kind"]
+    return kind.startswith("proximity") or kind.endswith("_360")
 
 
 def r4(value):
@@ -116,6 +149,24 @@ def cone_rays(axis, half_angle_deg):
         sin_t = math.sqrt(max(0., 1. - cos_t * cos_t))
         c, s = math.cos(k * golden) * sin_t, math.sin(k * golden) * sin_t
         rays.append([cos_t * a + c * x + s * y for a, x, y in zip(axis, u, v)])
+    return rays
+
+
+def ring_rays(axis):
+    """A fixed azimuth x elevation grid of rays around `axis` covering the 360-degree LiDAR scan band."""
+    axis = unit(axis)
+    helper = [1., 0., 0.] if abs(axis[0]) < .9 else [0., 1., 0.]
+    u = unit(cross(axis, helper))
+    v = cross(axis, u)
+    low, high = RING_ELEVATION_DEG
+    rays = []
+    for j in range(RING_ELEVATIONS):
+        elevation = math.radians(low + (high - low) * (j + .5) / RING_ELEVATIONS)
+        up, out = math.sin(elevation), math.cos(elevation)
+        for i in range(RING_AZIMUTHS):
+            azimuth = 2. * math.pi * i / RING_AZIMUTHS
+            c, s = math.cos(azimuth) * out, math.sin(azimuth) * out
+            rays.append([up * a + c * x + s * y for a, x, y in zip(axis, u, v)])
     return rays
 
 
@@ -230,7 +281,7 @@ def unit_typo_violation(parameter, entered, part_id, limit, source):
 def frame_rule(rig, definitions, events, param_audit, source_flags=None):
     found = []
     for p in rig["parts"]:
-        if p["kind"] in ("flight_controller", "fc_h7_redundant", "imu"):
+        if is_fc_or_imu(p, definitions):
             try:
                 rotation_code(p)
             except ValueError as exc:
@@ -312,10 +363,15 @@ def cone_specs(part, definitions):
     half = row["half_extents_m"]
     volume = row["sensor_volume"] or {}
     fov = part["fov_deg"] if part["fov_deg"] is not None else volume.get("default_fov_deg")
-    if part["kind"] in ("gnss", "rtk_antenna", "gnss_rtk_dualband"):
+    if is_gnss_or_sky_sensor(part, definitions):
         return ("sky_cone", [0., 0., half[2]], [0., 0., 1.], SKY_HALF_ANGLE_DEG, SKY_RANGE_M)
     if part["kind"] == "optical_flow" or volume.get("kind") == "downward_beam":
         return ("downward_cone", [0., 0., -half[2]], [0., 0., -1.], fov / 2 if fov else 21., DOWN_RANGE_M)
+    if (is_360_scanner(part, definitions)
+            or (row["category"] == "perception"
+                and (volume.get("kind") in ("dome", "disc") or (fov or 0) >= RING_MIN_FOV_DEG))):
+        # A 360-degree scanner sees a horizon band, not a forward frustum; the half angle spans axis to lowest ray.
+        return ("horizon_ring", [0., 0., half[2] * .5], [0., 0., 1.], 90. - RING_ELEVATION_DEG[0], RING_RANGE_M)
     if volume.get("kind") in ("frustum", "cone"):
         angle = min(fov / 2, FORWARD_MAX_HALF_DEG) if fov else FORWARD_MAX_HALF_DEG
         return ("frustum", [half[0], 0., 0.], [1., 0., 0.], angle, FORWARD_RANGE_M)
@@ -338,7 +394,7 @@ def occlusion_rule(rig, definitions):
         near = [(pid, box) for pid, box in boxes.items()
                 if pid != p["part_id"] and point_box_distance(origin, box) <= reach]
         hits = {}
-        rays = cone_rays(axis, angle)
+        rays = ring_rays(axis) if kind == "horizon_ring" else cone_rays(axis, angle)
         for ray in rays:
             best = None
             for pid, box in near:
@@ -354,11 +410,15 @@ def occlusion_rule(rig, definitions):
                           axis_xyz=[r4(v) for v in axis], half_angle_deg=r1(angle), range_m=reach, status=status,
                           occlusion_pct=pct, occluding_parts=ranked))
         if ranked:
-            label = dict(sky_cone="GNSS sky cone", downward_cone="Downward sensor cone", frustum="Sensor FOV")[kind]
-            where = dict(sky_cone="upper sky cone", downward_cone="downward beam", frustum="field of view")[kind]
+            label = dict(sky_cone="GNSS sky cone", downward_cone="Downward sensor cone", frustum="Sensor FOV",
+                         horizon_ring="360° LiDAR horizon ring")[kind]
+            where = dict(sky_cone="upper sky cone", downward_cone="downward beam", frustum="field of view",
+                         horizon_ring="360° scan ring")[kind]
             hint = dict(sky_cone="Raise GNSS mast or relocate occluding payload outside upper sky cone.",
                         downward_cone="Move the occluding part out of the downward beam or relocate the sensor.",
-                        frustum="Move the occluding part out of the sensor field of view.")[kind]
+                        frustum="Move the occluding part out of the sensor field of view.",
+                        horizon_ring="Raise the LiDAR above, or move the occluding part out of, its 360° scan "
+                                     "ring.")[kind]
             found.append(violation("sensor_fov_occlusion", "DRC_SENSOR_OCCLUSION",
                                    "error" if status == "fail" else "warn", p["part_id"], ranked[0],
                                    f"{label} occluded ({pct}%)",
@@ -382,8 +442,8 @@ def keepout_rule(rig, definitions):
     found, zones = [], []
     parts = rig["parts"]
     sources = [p for p in parts if high_current(p, definitions)]
-    external = [p for p in parts if p["kind"] in ("gnss", "rtk_antenna", "gnss_rtk_dualband")]
-    internal = [p for p in parts if p["kind"] in ("flight_controller", "fc_h7_redundant", "imu")]
+    external = [p for p in parts if is_external_compass(p, definitions)]
+    internal = [p for p in parts if is_fc_or_imu(p, definitions) and p not in external]
     measured = []
     for p in external + internal:
         role = ("external_gnss_mag" if p in external else

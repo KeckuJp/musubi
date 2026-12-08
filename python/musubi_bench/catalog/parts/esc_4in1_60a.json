@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "esc_4in1_60a",
+  "label": "4-in-1 60 A Stack ESC",
+  "category": "avionics",
+  "mass_g": 16,
+  "power_w": 3.0,
+  "bus_kind": "power",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "30.5 mm 4-in-1 electronic speed controller rated 60 A per channel with four MOSFET banks, motor solder pads on each corner and a low-ESR bulk capacitor on the battery leads.",
+  "half_extents_m": [0.0285, 0.0215, 0.0055],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.007, 0, 0], "material": "pcb", "size_m": [0.042, 0.042, 0.0018]},
+    {"op": "box", "pos_m": [0.018, 0.011, 0.0019], "material": "graphite", "size_m": [0.012, 0.012, 0.002]},
+    {"op": "box", "pos_m": [0.018, -0.011, 0.0019], "material": "graphite", "size_m": [0.012, 0.012, 0.002]},
+    {"op": "box", "pos_m": [-0.004, 0.011, 0.0019], "material": "graphite", "size_m": [0.012, 0.012, 0.002]},
+    {"op": "box", "pos_m": [-0.004, -0.011, 0.0019], "material": "graphite", "size_m": [0.012, 0.012, 0.002]},
+    {"op": "cyl", "pos_m": [-0.023, 0, 0], "material": "graphite", "radius_m": 0.005, "height_m": 0.016, "rpy_deg": [90, 0, 0]},
+    {"op": "box", "pos_m": [0.0265, 0, 0.0011], "material": "copper", "size_m": [0.003, 0.03, 0.0004]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "camera_multispectral_ag",
+  "label": "5-Band Multispectral Agriculture Camera",
+  "category": "perception",
+  "mass_g": 180,
+  "power_w": 4,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Five-band multispectral imager (blue, green, red, red-edge, near-IR) with five synchronized lenses in a cross pattern facing down, plus an upward incident-light sensor dome for reflectance calibration.",
+  "half_extents_m": [0.0305, 0.0305, 0.026],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 48, "default_range_m": 120},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, -0.0045], "material": "shell", "size_m": [0.06, 0.06, 0.036]},
+    {"op": "cyl", "pos_m": [0, 0, -0.024], "material": "glass", "radius_m": 0.006, "height_m": 0.003},
+    {"op": "cyl", "pos_m": [0.017, 0, -0.024], "material": "glass", "radius_m": 0.006, "height_m": 0.003},
+    {"op": "cyl", "pos_m": [-0.017, 0, -0.024], "material": "glass", "radius_m": 0.006, "height_m": 0.003},
+    {"op": "cyl", "pos_m": [0, 0.017, -0.024], "material": "glass", "radius_m": 0.006, "height_m": 0.003},
+    {"op": "cyl", "pos_m": [0, -0.017, -0.024], "material": "glass", "radius_m": 0.006, "height_m": 0.003},
+    {"op": "sphere", "pos_m": [0, 0, 0.0175], "material": "glow_white", "radius_m": 0.008}
+  ]
+}

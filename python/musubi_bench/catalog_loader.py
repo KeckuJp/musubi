@@ -392,7 +392,7 @@ def read_asset(path):
     return data.decode("utf-8")
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=512)
 def builtin_manifest(source, category, slug):
     # Cache by content so a new or edited checkout manifest is immediately visible.
     return validate_manifest(parse_asset(source), category, slug)
@@ -438,7 +438,7 @@ def overlay_rows(studio_dir, category):
         return rows
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=64)
 def shipped_rows(category, signature):
     folder = BUILTIN / FOLDERS[category]
     return {stem: builtin_manifest(read_asset(folder / (stem + ".json")), category, stem)

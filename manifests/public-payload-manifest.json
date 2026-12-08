@@ -1,11 +1,11 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "f8f54dc4e3feccb46204a724cef27e36976229de",
-  "payloadGitTreeOid": "977870bcabf5764edab91dd99373b73fdc4fdd75",
-  "payloadTreeDigest": "sha256:9b77d1743cfdd683f2e406613988125d4dd2bdee56cdeff938e04446995efc8d",
+  "payloadCommit": "f1b287ece4f05ea08fe84d6d56e8352d9bfff899",
+  "payloadGitTreeOid": "010479e716877610462062b534a71bb64768c193",
+  "payloadTreeDigest": "sha256:69cb1b35f749e731b2f191d40158858833e2a8a916c021dd9de6a66e8d2c1d01",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1575,
+  "fileCount": 1680,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -24,7 +24,7 @@
     },
     {
       "path": "AGENTS.md",
-      "contentDigest": "sha256:d0bd583f2a44acf31eb770cab9146f4fc722fb4d5b3e144300aee12c6f072742",
+      "contentDigest": "sha256:0dea597b96071f0bc0b04b1ecda4bca4d842884eedb4bb7b834fbfce59dbb31b",
       "mode": "100644"
     },
     {
@@ -69,7 +69,7 @@
     },
     {
       "path": "README.md",
-      "contentDigest": "sha256:b278296fbff0d59bd22565381c960c6f198cb7757e4c963306b24dfa1cacbc39",
+      "contentDigest": "sha256:040691f6ebcc4c4ed0e9bc77691b2b4dbbd87f4c710326564d4c8c50ded54004",
       "mode": "100644"
     },
     {
@@ -438,6 +438,11 @@
       "mode": "100644"
     },
     {
+      "path": "crates/field-contracts/data/uxv-field-registry-v1.json",
+      "contentDigest": "sha256:902c5c2ce823478416cf11a0b3df0840f75788efb191ab21cd5c4299babd7d18",
+      "mode": "100644"
+    },
+    {
       "path": "crates/field-contracts/examples/mavlink_range_receipt.rs",
       "contentDigest": "sha256:cf25e24ba5be4e1abd727a934a362344c45241828d46473849e498c575ec25c6",
       "mode": "100644"
@@ -490,6 +495,11 @@
     {
       "path": "crates/field-contracts/tests/mavlink_range_cli.rs",
       "contentDigest": "sha256:50ce0e5e8b111a2a54d26a947282bc4011b02e6453b2d8852b21e3e7ebbd942e",
+      "mode": "100644"
+    },
+    {
+      "path": "crates/field-contracts/tests/uxv_multidomain_registry.rs",
+      "contentDigest": "sha256:616f527114149073479668eb5b74e008b7295b0ae809fa04e5607042fd70d23d",
       "mode": "100644"
     },
     {
@@ -1654,7 +1664,7 @@
     },
     {
       "path": "docs/alpha-release-quickstart.md",
-      "contentDigest": "sha256:da7ef338deee142cac84f78ea348163fc281458cd2aa8b270a183f8fb8d2adb5",
+      "contentDigest": "sha256:47946e849421f45699928acc91d3ad369eda119337aa5f66f8d71be4ea6da088",
       "mode": "100644"
     },
     {
@@ -1665,6 +1675,11 @@
     {
       "path": "docs/build-an-adapter-with-ai.md",
       "contentDigest": "sha256:05024e23e9180bbacbf78308f98de1f8afa6136a6faa1a67e84b9d3aa36c010b",
+      "mode": "100644"
+    },
+    {
+      "path": "docs/compatibility-atlas.md",
+      "contentDigest": "sha256:b7bdc36ebbf50e238b189940fa24f6ab9030c065b35580922d8da4e4ec594488",
       "mode": "100644"
     },
     {
@@ -1679,7 +1694,7 @@
     },
     {
       "path": "docs/mcp-server.md",
-      "contentDigest": "sha256:46c1611fd5f3524ae229aa6956f89551a295733b1854c93ace32e60e75871b6f",
+      "contentDigest": "sha256:c7e4e6a2bd1170a2b850ffb32f37b420f6862982348c9a1426b3e64c09d58142",
       "mode": "100644"
     },
     {
@@ -4938,13 +4953,38 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/chassis/auv_torpedo.json",
+      "contentDigest": "sha256:2bc0b44ec75420c0d8e7525f506de243c52b60e8df0cd51be8f03dc6dd641a91",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/cinewhoop_ducted.json",
+      "contentDigest": "sha256:f5323a63ac4d7f7a01e2564b011588ebf6e6b293acfae3f27098811445efaa22",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/coaxial_x8.json",
+      "contentDigest": "sha256:8370112802bae2d0d8b92dc2a9755b6d4ebf85dbece2278f40d3b29b7badf78c",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/chassis/fixed_wing.json",
       "contentDigest": "sha256:5df490b6c33d76dc0e59d471b43c78831c3630c69fa7eba20314809b02e9660b",
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/chassis/fpv_quad_5in.json",
+      "contentDigest": "sha256:01f887e105dc7e6e3468579b3f9c71e83789e211c4d48e0da0bfc32627689da0",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/chassis/hexacopter.json",
       "contentDigest": "sha256:0bb53313a3a5821851383410380ae9f7882f665fbfa3f324b1571465e86dd80b",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/octocopter_heavy.json",
+      "contentDigest": "sha256:bd5c7e5bcdd2202203b0974454f136783cad67ee2144de9c1d499e876f2641d5",
       "mode": "100644"
     },
     {
@@ -4958,8 +4998,38 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/chassis/rov_heavy_6dof.json",
+      "contentDigest": "sha256:fdfa705eed0cfc261a02389debf6c46275268d777a4d39474b2332f1c22701cd",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/tailsitter_vtol.json",
+      "contentDigest": "sha256:7d5c4c61daba8b1b177547eee9631eb4888e33fcb27c9756946b8ab774356086",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/chassis/ugv.json",
       "contentDigest": "sha256:fd8a62f3a78ce55538e623a06d094fb20ceabcfc379116314d2f2390612cf60a",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/ugv_ackermann.json",
+      "contentDigest": "sha256:25c7dc8af72a999f24b6b95e9e5d45b872e03916a7beb69fbab130cee1d29ee2",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/ugv_amr_warehouse.json",
+      "contentDigest": "sha256:b50d760ba0244d312134c118a0d034c25529d99ff08fa0cc83c0ce3a36f15df0",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/ugv_quadruped.json",
+      "contentDigest": "sha256:3e8afd5dada01d6f804152909160eabc44676fe1fabe31d1d8b8a72a77dd3b98",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/ugv_tracked.json",
+      "contentDigest": "sha256:b9b7a24f8784a59ce43e26767b62e731225a95fbf7fb2056f2d407de0131d22f",
       "mode": "100644"
     },
     {
@@ -4968,8 +5038,43 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/chassis/usv_monohull.json",
+      "contentDigest": "sha256:f62877e95c63d8bc161630a2855e9440c78f2cd7c88444836df5c7252e3ecdbd",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/chassis/usv_rib_harbor.json",
+      "contentDigest": "sha256:03ca3697afdcfa4fbbe2ffefa2323465afefdbb072540ae939079c36942b5296",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/chassis/vtol.json",
       "contentDigest": "sha256:69b228d0b4d6ee76ce9401f9cbeef85f65ba94fe6cc08f3bf5bd382c5eb82b2c",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/acoustic_modem_subsea.json",
+      "contentDigest": "sha256:b70ec505651a073138c37241035a5bf9da6d57ecfcd20ee8ab2afef4736b32b2",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ahrs_subsea_titanium.json",
+      "contentDigest": "sha256:da9d0626a09afaeed7e65c4b8ecd8829acf02a0e94273db06e4d1ce1ae610d13",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/airspeed_pitot_probe.json",
+      "contentDigest": "sha256:d54f829b3ff2ce346786edbe758dbc55aa39d05c87a3fd60ff4ec02314798488",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ais_vhf_transceiver.json",
+      "contentDigest": "sha256:5778bae30c27070ccda0c2837b89ee8a6dafbd2c4718ba80dff435ea979b2b8d",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/altimeter_radar_60ghz.json",
+      "contentDigest": "sha256:aa7a4f5410e4c8944349d7d38837b05de8b5b3559702684040fd28f5ee43e143",
       "mode": "100644"
     },
     {
@@ -4978,8 +5083,83 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/battery_12s_solidstate.json",
+      "contentDigest": "sha256:5e7ab065fd8df81cf589ac9e020fbf46dda58e39542e384895e0e562b6f4e490",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/battery_4s_5000mah.json",
+      "contentDigest": "sha256:893a07899d32dedad71d765d912afa0c8485d093215904cba92a8f38092c331e",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/battery_6s_16000mah_heavy.json",
+      "contentDigest": "sha256:178ae5812b78f36e1a74cb49c2ceade11cd4a648fd888b7d7fbd9efbe8605dd8",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/battery_subsea_4s_tube.json",
+      "contentDigest": "sha256:8ebb781a631637cce4b2d04f9e2a15eb9666d9cfbd170a186052c0c5670a1539",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/battery_ugv_48v_lifepo4.json",
+      "contentDigest": "sha256:f31ca1a15c93d810db89855d5f70caf231e564180a8e38fa8088f7d628694fc7",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/blackbox_sd_logger.json",
+      "contentDigest": "sha256:cffdc0a6081b8837da9b29141e58b99b47ce16bded248d01dd4ee5726bf76fe7",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/camera.json",
       "contentDigest": "sha256:b6820d4b5e96758039fba3d6ad44fb39fe8e14e074483cf55da087f145b6d19f",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/camera_eo_ir_gimbal_heavy.json",
+      "contentDigest": "sha256:4ebd2ace69f64e3fd7a794b5706c982d37b79aedfff525059b09427781ee8911",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/camera_fpv_lowlat.json",
+      "contentDigest": "sha256:303db39a7736d7d1a3522676b5b141138d5c82cb11a79bb0f83e11ed3a4b79c1",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/camera_gige_machine.json",
+      "contentDigest": "sha256:0987dad4c9a84ba1a0ecea5fcf0f2fb9fadef57f523a88a7d1bd94a7a7be1997",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/camera_multispectral_ag.json",
+      "contentDigest": "sha256:21e3af9d43720eb29db676e582c1a584308af0fbbd056bdc15047e1e80a5a29f",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/camera_rgb_nadir.json",
+      "contentDigest": "sha256:f11dc8da127e9bb981b1c7953bcaba61b1ee1eec398997e35546644ecb8a5ef1",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/camera_stereo_vio.json",
+      "contentDigest": "sha256:b42ad10d30a6ba387a9105d69ac6186d1898d46442a61fc943f339735d806c84",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/can_pdb_hub.json",
+      "contentDigest": "sha256:274af4a2bce4acfd2c1417e45680325bb295198a2083bc7afedb4d96297ba378",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/companion_sbc_linux.json",
+      "contentDigest": "sha256:4ef36d4c2f887c607b0a2251775c3e7479ab60edbeb56b55b6c03fe0b34581df",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/compass_external_rm3100.json",
+      "contentDigest": "sha256:9afc85307af443f85209b1b35fb3ff438c4c5fdbfa38f9530bd89eb0b8692a88",
       "mode": "100644"
     },
     {
@@ -4988,8 +5168,93 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/compute_edge_orin_compact.json",
+      "contentDigest": "sha256:623f86007bd8d343b6ff9972e7e623400b80371cf10426a66c5b82cf7b701b1c",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/compute_rugged_ip67_ai.json",
+      "contentDigest": "sha256:95bcd23ce76abcc45bc265ad7455e715de7bfc09067af403a8427462706fcd5e",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/compute_subsea_bottle.json",
+      "contentDigest": "sha256:6b67689b05e0274f515367ae16bc4708bdc8147342225616fb223d54116ee1de",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ctd_conductivity_temp_depth.json",
+      "contentDigest": "sha256:1a1bb02c4442155685d8648754dffd5e183fbbbdaaae4f2ae6851678d4a4e8c3",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/depth_pressure_100bar.json",
+      "contentDigest": "sha256:f045367533db8d83f4e3b39067bbbf95a04a921992e001c297cec88b84aaa75d",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/depth_pressure_30bar.json",
+      "contentDigest": "sha256:c94d96fe26885e235a71a56242799d24d6eb14fcc8d80a81294458553b191336",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/do_dissolved_oxygen_optode.json",
+      "contentDigest": "sha256:26d1bf7cca0eae9f43a7272a3f2a379bbc21207601856384617c1bffe0334afa",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/dvl_compact_rov.json",
+      "contentDigest": "sha256:c9e4be2c8b8002999a202f3f48da9fe568a331cf1c5e72f53485522b14cc3542",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/dvl_janus_4beam.json",
+      "contentDigest": "sha256:605e20bbad1c5d1086c17b63d4c7beb5c9d3554c984ff9772b33a0b140bf43ec",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/echosounder_multibeam_bathymetry.json",
+      "contentDigest": "sha256:dfff55e5a3e9542040454ad48e05338505932af87b9abb0189d859279fa491c3",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/echosounder_singlebeam.json",
+      "contentDigest": "sha256:97c48f6a4b43bfefe244ced936f13860a5e073c401279286cb60048e68b1a395",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/esc_4in1_60a.json",
+      "contentDigest": "sha256:e04fa59ab9c7b97276d21a4d1007f5b6ed98f3635c075789c42aa2975fd91c73",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/esc_heavy_120a_can.json",
+      "contentDigest": "sha256:158dc72ada5ed03087a4a7f498aa9498a854a0339bf783934f4e439fc4e12bde",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/eth_ptp_rugged_switch.json",
+      "contentDigest": "sha256:e344df36efa3344fbf490f7bb9a4b5902fa46496ce9d11ed9118a5b841acf4a9",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/fc_cube_triple_imu.json",
+      "contentDigest": "sha256:c889cecdfe7ad04eddfcfdf37edf52331970292b6928e6045297a294fba1f2c0",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/fc_h7_redundant.json",
       "contentDigest": "sha256:411f7d81376c399c38c203ae3286a72c9206ee487c9cb7c470c4ee050ef73648",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/fc_mini_f7.json",
+      "contentDigest": "sha256:a09e6f25ac382de807d0a418096f23d976256ecf8f63049661639d8c5533e952",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/fc_wing_fixed.json",
+      "contentDigest": "sha256:d9a6b67eb9bf9aa11f17db2419978d591ce45a723af32c8901928771e17eb14d",
       "mode": "100644"
     },
     {
@@ -4998,8 +5263,33 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/fpga_vision_bridge.json",
+      "contentDigest": "sha256:ce217ae9e50e36fced8f00f01d297b923417cdad591aa08cdcc280205092548c",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/gas_methane_laser_sensor.json",
+      "contentDigest": "sha256:8758d72b7ec7692ae8f757037aacacc81bafc321402a69537aa56f6a20255857",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/gnss.json",
       "contentDigest": "sha256:01d162d548730499bc28efc17089911f996272cb6d930ce282f93baa98e6bed8",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/gnss_chokering_base.json",
+      "contentDigest": "sha256:557db543c84a4388c5202dea92dfbc1afc3802dd505014ac95ca88ec174b60a8",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/gnss_helical_l1l2.json",
+      "contentDigest": "sha256:307e0489f11f4c5cdcf30d71dfa354719552c0776387cebf63441e3daf78ea27",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/gnss_m9n_mast.json",
+      "contentDigest": "sha256:148e5c041654184c4bb4c7417c0928d9ea8042170c3445ef20cbf76a2f7eda46",
       "mode": "100644"
     },
     {
@@ -5013,8 +5303,33 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/imu_tactical_mems.json",
+      "contentDigest": "sha256:ff3e4408ec1c1843ceb402cc5399e7c2434635a518aff9cc73db7a5e174aba2d",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ins_fog_grade.json",
+      "contentDigest": "sha256:59f5e3cad4f7fd1a95fb4a1509c2946b6ae9c71c8202f8f385304a8e6d26521e",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/lidar.json",
       "contentDigest": "sha256:fd55d1b177be231339e69ced96a0ed2f10da163566d9d2de3343acf3fbbe6985",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/lidar_2d_safety_ugv.json",
+      "contentDigest": "sha256:1e2a9c28d90503d44f3a4693d8c6bed6e0b0f138a3bdca10930e98608fe157d8",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/lidar_3d_128ch.json",
+      "contentDigest": "sha256:3199203c00f82343daf361e722eacb69c8bd91bd1f3315cab74a20b481808388",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/lidar_3d_16ch.json",
+      "contentDigest": "sha256:b8715eca986e33470f58824a9101035e86e995a40a84bccffd4e4c486042c4d0",
       "mode": "100644"
     },
     {
@@ -5028,8 +5343,28 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/lidar_slam_tilted.json",
+      "contentDigest": "sha256:ce31d5477cef8d80eac2583e9527f51215ae6474a33dfbdc0762ab6f602ed32c",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/lidar_solidstate_fwd.json",
+      "contentDigest": "sha256:954083395de0d7656d7a7df2f36d397116142d57182e39f4890d4f6cb115e40f",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/mcu_node.json",
       "contentDigest": "sha256:f9600aa045c2969dde19ba6bdf6bd170b0fa376bf1b2937c0f98a39e69508e24",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/modem_lte_5g_dual.json",
+      "contentDigest": "sha256:3f7537f221f6680e331ef63b6b7705188aab2546adb86bfe0c2e4a62a20fa0d6",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/nvme_mission_recorder.json",
+      "contentDigest": "sha256:2cad869b61444c8e50c8af7f0905cccd8d0bc5ef6df0134d6c61223af4725681",
       "mode": "100644"
     },
     {
@@ -5038,8 +5373,33 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/power_hall_sensor_200a.json",
+      "contentDigest": "sha256:a396f09a81df9b0e545590d7c5902cb46530c1f743105d46be30b0db05eac41e",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/pwm_servo_rail.json",
+      "contentDigest": "sha256:1330f90eb6a90794b748ec7e99940ce10da15c0a624b8c6ca195d3ca133c7866",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/radar_mmwave_77ghz_ugv.json",
+      "contentDigest": "sha256:8c5b00f9b7d344a0bfec96987148d307c9ee718e040eb5a110b5f13f52835b1f",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/radio.json",
       "contentDigest": "sha256:b0c51b6adb088d809772fac061a49b7ef1b579afb27382efe0f9500d3fda4766",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/radio_900mhz_longrange.json",
+      "contentDigest": "sha256:2c2917f6fdf629c85c677602137f043bb1ce8f8dbdb93ddde7fdb4cf30925946",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/radio_mesh_mimo_ip.json",
+      "contentDigest": "sha256:09ac501e6a85803b995025052470136d660595d71bf7c64a5cc05b3d8dacb453",
       "mode": "100644"
     },
     {
@@ -5048,8 +5408,28 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/rc_elrs_diversity_rx.json",
+      "contentDigest": "sha256:ed2d95ad97834225f4f3efb60f0544572af8b9f26558b09a72b0396473b2c927",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/rov_navigator_controller.json",
+      "contentDigest": "sha256:675df227d7b5c2831ab089918d5ebcf1ead9f4bc25b42ca2d4fa3a320eb280c9",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/rtk_antenna.json",
       "contentDigest": "sha256:8434c5611cd6d7676d89d1ec6e4b53f88954f1fb753b5f5a41cbbdae2bed55e0",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/satcom_iridium_sbd.json",
+      "contentDigest": "sha256:0ee5ec7b3a6cb018087ad40b17992b9a41485063e5a93f2769374033b0ef2a22",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/sensor_hub_stm32_can.json",
+      "contentDigest": "sha256:c958747ba8091c61f8a08f3ef2496bf0e53439c61ec9f1509450c15ce21bb57b",
       "mode": "100644"
     },
     {
@@ -5058,13 +5438,98 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/sonar_imaging_multibeam.json",
+      "contentDigest": "sha256:9f07a252c7693bbb24b02bdb4bf6cadd9b52b7382e855df43085c3d4e060eff7",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/sonar_sidescan_transducer.json",
+      "contentDigest": "sha256:0fad6183449fcae4aa797f7c7e786a12a8c715aab04785fc8eb71d5f47133c5b",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/subsea_camera_hd_tilt.json",
+      "contentDigest": "sha256:450fdb292ce1ec33e92d82effb04e6886cf7f3c41a384c6c1686a973155c2f16",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/subsea_grabber_2jaw.json",
+      "contentDigest": "sha256:d1a6393067c1a90d68b2042ac6fce60ba6bc73eef82c168ca899a6cea9bfae3f",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/subsea_led_lumen_pair.json",
+      "contentDigest": "sha256:86ac4072129a6537b5ad359752a2d1da625201119afc9375ad7d51cf1300b835",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/svp_sound_velocity_probe.json",
+      "contentDigest": "sha256:8613c4a271a65413647f652550decb8633c4b716c749ea9ab83c5e54110a34e0",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/tether_interface_rov.json",
+      "contentDigest": "sha256:1cb4f8e7ab08eb1093acb42839974bc0b272ce84d18e08bb772b12e3884eee52",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog/parts/thermal_gimbal.json",
       "contentDigest": "sha256:c1c6758aa2eee7bd8763beb88c3980bd9ba54891158a2abc1ec2fbfa3a442ada",
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/catalog/parts/thruster_esc_subsea.json",
+      "contentDigest": "sha256:9232d4e5b9408784e1b47dddd2fd77b98d9fbe247364bc365a55a9f68bbb5974",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/turbidity_fluorometer_probe.json",
+      "contentDigest": "sha256:a03c612e96ec61cde20e09b9144c3076334272e40d43f251d5210d4bc1bc7825",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ugv_ground_doppler_radar.json",
+      "contentDigest": "sha256:d042296805ebff1e1d2be10968535d096d143fddfb00346d288a4752ccb4cf85",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ugv_motor_driver_can.json",
+      "contentDigest": "sha256:8350dc79afdeb71e6e4a6e54749e387c0c130d85b68ff2e558cfd153c759ea42",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ugv_wheel_encoder_pair.json",
+      "contentDigest": "sha256:eb0c8bc7dfce1699aba2aa45f1e52fb3bc3f79066f6102410c5ed656aba04c30",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/ultrasonic_bumper_ugv.json",
+      "contentDigest": "sha256:3d527ecace169a80a8de10e0f23441405ae2d698118ce5e4e5d4a298aba339ff",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/usbl_transceiver_head.json",
+      "contentDigest": "sha256:f0ecc29305e9e5fb4893673f83a21b3106a0765fbbfe04825f7d009b9b133664",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/usbl_transponder.json",
+      "contentDigest": "sha256:60544ea17f6ea2fa1c8a181ba3cda078bdf153eed475280dcc6166b31ce943f6",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/uwb_anchor_tag.json",
+      "contentDigest": "sha256:22aec3248a5243ccfe696eb5ad21ee03ed0483b94d24edbddd51af1b7fa1d1ca",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bench/catalog/parts/weather_ultrasonic_anemometer.json",
+      "contentDigest": "sha256:fb1a8d277cc4264b0ed407f7c46ddfdcc2eea52e81119acbf3ed04366bae97f5",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/catalog_loader.py",
-      "contentDigest": "sha256:8faa15cf1189402d79555eed48313ca8845ef090894086f9084d2c0cb8a69a81",
+      "contentDigest": "sha256:58096d50da197a6583cc0e38332d83f70a70ae26211b46c7be4d3a2a39a0c35c",
       "mode": "100644"
     },
     {
@@ -5074,7 +5539,7 @@
     },
     {
       "path": "python/musubi_bench/drc.py",
-      "contentDigest": "sha256:84ae51ecfa8fb6ac6138d8308d0d32227edd29cd9e093a8be42a55e61de37502",
+      "contentDigest": "sha256:008610b2aa94080fc72717c77937057a94d959ce106aa8b0547ed2fe9d7506a2",
       "mode": "100644"
     },
     {
@@ -5084,7 +5549,7 @@
     },
     {
       "path": "python/musubi_bench/fc_params.py",
-      "contentDigest": "sha256:d03f96b470d13ceec854b960ecdee6de8cf118b8504371b45fdca75a2ba3ab39",
+      "contentDigest": "sha256:3a6e22ecc4b2fd2e34086017e444d78fd45143eedd20582123a6ac7e2773807e",
       "mode": "100644"
     },
     {
@@ -5124,7 +5589,7 @@
     },
     {
       "path": "python/musubi_bench/rig_reconstruct.py",
-      "contentDigest": "sha256:858735487601dba3ef5c9c243d651f93942a001da866a1d37046535f2406c141",
+      "contentDigest": "sha256:9cf6a7ce46651286a7d4beab49a687d9f0feab79ae5db346aca5e22c63589b65",
       "mode": "100644"
     },
     {
@@ -5189,7 +5654,7 @@
     },
     {
       "path": "python/musubi_bench/ui/client_reconstruct.js",
-      "contentDigest": "sha256:6c7144c332aba6653e82546f0c39ee47a5abdc9e82dac2b71c3d847a64bc6aeb",
+      "contentDigest": "sha256:f596b0d67938bcffa4755ba905622fa20cfe57e2190e20d3b957a5d5f145df2a",
       "mode": "100644"
     },
     {
@@ -5224,7 +5689,7 @@
     },
     {
       "path": "python/musubi_bench/ui/main.js",
-      "contentDigest": "sha256:f13accf90b50c1b9b731def27a7023ba0407da3ddba53b1d78c373ca2b81bd97",
+      "contentDigest": "sha256:a988bd5fabd379d34e17dd778f1afaeba298f2672d0b5ebd1a668acc64954226",
       "mode": "100644"
     },
     {
@@ -5234,7 +5699,7 @@
     },
     {
       "path": "python/musubi_bench/ui/styles.css",
-      "contentDigest": "sha256:24182e23deb157b49f43fffb3d4ab3e098bbd2558978fa769f77ce1864d217b7",
+      "contentDigest": "sha256:c66ec61499586d2cb4643a663067b1e5d35a582dc780901798e0eb9746d2a3ed",
       "mode": "100644"
     },
     {
@@ -5244,7 +5709,7 @@
     },
     {
       "path": "python/musubi_bench/ui/ui.js",
-      "contentDigest": "sha256:d69ffa9b6448b4d95e3380eb95c918383a1f317efd7af7fed20a62ad51a625be",
+      "contentDigest": "sha256:98295a02cc21ea85ff215d06f5dd91f181ad4f61ac80b603c897df97dd56265f",
       "mode": "100644"
     },
     {
@@ -5255,6 +5720,11 @@
     {
       "path": "python/musubi_bridges/__main__.py",
       "contentDigest": "sha256:307299fda7b77d22c64cb51430ec75e5f59d78e9c948786afb3b2544fe45e4b7",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/atlas.py",
+      "contentDigest": "sha256:2b12f171382eecb60a3dff9d6594cc01c8fb8053e114e4c094906db1ba57afa5",
       "mode": "100644"
     },
     {
@@ -5269,17 +5739,52 @@
     },
     {
       "path": "python/musubi_bridges/mavlink_udp.py",
-      "contentDigest": "sha256:e946f394c0a315d52be70644206bfc1643c8552d45ec69c5014130ace6f34eae",
+      "contentDigest": "sha256:7b945ee735efa495255df6284f4d14f1cc3dd711421b214ceb94d14b86bf20c1",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bridges/nmea0183.py",
-      "contentDigest": "sha256:929811bb0caa31e05c7504748ce6f0fde68190ddca97fc253b79d6b9cb6979e9",
+      "contentDigest": "sha256:8c7ddef06b2dbaa88f6250ccaccb261654a187f638c4b1abfc1105992de4574a",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/profile_catalog/positioning_env_infra.json",
+      "contentDigest": "sha256:209cdf17cb7159be9d1c6b744628524eb1db10092e3e5b00ef643ed8bd90d541",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/profile_catalog/uav_flight_stacks.json",
+      "contentDigest": "sha256:eb6769be2162823dce2c710917a5b74088735d4a3132c8daa8e90f2f94a5b460",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/profile_catalog/ugv_ground_robotics.json",
+      "contentDigest": "sha256:ac39f4ab0aefee74505ffe25f83634204768e0513d00fe65520965ff9bf8c02b",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/profile_catalog/usv_surface_maritime.json",
+      "contentDigest": "sha256:e04e2f4421e164e7967b440d7c6a128489c7681cd87dcb0c61cbeecebc5a7581",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/profile_catalog/uuv_subsurface_ocean.json",
+      "contentDigest": "sha256:f14b0b7877c9094355f942211d838ea354be56f51ef17ff287118e791f48453d",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bridges/ros2_ws.py",
-      "contentDigest": "sha256:f5c4b22914691c531f7a41ae0d784ddd462f0e9c64f2a23a8880dc5b7b5e5867",
+      "contentDigest": "sha256:8b560b506765c32630d01aa9ed74a2327b8f39f5c2e4bdc875d94934c1be3284",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/synthesizer.py",
+      "contentDigest": "sha256:c968cb6b2dc8fcb584d398556bb4af9a689f2b5306d33617b75ff34745c56eba",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/usbl_replay.py",
+      "contentDigest": "sha256:3f8e269f22c047974624ae1f0f840fe231b1cac5d367589d86b447d7198e00bf",
       "mode": "100644"
     },
     {
@@ -5294,12 +5799,12 @@
     },
     {
       "path": "python/musubi_mcp/tests/test_mcp_server.py",
-      "contentDigest": "sha256:0e1e6ce5e5e4f75b662c231d18b4ccce6c6747a7012f0e7abd9bf4d71eba3bc0",
+      "contentDigest": "sha256:2b807663a7e197cfcf814e905c85e8c532b11ff86f983fb92759ebb5791d5c12",
       "mode": "100644"
     },
     {
       "path": "python/musubi_mcp/tools.py",
-      "contentDigest": "sha256:1015bfb96a40b3a4a24bf160a0b0cd2d59da47d343b24ccdb0796a5db5d50d7c",
+      "contentDigest": "sha256:2a29361cd4c0692736b0aa2a2987298b0f70b2960963ec5ab87a02e3dfb0566b",
       "mode": "100644"
     },
     {
@@ -5349,7 +5854,7 @@
     },
     {
       "path": "python/pyproject.toml",
-      "contentDigest": "sha256:b999e7303adbeb1c742d24255aaf9ea85c0744095c49f0fea043425ed815c44c",
+      "contentDigest": "sha256:78f1a6f8319f4a6a60d40c63c8428f9f742027d2f1746395d5605b945cea448b",
       "mode": "100644"
     },
     {
@@ -5374,7 +5879,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:78640319a476af5c3c25a1d5f887b0e91df7365e0e4d68ad264966fb044807ee",
+      "contentDigest": "sha256:468b9f8ab616f7696684b3dffcb7ee853468f37b9a5e7595eafc582a8d10f017",
       "mode": "100644"
     },
     {
@@ -6318,6 +6823,11 @@
       "mode": "100644"
     },
     {
+      "path": "tests/bench/test_catalog_110_coverage.py",
+      "contentDigest": "sha256:c07dab76f9a8d38c87b7a798dea17ebae0cfdaa081d78c1f9657ce2a7bb340f2",
+      "mode": "100644"
+    },
+    {
       "path": "tests/bench/test_drc_and_qgc.py",
       "contentDigest": "sha256:eb611ac98dc69fdd8643bf62e217fa303e83a7f6d30a3b6becf8c99883d0b4f4",
       "mode": "100644"
@@ -6328,8 +6838,13 @@
       "mode": "100644"
     },
     {
+      "path": "tests/bench/test_four_domain_studio_drc.py",
+      "contentDigest": "sha256:e6fb90abfd0ca1cd9296eab01d55f9fe1c890f12c7563cddca396c5d9551be68",
+      "mode": "100644"
+    },
+    {
       "path": "tests/bench/test_musubi_bench.py",
-      "contentDigest": "sha256:5bf71202c25c908515fac5936629c3439743e4fa2d6eeeaa56a932c4720f8698",
+      "contentDigest": "sha256:33a21288169e48e161b4af829451f8d8bb1eba225ed6004ac0b66ed0d940eade",
       "mode": "100644"
     },
     {
@@ -7258,6 +7773,16 @@
       "mode": "100644"
     },
     {
+      "path": "tests/test_phase10_atlas_and_synthesizer.py",
+      "contentDigest": "sha256:ca68abe5c39b60dfc563eb4c81c968ea5095f5185c3f7c01dbf320832b7a4ee1",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/test_phase10_multidomain_bridges.py",
+      "contentDigest": "sha256:9d8aab04783624ceccd1586ca3edb097fe43690c302d1e6f4b572ae65ab50b34",
+      "mode": "100644"
+    },
+    {
       "path": "tests/test_ping_saved_frames.py",
       "contentDigest": "sha256:a689d1bef4f35197d2e596367248f5fc178da6435d4348cc5e262eff97a891be",
       "mode": "100644"
@@ -7769,7 +8294,7 @@
     },
     {
       "path": "tests/test_studio_static_demo.py",
-      "contentDigest": "sha256:f4e50ac2d400e879526243ca6326de5084a13c8692c2181d0e8e8eea3adc3914",
+      "contentDigest": "sha256:ffdec827b8af18c0b9b46c58663186a9794f63fb4058068a8742e54b076a6f65",
       "mode": "100644"
     },
     {

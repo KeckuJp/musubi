@@ -1,0 +1,27 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "esc_heavy_120a_can",
+  "label": "120 A Heavy-Lift CAN ESC",
+  "category": "avionics",
+  "mass_g": 118,
+  "power_w": 8,
+  "bus_kind": "can",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Single-channel 120 A heavy-lift ESC for 12-14S propulsion with CAN telemetry, an extruded finned aluminum case, two battery leads and three motor phase leads.",
+  "half_extents_m": [0.0585, 0.0205, 0.0115],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.002, 0, -0.002], "material": "alu", "size_m": [0.08, 0.04, 0.018]},
+    {"op": "box", "pos_m": [0.002, 0, 0.009], "material": "alu", "size_m": [0.076, 0.004, 0.004]},
+    {"op": "box", "pos_m": [0.002, 0.012, 0.009], "material": "alu", "size_m": [0.076, 0.004, 0.004]},
+    {"op": "box", "pos_m": [0.002, -0.012, 0.009], "material": "alu", "size_m": [0.076, 0.004, 0.004]},
+    {"op": "rod", "from_m": [-0.038, 0.008, -0.002], "to_m": [-0.058, 0.008, -0.002], "radius_m": 0.003, "material": "copper"},
+    {"op": "rod", "from_m": [-0.038, -0.008, -0.002], "to_m": [-0.058, -0.008, -0.002], "radius_m": 0.003, "material": "copper"},
+    {"op": "rod", "from_m": [0.042, 0.012, -0.002], "to_m": [0.058, 0.012, -0.002], "radius_m": 0.0022, "material": "graphite"},
+    {"op": "rod", "from_m": [0.042, 0, -0.002], "to_m": [0.058, 0, -0.002], "radius_m": 0.0022, "material": "graphite"},
+    {"op": "rod", "from_m": [0.042, -0.012, -0.002], "to_m": [0.058, -0.012, -0.002], "radius_m": 0.0022, "material": "graphite"}
+  ]
+}

@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import socket
 import struct
 from urllib.parse import urlsplit
@@ -16,16 +17,101 @@ GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 FIX = "sensor_msgs/msg/NavSatFix"
 ODOM = "nav_msgs/msg/Odometry"
 IMU = "sensor_msgs/msg/Imu"
-DEFAULT_TOPICS = {"/gps/fix": FIX, "/fix": FIX, "/odom": ODOM, "/imu": IMU, "/imu/data": IMU}
+FLUID_PRESSURE = "sensor_msgs/msg/FluidPressure"
+RANGE = "sensor_msgs/msg/Range"
+LASER_SCAN = "sensor_msgs/msg/LaserScan"
+BATTERY = "sensor_msgs/msg/BatteryState"
+# Sensor-only types: cached as bridge metadata; the observation node has no field for them.
+SENSOR_TYPES = (IMU, FLUID_PRESSURE, RANGE, LASER_SCAN, BATTERY)
+DEFAULT_TOPICS = {"/gps/fix": FIX, "/fix": FIX, "/odom": ODOM, "/imu": IMU, "/imu/data": IMU,
+                  "/pressure": FLUID_PRESSURE, "/range": RANGE, "/scan": LASER_SCAN,
+                  "/battery_state": BATTERY}
+# Motion-request message types and topic names are refused outright, even for reading.
+FORBIDDEN_TYPES = frozenset({
+    "geometry_msgs/msg/Twist", "geometry_msgs/msg/TwistStamped",
+    "ackermann_msgs/msg/AckermannDrive", "ackermann_msgs/msg/AckermannDriveStamped",
+    "trajectory_msgs/msg/JointTrajectory", "mavros_msgs/msg/OverrideRCIn",
+    "px4_msgs/msg/ActuatorMotors", "px4_msgs/msg/ActuatorServos", "px4_msgs/msg/VehicleCommand",
+})
+_FORBIDDEN_TOPIC_SEGMENT = re.compile(r"(?:^|_)cmd(?:_|$)|^actuator|setpoint|override")
+MAX_SCAN_SAMPLES = 100_000
+STANDARD_ATMOSPHERE_PA = 101325.0
+
+
+def _forbidden(topic, *types):
+    for name in types:
+        if isinstance(name, str) and (name in FORBIDDEN_TYPES
+                                      or name.replace("/", "/msg/", 1) in FORBIDDEN_TYPES):
+            return True
+    return any(_FORBIDDEN_TOPIC_SEGMENT.search(part) for part in topic.lower().split("/") if part)
 
 
 def _type(name):
     if not isinstance(name, str):
         raise Refusal("unsupported_ros_type")
-    for supported in (FIX, ODOM, IMU):
+    for supported in (FIX, ODOM, *SENSOR_TYPES):
         if name in (supported, supported.replace("/msg/", "/")):
             return supported
     raise Refusal("unsupported_ros_type")
+
+
+def _maybe(msg, key):
+    """Optional numeric field. rosbridge encodes an unmeasured NaN as null."""
+    value = msg.get(key)
+    return None if value is None else number(value)
+
+
+def _finite_or_none(value):
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def _range(msg):
+    low, high = number(msg["min_range"]), number(msg["max_range"])
+    radiation = msg["radiation_type"]
+    if type(radiation) != int or radiation not in (0, 1) or not 0 <= low <= high:
+        raise Refusal("invalid_range_message")
+    value = _finite_or_none(msg.get("range"))
+    return dict(range_m=value, min_range_m=low, max_range_m=high, radiation_type=radiation,
+                field_of_view_rad=_maybe(msg, "field_of_view"),
+                in_bounds=value is not None and low <= value <= high)
+
+
+def _scan(msg):
+    low, high = number(msg["range_min"]), number(msg["range_max"])
+    ranges = msg["ranges"]
+    if not isinstance(ranges, list) or len(ranges) > MAX_SCAN_SAMPLES or not 0 <= low < high:
+        raise Refusal("invalid_scan_message")
+    # inf/nan (or rosbridge null) and out-of-limit returns are not obstacles.
+    valid = [(r, i) for i, r in enumerate(map(_finite_or_none, ranges))
+             if r is not None and low <= r <= high]
+    nearest = min(valid) if valid else None
+    result = dict(range_min_m=low, range_max_m=high, sample_count=len(ranges),
+                  valid_count=len(valid), nearest_obstacle_m=None if nearest is None else nearest[0],
+                  nearest_bearing_rad=None)
+    if nearest is not None and "angle_min" in msg and "angle_increment" in msg:
+        result["nearest_bearing_rad"] = (number(msg["angle_min"])
+                                         + nearest[1] * number(msg["angle_increment"]))
+    return result
+
+
+def _battery(msg):
+    percentage = _maybe(msg, "percentage")
+    if percentage is not None and not 0 <= percentage <= 1:
+        raise Refusal("invalid_battery_message")
+    return dict(voltage_v=_maybe(msg, "voltage"), current_a=_maybe(msg, "current"),
+                percentage=percentage,
+                battery_remaining_pct=None if percentage is None else percentage * 100)
+
+
+def _fluid_pressure(msg):
+    pressure = number(msg["fluid_pressure"])
+    if pressure < 0:
+        raise Refusal("invalid_pressure_message")
+    sea = max(0.0, (pressure - STANDARD_ATMOSPHERE_PA) / 10000.0)
+    return dict(fluid_pressure_pa=pressure, variance=_maybe(msg, "variance"),
+                sea_pressure_dbar=sea)
 
 
 def _reject_constant(value):
@@ -68,6 +154,8 @@ def parse_ros2_message(message, *, topic_types=None, geo_origin=None):
         if not isinstance(topic, str) or not topic or not isinstance(msg, dict):
             raise Refusal("invalid_ros_envelope")
         mapping = DEFAULT_TOPICS if topic_types is None else topic_types
+        if _forbidden(topic, message.get("type"), mapping.get(topic)):
+            raise Refusal("forbidden_command_topic")
         declared = message.get("type", mapping.get(topic))
         if declared is None:
             raise Refusal("unknown_topic_type")
@@ -95,6 +183,14 @@ def parse_ros2_message(message, *, topic_types=None, geo_origin=None):
                     result["sigma_m"] = math.sqrt(max(cov[0], cov[4]))
         elif kind == ODOM:
             result.update(_odometry(msg, msg.get("geo_origin", geo_origin)))
+        elif kind == FLUID_PRESSURE:
+            result.update(_fluid_pressure(msg))
+        elif kind == RANGE:
+            result.update(_range(msg))
+        elif kind == LASER_SCAN:
+            result.update(_scan(msg))
+        elif kind == BATTERY:
+            result.update(_battery(msg))
         else:
             quat = [number(msg["orientation"][k]) for k in "xyzw"]
             if not math.isclose(math.hypot(*quat), 1.0, abs_tol=0.01):
@@ -179,6 +275,8 @@ class Ros2WsBridge(Bridge):
         self.platform_id = platform_id
         self.geo_origin = geo_origin
         self.latest_imu = {}
+        # Latest sensor-only message per topic (IMU, pressure, range, scan, battery).
+        self.latest_sensors = {}
         self._socket = None
 
     def _send_control_op(self, op, payload):
@@ -196,8 +294,11 @@ class Ros2WsBridge(Bridge):
             topic = data.pop("topic")
             if mapping is not None and topic not in mapping:
                 raise Refusal("unsubscribed_topic")
-            if data.pop("type") == IMU:
-                self.latest_imu[topic] = data
+            kind = data.pop("type")
+            if kind in SENSOR_TYPES:
+                if kind == IMU:
+                    self.latest_imu[topic] = data
+                self.latest_sensors[topic] = dict(data, type=kind)
             else:
                 self.submit(self.client.ingest, platform_id=self.platform_id, adapter="ros2-ws",
                             source=f"{self.platform_id}{topic}", **data)
@@ -219,6 +320,8 @@ class Ros2WsBridge(Bridge):
         mapping = dict(topics) if isinstance(topics, dict) else {t: DEFAULT_TOPICS[t] for t in topics}
         if not mapping:
             raise ValueError("expected at least one subscription")
+        if any(_forbidden(topic, name) for topic, name in mapping.items()):
+            raise Refusal("forbidden_command_topic")  # Refused before any connection is opened.
         target = (parts.path or "/") + ("?" + parts.query if parts.query else "")
         with socket.create_connection((host, parts.port or 80)) as sock, sock.makefile("rb") as reader:
             self._socket = sock

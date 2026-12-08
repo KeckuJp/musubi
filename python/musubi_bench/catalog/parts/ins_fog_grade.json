@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ins_fog_grade",
+  "label": "Fiber-Optic Gyro Navigation-Grade INS",
+  "category": "navigation",
+  "mass_g": 920,
+  "power_w": 9,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Navigation-grade inertial unit with three closed-loop fiber-optic gyros and servo accelerometers in a sealed drum on a bolted flange, outputting attitude, heading and position over Ethernet with PTP.",
+  "half_extents_m": [0.0535, 0.0505, 0.04],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "axes", "default_fov_deg": 90, "default_range_m": 0.2},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.003, 0, -0.0344], "material": "alu", "size_m": [0.1, 0.1, 0.01]},
+    {"op": "cyl", "pos_m": [-0.003, 0, 0.0006], "material": "anod", "radius_m": 0.044, "height_m": 0.06},
+    {"op": "cyl", "pos_m": [-0.003, 0, 0.0346], "material": "shell", "radius_m": 0.04, "height_m": 0.008},
+    {"op": "cyl", "pos_m": [0.047, 0, 0.0006], "material": "rubber", "radius_m": 0.008, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [-0.003, 0, 0.0391], "material": "glow_white", "size_m": [0.02, 0.006, 0.0006]}
+  ]
+}

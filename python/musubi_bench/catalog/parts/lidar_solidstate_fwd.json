@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_solidstate_fwd",
+  "label": "Forward Solid-State 120 LiDAR",
+  "category": "perception",
+  "mass_g": 650,
+  "power_w": 12,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Solid-state forward-looking LiDAR with a 120 x 25 degree field, flat front window, rear cooling fins and a sealed automotive connector.",
+  "half_extents_m": [0.05, 0.0555, 0.0305],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 120, "default_range_m": 150},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0015, 0, 0.005], "material": "shell", "size_m": [0.09, 0.11, 0.05]},
+    {"op": "box", "pos_m": [0.048, 0, 0.005], "material": "glass", "size_m": [0.003, 0.1, 0.036]},
+    {"op": "box", "pos_m": [-0.0465, 0.03, 0.005], "material": "alu", "size_m": [0.006, 0.01, 0.044]},
+    {"op": "box", "pos_m": [-0.0465, 0, 0.005], "material": "alu", "size_m": [0.006, 0.01, 0.044]},
+    {"op": "box", "pos_m": [-0.0465, -0.03, 0.005], "material": "alu", "size_m": [0.006, 0.01, 0.044]},
+    {"op": "cyl", "pos_m": [-0.0185, 0, -0.025], "material": "rubber", "radius_m": 0.007, "height_m": 0.01}
+  ]
+}

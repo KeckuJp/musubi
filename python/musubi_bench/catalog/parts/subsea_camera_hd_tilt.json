@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "subsea_camera_hd_tilt",
+  "label": "Subsea HD Camera in Tilt Housing",
+  "category": "perception",
+  "mass_g": 420,
+  "power_w": 4,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Low-light HD camera in a 300 m acrylic-domed tube on a servo tilt cradle, streaming H.264 over Ethernet to the topside.",
+  "half_extents_m": [0.0605, 0.0375, 0.038],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "frustum", "default_fov_deg": 80, "default_range_m": 8},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [-0.008, 0, 0.0085], "material": "anod", "radius_m": 0.029, "height_m": 0.08, "rpy_deg": [0, -90, 0]},
+    {"op": "sphere", "pos_m": [0.032, 0, 0.0085], "material": "glass", "radius_m": 0.028},
+    {"op": "box", "pos_m": [-0.018, 0, -0.0315], "material": "alu", "size_m": [0.05, 0.06, 0.012]},
+    {"op": "box", "pos_m": [-0.018, 0.034, -0.0075], "material": "alu", "size_m": [0.03, 0.006, 0.04]},
+    {"op": "box", "pos_m": [-0.018, -0.034, -0.0075], "material": "graphite", "size_m": [0.03, 0.006, 0.04]},
+    {"op": "cyl", "pos_m": [-0.054, 0, 0.0085], "material": "rubber", "radius_m": 0.008, "height_m": 0.012, "rpy_deg": [0, -90, 0]}
+  ]
+}

@@ -34,9 +34,11 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 
 ## Tools
 
+The server lists 19 tools.
+
 | Tool | Inputs and result |
 |---|---|
-| `musubi_list_capabilities` | Lists Tier-1 adapters, profile formats, node and adapter kit paths. |
+| `musubi_list_capabilities` | Lists Tier-1 adapters, profile formats, node and adapter kit paths, the declarative profile count and the atlas and synthesizer module paths. |
 | `musubi_node_health` | Reads health from a running node. Supply a checkout-local `unix` socket (default `musubi-node.sock`), or a TCP `port` and optional loopback `host`. |
 | `musubi_node_stats` | Reads counters from the same endpoint choices. |
 | `musubi_bridge_ocean_csv` | Supply `csv` (up to 1 MiB UTF-8), `profile_id`, and `platform_id`. Choose `format` (`civil` or decoded `imc`), and declare `vertical_datum` if known. Returns a VerticalProfile envelope with a SHA-256 digest and its MARK status. |
@@ -53,6 +55,8 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 | `musubi_reconstruct_rig` | Reconstructs a 3D UxV rig directly from PX4 `.params`, ArduPilot `.param`, or embedded parameters in a `.ulg` / `.bin` / `.tlog` capture (`param_text` or checkout/Studio-relative `path`), runs the six-rule ERC/DRC and parameter audit, and optionally saves the run in Studio (`save_in_studio: true` by default). |
 | `musubi_audit_fc_params` | Supply `param_text` and optional `run_id`. Returns the detected stack, checked count, coverage and findings. Set `record_run: true` (alias `record_in_studio`) to save the audit and publish its revision. |
 | `musubi_analyze_flight_log` | Supply a relative capture `path` under the checkout or Studio directory (32 MiB maximum). The tool reads the checkout first. It saves the decoded replay against the current rig and returns its verdict, events and optional iteration diff. Use `bind_current_rig: false` for standalone inspection or `baseline_run_id` for comparison. |
+| `musubi_query_atlas` | Filters the [compatibility atlas](compatibility-atlas.md) by optional `domain`, `wire_family`, `evidence_tier` and free-text `query`, returning up to `limit` entries (1 to 1000, default 50) with counts by domain, tier and wire family. Add `sample_text` (up to 1 MiB of CSV, TSV, JSONL or NMEA 0183) and an optional `filename` to rank candidate profiles. When the best candidate scores 0.6 or more, the result includes its decoded observation batch with present, blank and non-finite fields and the batch MARK. Otherwise it points to `musubi_synthesize_profile`. |
+| `musubi_synthesize_profile` | Supply `sample_text` (CSV, TSV, JSONL or `KEY=value` lines, up to 1 MiB, first 200 rows inspected) with an optional `name` and `domain`. Returns a draft declarative profile, recorded `PROFILE.json` and `MEANINGS.json` text, per-column inference and a five-check conformance self-test. Units come only from explicit tokens in column names. A column such as `ch1` stays untyped and is flagged for human unit confirmation. The draft is never saved or applied. |
 
 Select a shared directory with `--studio-dir` or `MUSUBI_STUDIO_DIR`. Place local definitions in its `catalog/chassis` and `catalog/parts` subdirectories. By default, scaffolding writes to the package catalog in a full checkout or to the root catalog in a standalone checkout. [Build a UxV asset](build-a-uxv-asset.md) · [QGroundControl and Mission Planner workflow](qgc-workflow.md)
 
@@ -87,4 +91,4 @@ These are lab self-attested results, not field acceptance.
 
 The MCP transport is local stdio using protocol version `2024-11-05`. Node access requires an already-running local service and exposes only health and stats. Device command transmission and arbitrary shell execution have no tool entry points. Unix socket directories must be owned by the launching user or root and disallow group and other writes. Use a trusted node endpoint and checkout, including its scripts, Rust dependencies and build configuration.
 
-Scaffolding writes new files. The optional conformance run requires the pinned Rust toolchain and cached dependencies, and Cargo may write build outputs. The scan reads the selected source without compiling it. To exercise a generated adapter's own conformance tests, review its code and use the returned next-step command. A lexical scan can miss indirect behaviour. The profile digest supports change detection against a known digest. Origin authentication requires separate evidence.
+Scaffolding writes new files. The optional conformance run requires the pinned Rust toolchain and cached dependencies, and Cargo may write build outputs. The scan reads the selected source without compiling it. To exercise a generated adapter's own conformance tests, review its code and use the returned next-step command. A lexical scan can miss indirect behaviour. The atlas reads profile packs from the installed package. It also reads checkout `scripts/*.py` file names and docstrings and `tests/**/*.py` text as plain text; it never imports or runs them. The profile digest supports change detection against a known digest. Origin authentication requires separate evidence.

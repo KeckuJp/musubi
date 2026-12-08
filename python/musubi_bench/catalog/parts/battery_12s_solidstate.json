@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "battery_12s_solidstate",
+  "label": "12S Semi-Solid-State High-Density Pack",
+  "category": "power",
+  "mass_g": 3600,
+  "power_w": 0,
+  "bus_kind": "power",
+  "capacity_wh": 976.8,
+  "ports_provided": {},
+  "description": "44.4 V 22000 mAh (977 Wh) twelve-cell semi-solid-state pack at about 270 Wh/kg: two cell bricks under a smart BMS board with fuel gauge, a carry handle and a high-current anti-spark connector.",
+  "half_extents_m": [0.1185, 0.0825, 0.0445],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.008, 0.042, -0.0062], "material": "graphite", "size_m": [0.22, 0.08, 0.075]},
+    {"op": "box", "pos_m": [0.008, -0.042, -0.0062], "material": "graphite", "size_m": [0.22, 0.08, 0.075]},
+    {"op": "box", "pos_m": [0.008, 0, 0.0343], "material": "pcb", "size_m": [0.2, 0.16, 0.006]},
+    {"op": "rod", "from_m": [-0.052, 0, 0.0378], "to_m": [0.068, 0, 0.0378], "radius_m": 0.006, "material": "rubber"},
+    {"op": "box", "pos_m": [-0.11, 0, -0.0062], "material": "safety_orange", "size_m": [0.016, 0.04, 0.03]},
+    {"op": "box", "pos_m": [0.068, 0.05, 0.0383], "material": "glow_green", "size_m": [0.03, 0.012, 0.002]}
+  ]
+}

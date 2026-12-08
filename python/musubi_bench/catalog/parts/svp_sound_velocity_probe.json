@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "svp_sound_velocity_probe",
+  "label": "Time-of-Flight Sound Velocity Probe",
+  "category": "perception",
+  "mass_g": 750,
+  "power_w": 1.0,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Direct time-of-flight sound velocity sensor for multibeam refraction correction: an acoustic transducer and reflector separated by fixed titanium rods on an instrument body.",
+  "half_extents_m": [0.0225, 0.0225, 0.0945],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.03], "material": "anod", "radius_m": 0.022, "height_m": 0.1},
+    {"op": "cyl", "pos_m": [0, 0, -0.024], "material": "rubber", "radius_m": 0.02, "height_m": 0.008},
+    {"op": "rod", "from_m": [0.012, 0, -0.028], "to_m": [0.012, 0, -0.088], "radius_m": 0.0025, "material": "alu"},
+    {"op": "rod", "from_m": [-0.012, 0, -0.028], "to_m": [-0.012, 0, -0.088], "radius_m": 0.0025, "material": "alu"},
+    {"op": "box", "pos_m": [0, 0, -0.091], "material": "alu", "size_m": [0.04, 0.02, 0.006]},
+    {"op": "cyl", "pos_m": [0, 0, 0.087], "material": "rubber", "radius_m": 0.007, "height_m": 0.014}
+  ]
+}

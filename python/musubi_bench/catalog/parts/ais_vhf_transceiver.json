@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ais_vhf_transceiver",
+  "label": "Class-B AIS VHF Transceiver",
+  "category": "communications",
+  "mass_g": 520,
+  "power_w": 6,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Class-B AIS transponder that broadcasts the vessel position and receives nearby traffic, with a VHF whip on a deck base and NMEA output to the autopilot.",
+  "half_extents_m": [0.0745, 0.0455, 0.0905],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.004, 0, -0.07], "material": "shell", "size_m": [0.14, 0.09, 0.04]},
+    {"op": "cyl", "pos_m": [0.044, 0, -0.045], "material": "alu", "radius_m": 0.015, "height_m": 0.01},
+    {"op": "rod", "from_m": [0.044, 0, -0.04], "to_m": [0.044, 0, 0.09], "radius_m": 0.005, "material": "rubber"},
+    {"op": "cyl", "pos_m": [-0.068, 0, -0.07], "material": "rubber", "radius_m": 0.007, "height_m": 0.012, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [0.004, 0, -0.05], "material": "glow_green", "size_m": [0.06, 0.02, 0.0012]}
+  ]
+}

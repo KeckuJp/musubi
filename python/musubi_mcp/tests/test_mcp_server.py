@@ -42,7 +42,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 17)
+        self.assertEqual(len(listing["result"]["tools"]), 19)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -111,8 +111,8 @@ class ToolTest(unittest.TestCase):
     def test_studio_round_trip_and_verification(self):
         with tempfile.TemporaryDirectory(prefix="space ' here") as tmp, patch.dict(os.environ, MUSUBI_STUDIO_DIR=tmp):
             catalog = self.success("list_uxv_assets")
-            self.assertEqual(len(catalog["chassis"]), 7)
-            self.assertEqual(len(catalog["parts"]), 18)
+            self.assertGreaterEqual(len(catalog["chassis"]), 20)
+            self.assertGreaterEqual(len(catalog["parts"]), 95)
             self.assertFalse((Path(tmp) / "index.json").exists())
             parts = [dict(part_id="computer", kind="compute_box", mount_xyz_m=[0, 0, .2]),
                      dict(part_id="imu", kind="imu", mount_xyz_m=[0, 0, .2], mount_rpy_deg=[0, 0, 90])]
@@ -476,6 +476,102 @@ class ToolTest(unittest.TestCase):
             conn.connect.side_effect = None
             conn.recv.side_effect = lambda n: b"x" * n
             self.rejected("node_stats", port=1234)
+
+
+def nmea_line(body):
+    checksum = 0
+    for char in body.encode("ascii"):
+        checksum ^= char
+    return f"${body}*{checksum:02X}"
+
+
+class AtlasToolTest(unittest.TestCase):
+    setUp, invoke, success, rejected = ToolTest.setUp, ToolTest.invoke, ToolTest.success, ToolTest.rejected
+    GPI = ("time_boot_ms,lat,lon,alt,relative_alt,vx,vy,vz,hdg\n"
+           "1000,473977418,85455939,488120,20150,152,-34,5,9130\n"
+           "1100,473977419,85455940,488121,20151,151,-33,5,65535\n")
+
+    def test_query_atlas_counts_filters_and_bounds(self):
+        result = self.success("query_atlas", limit=5)
+        declarative = result["declarative_profile_count"]
+        self.assertGreaterEqual(declarative, 325)
+        # The temporary checkout carries no converter scripts, so nothing is indexed as verified.
+        self.assertEqual(result["checkout_converter_count"], 0)
+        self.assertEqual(result["counts"]["by_evidence_tier"],
+                         {"verified_converter": 0, "declarative_conformance": declarative, "vendor_gated_kit_ready": 5})
+        self.assertEqual(result["total"], declarative + 5)
+        self.assertEqual(sum(result["counts"]["by_domain"].values()), result["total"])
+        self.assertEqual(len(result["entries"]), 5)
+        nmea = self.success("query_atlas", wire_family="nmea0183", domain="surface", limit=500)
+        self.assertTrue(nmea["entries"])
+        self.assertTrue(all(e["wire_family"] == "nmea0183" and e["domain"] == "surface" for e in nmea["entries"]))
+        found = self.success("query_atlas", query="global_position_int")
+        self.assertIn("mavlink.common.global_position_int", [e["id"] for e in found["entries"]])
+        kits = self.success("query_atlas", evidence_tier="vendor_gated_kit_ready")
+        self.assertEqual(kits["matched_count"], 5)
+        for args in (dict(limit=0), dict(limit=1001), dict(limit=True), dict(domain="space"), dict(wire_family="x"),
+                     dict(evidence_tier="certified"), dict(filename="a.csv"), dict(sample_text=""),
+                     dict(unknown=1)):
+            self.rejected("query_atlas", **args)
+
+    def test_query_atlas_identifies_and_decodes_a_sample(self):
+        result = self.success("query_atlas", sample_text=self.GPI, filename="flight.csv", limit=1)
+        ident = result["identification"]
+        self.assertEqual(ident["candidates"][0]["profile_id"], "mavlink.common.global_position_int")
+        decoded = ident["decoded"]
+        self.assertEqual(decoded["schema"], "musubi.declarative_observation_batch/v1")
+        first, second = decoded["records"]
+        fields = {f["name"]: f for f in first["fields"]}
+        self.assertAlmostEqual(fields["lat"]["value"], 47.3977418)
+        self.assertEqual(fields["hdg"]["value"], 91.3)
+        self.assertEqual({f["name"]: f for f in second["fields"]}["hdg"]["disposition"], "blank")
+        self.assertIn("sentinel:hdg", second["mark_reasons"])
+        line = nmea_line("SDDPT,12.4,-0.5,100")
+        dpt = self.success("query_atlas", sample_text=line + "\n")["identification"]
+        self.assertEqual(dpt["candidates"][0]["profile_id"], "nmea0183.dpt")
+        self.assertEqual(dpt["decoded"]["mark_status"], "OK")
+        unknown = self.success("query_atlas", sample_text="ch1,ch2\n1,2\n")["identification"]
+        self.assertIsNone(unknown["decoded"])
+        self.assertIn("musubi_synthesize_profile", unknown["next_step"])
+
+    def test_synthesize_profile_drafts_without_guessing_units(self):
+        sample = ("timestamp_us,depth_m,temp_c,ch1,val_a,status\n"
+                  "1000000,5.2,17.2,1023,4,OK\n1100000,5.3,17.1,1020,5,OK\n")
+        result = self.success("synthesize_profile", sample_text=sample, name="probe-a", domain="subsurface")
+        self.assertTrue(result["conformance_self_test"]["passed"])
+        self.assertEqual([c["name"] for c in result["conformance_self_test"]["checks"]],
+                         ["positive_sample_decode", "missing_blank_preservation", "nonfinite_nan_guard",
+                          "clock_regression_guard", "readonly_no_command_surface"])
+        self.assertEqual(result["requires_human_unit_confirmation"], ["ch1", "val_a"])
+        fields = {f["source_field"]: f for f in result["declarative_profile"]["fields"]}
+        self.assertEqual((fields["depth_m"]["canonical_unit"], fields["temp_c"]["source_unit"]), ("m", "degC"))
+        self.assertIsNone(fields["val_a"]["basis"])
+        recorded = json.loads(result["recorded_profile_json"])
+        self.assertEqual(recorded["fields"], {"time": "timestamp_us"})
+        self.assertNotIn("ch1", recorded["units"])
+        self.assertEqual(json.loads(result["recorded_meanings_json"])["schema"], "recorded-meanings/v1")
+        jsonl = self.success("synthesize_profile", sample_text='{"utc":"2024-05-01T12:00:00Z","alt_m":3}\n')
+        self.assertEqual(jsonl["clock"]["unit"], "iso8601")
+        flagged = self.success("synthesize_profile", sample_text="t_ms=1 cmd_rate=2\nt_ms=2 cmd_rate=3\n")
+        self.assertFalse(flagged["conformance_self_test"]["passed"])
+        for args in (dict(sample_text="a,b\n"), dict(sample_text=nmea_line("SDDPT,1,0,10")),
+                     dict(sample_text="x\n1\n", name="Bad Name"), dict(sample_text="x\n1\n", domain="space"),
+                     dict(name="ok")):
+            self.rejected("synthesize_profile", **args)
+
+    def test_capabilities_and_real_checkout_index(self):
+        caps = self.success("list_capabilities")
+        self.assertGreaterEqual(caps["declarative_profile_count"], 325)
+        self.assertEqual(caps["atlas"], "python/musubi_bridges/atlas.py")
+        session = server.Session(ROOT)
+        for msg in handshake()[:2]:
+            session.handle(msg)
+        reply = session.handle(request("tools/call", {"name": "musubi_query_atlas", "arguments": {
+            "evidence_tier": "verified_converter", "limit": 3}}))["result"]
+        atlas_view = json.loads(reply["content"][0]["text"])
+        self.assertGreaterEqual(atlas_view["checkout_converter_count"], 160)
+        self.assertGreaterEqual(atlas_view["total"], 550)
+        self.assertTrue(all(e["source"].startswith("scripts/") for e in atlas_view["entries"]))
 
 
 class PublicSurfaceTest(unittest.TestCase):

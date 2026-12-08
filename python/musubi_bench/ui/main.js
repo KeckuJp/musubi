@@ -6,7 +6,7 @@
 // entirely (body[data-render-idle="1"]) and nothing is drawn.
 
 import { api, STATIC_DEMO_NOTICE } from './api.js';
-import { SAMPLE_PARAMS } from './client_reconstruct.js';
+import { SAMPLE_PARAMS, PRESET_DOMAINS } from './client_reconstruct.js';
 import { Renderer } from './gl.js';
 import { Stage, statusAt, SEV } from './scene.js';
 import { OrbitCamera } from './camera.js';
@@ -17,6 +17,7 @@ import {
   esc, rich, ICON, iconFor, chassisLabel, VERDICT, STATUS_LABEL, humanKind, fmt, vec, shortTag, detailHtml, comparisonView, clip,
   iterationHtml, notesHtml, budgetView, preArmView, EXPORTS, isStaticRun, drcView, qgcDiffView, revDiffView, benchSheetView,
   signoffView, reviewBarHtml, drcPanelHtml, signoffPanelHtml, benchModalHtml, revTag, revChangeText,
+  catalogExplorerHtml, domainBadge, coneName,
 } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,8 +35,12 @@ const S = {
   subOpen: { rev: null, qgc: true, bench: true }, rigExports: new Map(), humanChecked: new Map(), copiedKey: '', benchOpen: false,
   // The last .params file read in this tab, so "Reconstruct 3D Rig" is one click after an audit.
   lastParamFile: null,
+  // UxV Catalog Explorer drawer (Inspect Rig): collapsed by default, domain filter and the open spec row.
+  catalogOpen: false, catalogDomain: 'all', catalogSel: null,
 };
 const NOTE_MAX = 280;
+// 1-click presets with their UAV / UGV / USV / UUV badge.
+const PRESETS = SAMPLE_PARAMS.map((x) => ({ ...x, domain: PRESET_DOMAINS[x.id] || null }));
 
 let R = null, stage = null;
 const cam = new OrbitCamera();
@@ -294,8 +299,8 @@ function renderSamples() {
   const s = S.st?.log_samples || [];
   $('samples').innerHTML = `<div class="hint">Load a sample flight log as a 3D run</div>` + s.map((x) =>
     `<button data-sample="${esc(x.id)}"><b>${esc(x.label)}</b><small>${esc(x.filename || '')}</small></button>`).join('')
-    + `<div class="hint">1-click FC parameter presets · rebuild a 3D rig + Agent DRC</div>` + SAMPLE_PARAMS.map((x) =>
-      `<button class="preset ${esc(x.tone)}" data-preset="${esc(x.id)}" title="${esc(x.title)}"><b>${esc(x.label)}</b><small>${esc(x.filename)} · ${esc(x.expect)}</small></button>`).join('');
+    + `<div class="hint">1-click FC parameter presets · rebuild a 3D rig + Agent DRC</div>` + PRESETS.map((x) =>
+      `<button class="preset ${esc(x.tone)}" data-preset="${esc(x.id)}" title="${esc(x.title)}"><b>${domainBadge(x.domain)}${esc(x.label)}</b><small>${esc(x.filename)} · ${esc(x.expect)}</small></button>`).join('');
 }
 
 function renderParts() {
@@ -446,8 +451,9 @@ function closedLoopHtml(run) {
   return drcPanelHtml(drc, { bv, pv, checksOpen, layers: viewLayers(), collapsible: !inspect, copied: S.copiedKey === 'drc' })
     + signoffPanelHtml(so, rev, qgc, benchSheetView(run, S.catalog, qgc), {
       open, layers: S.layers, inspect: S.mode === 'inspect', guideOpen: S.qgcGuideOpen, busy: S.exportBusy, copiedKey: S.copiedKey, exports: EXPORTS,
-      lastParam: S.lastParamFile?.name || '', presets: SAMPLE_PARAMS,
+      lastParam: S.lastParamFile?.name || '', presets: PRESETS,
     })
+    + (S.mode === 'inspect' ? catalogExplorerHtml(S.catalog, { open: S.catalogOpen, domain: S.catalogDomain, sel: S.catalogSel }) : '')
     + iter;
 }
 
@@ -953,9 +959,16 @@ function reviewLabels(out, L, inspect, dirFrom) {
   if (inspect && stage.detail > 0.5 && L.cones) {
     for (const c of stage.fovCones) {
       if (c.status === 'pass') continue;
-      const p = w(add(c.origin, scale(c.axis, c.range * 0.8))), v = lv(c.status) || 'warn';
+      let tip = add(c.origin, scale(c.axis, c.range * 0.8));
+      if (c.kind === 'horizon_ring') {
+        const blk = c.occluders.length ? partById(c.occluders[0])?.mount_xyz_m : null;
+        const dx = blk ? blk[0] - c.origin[0] : 1, dy = blk ? blk[1] - c.origin[1] : 0;
+        const h = Math.hypot(dx, dy) || 1;
+        tip = [c.origin[0] + (dx / h) * c.range * 0.75, c.origin[1] + (dy / h) * c.range * 0.75, c.origin[2]];
+      }
+      const p = w(tip), v = lv(c.status) || 'warn';
       out.push({
-        id: 'cone:' + c.part_id, p, text: `${c.kind === 'sky_cone' ? 'Sky cone' : 'FOV'} ${fmt(c.occlusion, 1)}% occluded`,
+        id: 'cone:' + c.part_id, p, text: `${c.kind === 'sky_cone' ? 'Sky cone' : coneName(c.kind)} ${fmt(c.occlusion, 1)}% occluded`,
         sub: clip(c.occluders.map((id) => partById(id)?.label || id).join(', '), 26), cls: 'part ' + v, pri: 86, dir: dirFrom(p), r0: 30, leader: LEADER[v],
       });
     }
@@ -1075,6 +1088,9 @@ $('card').addEventListener('click', (e) => {
   else if (b.dataset.export) exportConfig(b.dataset.export);
   else if (b.dataset.note) focusNote(b.dataset.note);
   else if (b.dataset.ev) selectEvent(b.dataset.ev);
+  else if (b.dataset.catOpen) { S.catalogOpen = !S.catalogOpen; renderCard(); }
+  else if (b.dataset.catDomain) { S.catalogDomain = b.dataset.catDomain; S.catalogSel = null; renderCard(); }
+  else if (b.dataset.catItem) { S.catalogSel = S.catalogSel === b.dataset.catItem ? null : b.dataset.catItem; renderCard(); }
 });
 // Human sign-off boxes live only in this browser tab; no payload can tick them.
 $('card').addEventListener('change', (e) => {

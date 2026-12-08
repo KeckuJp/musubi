@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ugv_wheel_encoder_pair",
+  "label": "Wheel Encoder Pair Kit",
+  "category": "navigation",
+  "mass_g": 140,
+  "power_w": 0.4,
+  "bus_kind": "can",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Matched pair of sealed 2048-count magnetic wheel encoders on a shared bracket and harness, giving left and right wheel odometry for skid-steer and differential-drive bases.",
+  "half_extents_m": [0.0185, 0.0745, 0.0185],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0.05, 0], "material": "anod", "radius_m": 0.018, "height_m": 0.02, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0, -0.05, 0], "material": "anod", "radius_m": 0.018, "height_m": 0.02, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0, 0.067, 0], "material": "alu", "radius_m": 0.004, "height_m": 0.014, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0, -0.067, 0], "material": "alu", "radius_m": 0.004, "height_m": 0.014, "rpy_deg": [90, 0, 0]},
+    {"op": "box", "pos_m": [0, 0, -0.016], "material": "alu", "size_m": [0.03, 0.1, 0.004]},
+    {"op": "rod", "from_m": [0, 0.04, -0.012], "to_m": [0, -0.04, -0.012], "radius_m": 0.0025, "material": "rubber"}
+  ]
+}

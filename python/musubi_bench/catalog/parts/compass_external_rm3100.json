@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "compass_external_rm3100",
+  "label": "External Magneto-Inductive Compass",
+  "category": "navigation",
+  "mass_g": 9,
+  "power_w": 0.05,
+  "bus_kind": "i2c",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Low-noise magneto-inductive 3-axis compass on a small board in a vented shell, intended for a mast far from high-current wiring.",
+  "half_extents_m": [0.0155, 0.0125, 0.005],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.001, 0, -0.0032], "material": "pcb", "size_m": [0.026, 0.022, 0.0016]},
+    {"op": "box", "pos_m": [0.001, 0, 0.0008], "material": "shell", "size_m": [0.028, 0.024, 0.006]},
+    {"op": "box", "pos_m": [0.005, 0, 0.004], "material": "graphite", "size_m": [0.008, 0.008, 0.0004]},
+    {"op": "box", "pos_m": [-0.0135, 0, -0.0022], "material": "graphite", "size_m": [0.003, 0.012, 0.004]}
+  ]
+}

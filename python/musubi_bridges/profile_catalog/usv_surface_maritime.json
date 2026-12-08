@@ -1,0 +1,5840 @@
+{
+ "schema": "musubi.profile_pack/1",
+ "pack": "usv_surface_maritime",
+ "description": "Surface maritime: NMEA 0183 sentences, NMEA 2000 PGNs, ITU-R M.1371 AIS messages, Signal K paths and NOAA NDBC standard meteorological records.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "profile_id": "nmea0183.rmc",
+   "title": "NMEA 0183 RMC",
+   "specification": "NMEA 0183 sentence RMC (recommended minimum specific GNSS data)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat_hemisphere",
+     "canonical_meaning": "latitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon_hemisphere",
+     "canonical_meaning": "longitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "sog_knots",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "cog_true",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "date",
+     "canonical_meaning": "utc_date_ddmmyy",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "123519.00",
+    "status": "A",
+    "lat": 4807.038,
+    "lat_hemisphere": "N",
+    "lon": 1131.0,
+    "lon_hemisphere": "E",
+    "sog_knots": 22.4,
+    "cog_true": 84.4,
+    "date": "230394"
+   },
+   "sentence": "RMC",
+   "sentence_fields": [
+    "utc_time",
+    "status",
+    "lat",
+    "lat_hemisphere",
+    "lon",
+    "lon_hemisphere",
+    "sog_knots",
+    "cog_true",
+    "date",
+    "magnetic_variation",
+    "variation_hemisphere",
+    "mode"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.vtg",
+   "title": "NMEA 0183 VTG",
+   "specification": "NMEA 0183 sentence VTG (course over ground and ground speed)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "course_true",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "course_magnetic",
+     "canonical_meaning": "course_over_ground_magnetic",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "speed_knots",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_kmh",
+     "canonical_meaning": "ground_speed_kmh",
+     "source_unit": "km/h",
+     "canonical_unit": "m/s",
+     "scale": 0.2777777777777778,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "mode",
+     "canonical_meaning": "positioning_mode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "course_true": 54.7,
+    "course_magnetic": 34.4,
+    "speed_knots": 5.5,
+    "speed_kmh": 10.2,
+    "mode": "A"
+   },
+   "sentence": "VTG",
+   "sentence_fields": [
+    "course_true",
+    "course_true_ref",
+    "course_magnetic",
+    "course_magnetic_ref",
+    "speed_knots",
+    "speed_knots_unit",
+    "speed_kmh",
+    "speed_kmh_unit",
+    "mode"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.hdg",
+   "title": "NMEA 0183 HDG",
+   "specification": "NMEA 0183 sentence HDG (heading, deviation and variation)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "heading_magnetic_sensor",
+     "canonical_meaning": "heading_magnetic_sensor",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "deviation",
+     "canonical_meaning": "magnetic_deviation",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "deviation_direction",
+     "canonical_meaning": "deviation_direction",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "variation",
+     "canonical_meaning": "magnetic_variation",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "variation_direction",
+     "canonical_meaning": "variation_direction",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "heading_magnetic_sensor": 101.4,
+    "deviation": 2.1,
+    "deviation_direction": "E",
+    "variation": 7.3,
+    "variation_direction": "W"
+   },
+   "sentence": "HDG",
+   "sentence_fields": [
+    "heading_magnetic_sensor",
+    "deviation",
+    "deviation_direction",
+    "variation",
+    "variation_direction"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.dpt",
+   "title": "NMEA 0183 DPT",
+   "specification": "NMEA 0183 sentence DPT (depth of water)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "depth_below_transducer",
+     "canonical_meaning": "depth_below_transducer",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0
+    },
+    {
+     "source_field": "transducer_offset",
+     "canonical_meaning": "transducer_offset",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "max_range_scale",
+     "canonical_meaning": "depth_range_scale",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "depth_below_transducer": 12.4,
+    "transducer_offset": -0.5,
+    "max_range_scale": 100
+   },
+   "sentence": "DPT",
+   "sentence_fields": [
+    "depth_below_transducer",
+    "transducer_offset",
+    "max_range_scale"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.dbt",
+   "title": "NMEA 0183 DBT",
+   "specification": "NMEA 0183 sentence DBT (depth below transducer in feet, metres and fathoms)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "depth_feet",
+     "canonical_meaning": "depth_below_transducer_ft",
+     "source_unit": "ft",
+     "canonical_unit": "m",
+     "scale": 0.3048,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "depth_meters",
+     "canonical_meaning": "depth_below_transducer",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "depth_fathoms",
+     "canonical_meaning": "depth_below_transducer_fathom",
+     "source_unit": "fathom",
+     "canonical_unit": "m",
+     "scale": 1.8288,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "depth_feet": 40.7,
+    "depth_meters": 12.4,
+    "depth_fathoms": 6.8
+   },
+   "sentence": "DBT",
+   "sentence_fields": [
+    "depth_feet",
+    "feet_unit",
+    "depth_meters",
+    "meters_unit",
+    "depth_fathoms",
+    "fathoms_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.mwv",
+   "title": "NMEA 0183 MWV",
+   "specification": "NMEA 0183 sentence MWV (wind speed and angle)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "wind_angle",
+     "canonical_meaning": "wind_angle",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "reference",
+     "canonical_meaning": "wind_reference",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "wind_speed",
+     "canonical_meaning": "wind_speed_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wind_speed_unit",
+     "canonical_meaning": "wind_speed_unit",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "wind_angle": 42.0,
+    "reference": "R",
+    "wind_speed": 12.3,
+    "wind_speed_unit": "N",
+    "status": "A"
+   },
+   "sentence": "MWV",
+   "sentence_fields": [
+    "wind_angle",
+    "reference",
+    "wind_speed",
+    "wind_speed_unit",
+    "status"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.mwd",
+   "title": "NMEA 0183 MWD",
+   "specification": "NMEA 0183 sentence MWD (wind direction and speed)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "direction_true",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "direction_magnetic",
+     "canonical_meaning": "wind_direction_from_magnetic",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "speed_knots",
+     "canonical_meaning": "wind_speed_knots",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_mps",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "direction_true": 251.0,
+    "direction_magnetic": 243.7,
+    "speed_knots": 6.6,
+    "speed_mps": 3.4
+   },
+   "sentence": "MWD",
+   "sentence_fields": [
+    "direction_true",
+    "true_ref",
+    "direction_magnetic",
+    "magnetic_ref",
+    "speed_knots",
+    "knots_unit",
+    "speed_mps",
+    "mps_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.vhw",
+   "title": "NMEA 0183 VHW",
+   "specification": "NMEA 0183 sentence VHW (water speed and heading)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "heading_true",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "heading_magnetic",
+     "canonical_meaning": "heading_magnetic",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "speed_water_knots",
+     "canonical_meaning": "speed_through_water",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_water_kmh",
+     "canonical_meaning": "speed_through_water_kmh",
+     "source_unit": "km/h",
+     "canonical_unit": "m/s",
+     "scale": 0.2777777777777778,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "heading_true": 101.4,
+    "heading_magnetic": 94.1,
+    "speed_water_knots": 6.1,
+    "speed_water_kmh": 11.3
+   },
+   "sentence": "VHW",
+   "sentence_fields": [
+    "heading_true",
+    "true_ref",
+    "heading_magnetic",
+    "magnetic_ref",
+    "speed_water_knots",
+    "knots_unit",
+    "speed_water_kmh",
+    "kmh_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.vbw",
+   "title": "NMEA 0183 VBW",
+   "specification": "NMEA 0183 sentence VBW (dual ground/water speed)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "longitudinal_water_speed",
+     "canonical_meaning": "speed_through_water_longitudinal",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transverse_water_speed",
+     "canonical_meaning": "speed_through_water_transverse",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "water_speed_status",
+     "canonical_meaning": "water_speed_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "longitudinal_ground_speed",
+     "canonical_meaning": "ground_speed_longitudinal",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "transverse_ground_speed",
+     "canonical_meaning": "ground_speed_transverse",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "ground_speed_status",
+     "canonical_meaning": "ground_speed_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "longitudinal_water_speed": 6.1,
+    "transverse_water_speed": 0.2,
+    "water_speed_status": "A",
+    "longitudinal_ground_speed": 6.4,
+    "transverse_ground_speed": -0.1,
+    "ground_speed_status": "A"
+   },
+   "sentence": "VBW",
+   "sentence_fields": [
+    "longitudinal_water_speed",
+    "transverse_water_speed",
+    "water_speed_status",
+    "longitudinal_ground_speed",
+    "transverse_ground_speed",
+    "ground_speed_status"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.vlw",
+   "title": "NMEA 0183 VLW",
+   "specification": "NMEA 0183 sentence VLW (distance travelled through water)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "total_water_distance",
+     "canonical_meaning": "log_total_water",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "water_distance_since_reset",
+     "canonical_meaning": "log_trip_water",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "total_ground_distance",
+     "canonical_meaning": "log_total_ground",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "total_water_distance": 1523.4,
+    "water_distance_since_reset": 12.6,
+    "total_ground_distance": 1530.1
+   },
+   "sentence": "VLW",
+   "sentence_fields": [
+    "total_water_distance",
+    "total_water_unit",
+    "water_distance_since_reset",
+    "reset_water_unit",
+    "total_ground_distance",
+    "total_ground_unit",
+    "ground_distance_since_reset",
+    "reset_ground_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.xte",
+   "title": "NMEA 0183 XTE",
+   "specification": "NMEA 0183 sentence XTE (cross-track error, measured)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "general_status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "xte_magnitude",
+     "canonical_meaning": "cross_track_error",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "steer_direction",
+     "canonical_meaning": "cross_track_side",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "mode",
+     "canonical_meaning": "positioning_mode",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "general_status": "A",
+    "xte_magnitude": 0.12,
+    "steer_direction": "L",
+    "mode": "A"
+   },
+   "sentence": "XTE",
+   "sentence_fields": [
+    "general_status",
+    "cycle_lock_status",
+    "xte_magnitude",
+    "steer_direction",
+    "xte_unit",
+    "mode"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.rsa",
+   "title": "NMEA 0183 RSA",
+   "specification": "NMEA 0183 sentence RSA (rudder sensor angle)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "starboard_rudder_angle",
+     "canonical_meaning": "rudder_angle_starboard",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "starboard_status",
+     "canonical_meaning": "rudder_starboard_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "port_rudder_angle",
+     "canonical_meaning": "rudder_angle_port",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "port_status",
+     "canonical_meaning": "rudder_port_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "starboard_rudder_angle": -3.5,
+    "starboard_status": "A",
+    "port_rudder_angle": -3.4,
+    "port_status": "A"
+   },
+   "sentence": "RSA",
+   "sentence_fields": [
+    "starboard_rudder_angle",
+    "starboard_status",
+    "port_rudder_angle",
+    "port_status"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.rpm",
+   "title": "NMEA 0183 RPM",
+   "specification": "NMEA 0183 sentence RPM (revolutions)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "source",
+     "canonical_meaning": "rpm_source",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "engine_number",
+     "canonical_meaning": "engine_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_rpm",
+     "canonical_meaning": "engine_speed",
+     "source_unit": "rpm",
+     "canonical_unit": "rpm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "propeller_pitch",
+     "canonical_meaning": "propeller_pitch",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "source": "E",
+    "engine_number": 1,
+    "speed_rpm": 1850,
+    "propeller_pitch": 0,
+    "status": "A"
+   },
+   "sentence": "RPM",
+   "sentence_fields": [
+    "source",
+    "engine_number",
+    "speed_rpm",
+    "propeller_pitch",
+    "status"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.xdr",
+   "title": "NMEA 0183 XDR",
+   "specification": "NMEA 0183 sentence XDR (transducer measurement, first quadruplet)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "transducer_type",
+     "canonical_meaning": "transducer_type",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "measurement",
+     "canonical_meaning": "transducer_value_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "measurement_unit",
+     "canonical_meaning": "transducer_unit",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "transducer_name",
+     "canonical_meaning": "transducer_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "transducer_type": "C",
+    "measurement": 19.5,
+    "measurement_unit": "C",
+    "transducer_name": "AIRTEMP"
+   },
+   "sentence": "XDR",
+   "sentence_fields": [
+    "transducer_type",
+    "measurement",
+    "measurement_unit",
+    "transducer_name"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.mda",
+   "title": "NMEA 0183 MDA",
+   "specification": "NMEA 0183 sentence MDA (meteorological composite)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "pressure_inhg",
+     "canonical_meaning": "barometric_pressure_inhg",
+     "source_unit": "inHg",
+     "canonical_unit": "Pa",
+     "scale": 3386.389,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "pressure_bar",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "bar",
+     "canonical_unit": "Pa",
+     "scale": 100000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "air_temperature",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "water_temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "relative_humidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    },
+    {
+     "source_field": "dew_point",
+     "canonical_meaning": "dew_point",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "wind_direction_true",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "wind_speed_mps",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "pressure_inhg": 29.92,
+    "pressure_bar": 1.0132,
+    "air_temperature": 19.5,
+    "water_temperature": 17.2,
+    "relative_humidity": 61.0,
+    "dew_point": 11.9,
+    "wind_direction_true": 251.0,
+    "wind_speed_mps": 3.4
+   },
+   "sentence": "MDA",
+   "sentence_fields": [
+    "pressure_inhg",
+    "inhg_unit",
+    "pressure_bar",
+    "bar_unit",
+    "air_temperature",
+    "air_temp_unit",
+    "water_temperature",
+    "water_temp_unit",
+    "relative_humidity",
+    "absolute_humidity",
+    "dew_point",
+    "dew_point_unit",
+    "wind_direction_true",
+    "true_ref",
+    "wind_direction_magnetic",
+    "magnetic_ref",
+    "wind_speed_knots",
+    "knots_unit",
+    "wind_speed_mps",
+    "mps_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.ttm",
+   "title": "NMEA 0183 TTM",
+   "specification": "NMEA 0183 sentence TTM (tracked target message)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "target_number",
+     "canonical_meaning": "target_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_distance",
+     "canonical_meaning": "target_range_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_bearing",
+     "canonical_meaning": "target_bearing",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "target_speed",
+     "canonical_meaning": "target_speed_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_course",
+     "canonical_meaning": "target_course",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "cpa_distance",
+     "canonical_meaning": "closest_approach_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "tcpa_minutes",
+     "canonical_meaning": "time_to_closest_approach",
+     "source_unit": "min",
+     "canonical_unit": "s",
+     "scale": 60.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_distance_unit",
+     "canonical_meaning": "speed_distance_unit",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "target_status",
+     "canonical_meaning": "target_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "target_number": 7,
+    "target_distance": 2.35,
+    "target_bearing": 312.4,
+    "target_speed": 11.2,
+    "target_course": 128.0,
+    "cpa_distance": 0.42,
+    "tcpa_minutes": 9.6,
+    "speed_distance_unit": "N",
+    "target_status": "T"
+   },
+   "sentence": "TTM",
+   "sentence_fields": [
+    "target_number",
+    "target_distance",
+    "target_bearing",
+    "bearing_ref",
+    "target_speed",
+    "target_course",
+    "course_ref",
+    "cpa_distance",
+    "tcpa_minutes",
+    "speed_distance_unit",
+    "target_name",
+    "target_status",
+    "reference_target",
+    "utc_time",
+    "acquisition_type"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.tll",
+   "title": "NMEA 0183 TLL",
+   "specification": "NMEA 0183 sentence TLL (target latitude and longitude)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "target_number",
+     "canonical_meaning": "target_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_lat",
+     "canonical_meaning": "target_latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_lat_hemisphere",
+     "canonical_meaning": "target_latitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "target_lon",
+     "canonical_meaning": "target_longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "target_lon_hemisphere",
+     "canonical_meaning": "target_longitude_hemisphere",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "target_status",
+     "canonical_meaning": "target_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "target_number": 7,
+    "target_lat": 3541.221,
+    "target_lat_hemisphere": "N",
+    "target_lon": 13946.0102,
+    "target_lon_hemisphere": "E",
+    "target_status": "T"
+   },
+   "sentence": "TLL",
+   "sentence_fields": [
+    "target_number",
+    "target_lat",
+    "target_lat_hemisphere",
+    "target_lon",
+    "target_lon_hemisphere",
+    "target_name",
+    "utc_time",
+    "target_status",
+    "reference_target"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.osd",
+   "title": "NMEA 0183 OSD",
+   "specification": "NMEA 0183 sentence OSD (own ship data)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "heading_true",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "heading_status",
+     "canonical_meaning": "heading_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "vessel_course",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "vessel_speed",
+     "canonical_meaning": "speed_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "vessel_set",
+     "canonical_meaning": "current_set",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "vessel_drift",
+     "canonical_meaning": "current_drift_in_stated_unit",
+     "source_unit": "as_stated",
+     "canonical_unit": "as_stated",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_unit",
+     "canonical_meaning": "speed_unit",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "heading_true": 101.4,
+    "heading_status": "A",
+    "vessel_course": 103.0,
+    "vessel_speed": 6.4,
+    "vessel_set": 45.0,
+    "vessel_drift": 0.4,
+    "speed_unit": "N"
+   },
+   "sentence": "OSD",
+   "sentence_fields": [
+    "heading_true",
+    "heading_status",
+    "vessel_course",
+    "course_ref",
+    "vessel_speed",
+    "speed_ref",
+    "vessel_set",
+    "vessel_drift",
+    "speed_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.vdr",
+   "title": "NMEA 0183 VDR",
+   "specification": "NMEA 0183 sentence VDR (set and drift)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "set_true",
+     "canonical_meaning": "current_set",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "set_magnetic",
+     "canonical_meaning": "current_set_magnetic",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "drift_knots",
+     "canonical_meaning": "current_drift",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "set_true": 45.0,
+    "set_magnetic": 37.7,
+    "drift_knots": 0.4
+   },
+   "sentence": "VDR",
+   "sentence_fields": [
+    "set_true",
+    "true_ref",
+    "set_magnetic",
+    "magnetic_ref",
+    "drift_knots",
+    "knots_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.bwc",
+   "title": "NMEA 0183 BWC",
+   "specification": "NMEA 0183 sentence BWC (bearing and distance to waypoint, great circle)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "utc_time",
+     "canonical_meaning": "utc_time_hhmmss",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "waypoint_lat",
+     "canonical_meaning": "waypoint_latitude_ddmm",
+     "source_unit": "ddmm.mmmm",
+     "canonical_unit": "ddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "waypoint_lon",
+     "canonical_meaning": "waypoint_longitude_dddmm",
+     "source_unit": "dddmm.mmmm",
+     "canonical_unit": "dddmm.mmmm",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bearing_true",
+     "canonical_meaning": "waypoint_bearing",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "waypoint_distance_nmi",
+     "canonical_meaning": "waypoint_distance",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "waypoint_id",
+     "canonical_meaning": "waypoint_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "utc_time": "225444.00",
+    "waypoint_lat": 4917.24,
+    "waypoint_lon": 12309.57,
+    "bearing_true": 51.9,
+    "waypoint_distance_nmi": 1.3,
+    "waypoint_id": "004"
+   },
+   "sentence": "BWC",
+   "sentence_fields": [
+    "utc_time",
+    "waypoint_lat",
+    "waypoint_lat_hemisphere",
+    "waypoint_lon",
+    "waypoint_lon_hemisphere",
+    "bearing_true",
+    "true_ref",
+    "bearing_magnetic",
+    "magnetic_ref",
+    "waypoint_distance_nmi",
+    "nmi_unit",
+    "waypoint_id",
+    "mode"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.rmb",
+   "title": "NMEA 0183 RMB",
+   "specification": "NMEA 0183 sentence RMB (recommended minimum navigation information)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "status",
+     "canonical_meaning": "data_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "xte_nmi",
+     "canonical_meaning": "cross_track_error",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "destination_waypoint_id",
+     "canonical_meaning": "waypoint_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "range_nmi",
+     "canonical_meaning": "waypoint_distance",
+     "source_unit": "nmi",
+     "canonical_unit": "m",
+     "scale": 1852.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "bearing_true",
+     "canonical_meaning": "waypoint_bearing",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "closing_velocity_knots",
+     "canonical_meaning": "waypoint_closing_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "arrival_status",
+     "canonical_meaning": "arrival_status",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "status": "A",
+    "xte_nmi": 0.66,
+    "destination_waypoint_id": "004",
+    "range_nmi": 1.3,
+    "bearing_true": 52.5,
+    "closing_velocity_knots": 5.6,
+    "arrival_status": "V"
+   },
+   "sentence": "RMB",
+   "sentence_fields": [
+    "status",
+    "xte_nmi",
+    "steer_direction",
+    "origin_waypoint_id",
+    "destination_waypoint_id",
+    "destination_lat",
+    "destination_lat_hemisphere",
+    "destination_lon",
+    "destination_lon_hemisphere",
+    "range_nmi",
+    "bearing_true",
+    "closing_velocity_knots",
+    "arrival_status",
+    "mode"
+   ]
+  },
+  {
+   "profile_id": "nmea0183.vwr",
+   "title": "NMEA 0183 VWR",
+   "specification": "NMEA 0183 sentence VWR (relative wind speed and angle)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "wind_angle",
+     "canonical_meaning": "apparent_wind_angle",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "wind_side",
+     "canonical_meaning": "apparent_wind_side",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "speed_knots",
+     "canonical_meaning": "apparent_wind_speed_knots",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed_mps",
+     "canonical_meaning": "apparent_wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "wind_angle": 42.0,
+    "wind_side": "R",
+    "speed_knots": 12.3,
+    "speed_mps": 6.3
+   },
+   "sentence": "VWR",
+   "sentence_fields": [
+    "wind_angle",
+    "wind_side",
+    "speed_knots",
+    "knots_unit",
+    "speed_mps",
+    "mps_unit",
+    "speed_kmh",
+    "kmh_unit"
+   ]
+  },
+  {
+   "profile_id": "nmea2000.pgn127250.vessel_heading",
+   "title": "NMEA 2000 PGN 127250 Vessel Heading",
+   "specification": "NMEA 2000 PGN 127250 Vessel Heading (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ],
+     "min_valid": 0.0,
+     "max_valid": 6.2832
+    },
+    {
+     "source_field": "deviation",
+     "canonical_meaning": "magnetic_deviation",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "variation",
+     "canonical_meaning": "magnetic_variation",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "reference",
+     "canonical_meaning": "heading_reference",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "heading": 15935,
+    "deviation": -12,
+    "variation": 523,
+    "reference": 1
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127257.attitude",
+   "title": "NMEA 2000 PGN 127257 Attitude",
+   "specification": "NMEA 2000 PGN 127257 Attitude (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "roll",
+     "canonical_meaning": "roll",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "yaw": 15935,
+    "pitch": -41,
+    "roll": 213
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127245.rudder",
+   "title": "NMEA 2000 PGN 127245 Rudder",
+   "specification": "NMEA 2000 PGN 127245 Rudder (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "rudder_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "direction_order",
+     "canonical_meaning": "rudder_direction_order",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      7
+     ]
+    },
+    {
+     "source_field": "position",
+     "canonical_meaning": "rudder_angle",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "direction_order": 0,
+    "position": -523
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127488.engine_rapid",
+   "title": "NMEA 2000 PGN 127488 Engine Parameters, Rapid Update",
+   "specification": "NMEA 2000 PGN 127488 Engine Parameters, Rapid Update (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "engine_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "engine_speed",
+     "source_unit": "raw",
+     "canonical_unit": "rpm",
+     "scale": 0.25,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "boost_pressure",
+     "canonical_meaning": "boost_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "tilt_trim",
+     "canonical_meaning": "engine_tilt_trim",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      127
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "speed": 14000,
+    "boost_pressure": 1200,
+    "tilt_trim": 5
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127489.engine_dynamic",
+   "title": "NMEA 2000 PGN 127489 Engine Parameters, Dynamic",
+   "specification": "NMEA 2000 PGN 127489 Engine Parameters, Dynamic (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "engine_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "oil_pressure",
+     "canonical_meaning": "oil_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "oil_temperature",
+     "canonical_meaning": "oil_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "coolant_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "alternator_potential",
+     "canonical_meaning": "alternator_voltage",
+     "source_unit": "raw",
+     "canonical_unit": "V",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "fuel_rate",
+     "canonical_meaning": "fuel_rate",
+     "source_unit": "raw",
+     "canonical_unit": "L/h",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "total_engine_hours",
+     "canonical_meaning": "engine_hours",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "engine_load",
+     "canonical_meaning": "engine_load",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      127
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "oil_pressure": 4100,
+    "oil_temperature": 3612,
+    "temperature": 35815,
+    "alternator_potential": 1410,
+    "fuel_rate": 152,
+    "total_engine_hours": 4520000,
+    "engine_load": 62
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127505.fluid_level",
+   "title": "NMEA 2000 PGN 127505 Fluid Level",
+   "specification": "NMEA 2000 PGN 127505 Fluid Level (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "tank_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "type",
+     "canonical_meaning": "fluid_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "level",
+     "canonical_meaning": "tank_level",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.004,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "capacity",
+     "canonical_meaning": "tank_capacity",
+     "source_unit": "raw",
+     "canonical_unit": "L",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "type": 0,
+    "level": 18750,
+    "capacity": 4000
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127508.battery_status",
+   "title": "NMEA 2000 PGN 127508 Battery Status",
+   "specification": "NMEA 2000 PGN 127508 Battery Status (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "battery_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "voltage",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "raw",
+     "canonical_unit": "V",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "current",
+     "canonical_meaning": "battery_current",
+     "source_unit": "raw",
+     "canonical_unit": "A",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "voltage": 1282,
+    "current": -32,
+    "temperature": 29815
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127506.dc_detailed_status",
+   "title": "NMEA 2000 PGN 127506 DC Detailed Status",
+   "specification": "NMEA 2000 PGN 127506 DC Detailed Status (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "dc_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "dc_type",
+     "canonical_meaning": "dc_source_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "state_of_charge",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "state_of_health",
+     "canonical_meaning": "battery_state_of_health",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "time_remaining",
+     "canonical_meaning": "battery_time_remaining",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 60.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "dc_type": 0,
+    "state_of_charge": 78,
+    "state_of_health": 96,
+    "time_remaining": 240
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn128259.speed",
+   "title": "NMEA 2000 PGN 128259 Speed",
+   "specification": "NMEA 2000 PGN 128259 Speed (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "speed_water_referenced",
+     "canonical_meaning": "speed_through_water",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "speed_ground_referenced",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "speed_water_referenced_type",
+     "canonical_meaning": "water_speed_sensor_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "speed_water_referenced": 312,
+    "speed_ground_referenced": 330,
+    "speed_water_referenced_type": 0
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn128267.water_depth",
+   "title": "NMEA 2000 PGN 128267 Water Depth",
+   "specification": "NMEA 2000 PGN 128267 Water Depth (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "depth",
+     "canonical_meaning": "depth_below_transducer",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "offset",
+     "canonical_meaning": "transducer_offset",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "range",
+     "canonical_meaning": "depth_range_scale",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 10.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      255
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "depth": 1245,
+    "offset": 500,
+    "range": 10
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn128275.distance_log",
+   "title": "NMEA 2000 PGN 128275 Distance Log",
+   "specification": "NMEA 2000 PGN 128275 Distance Log (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "date",
+     "canonical_meaning": "days_since_1970",
+     "source_unit": "raw",
+     "canonical_unit": "d",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "time",
+     "canonical_meaning": "seconds_since_midnight",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "log",
+     "canonical_meaning": "log_total_water",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "trip_log",
+     "canonical_meaning": "log_trip_water",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      4294967295
+     ]
+    }
+   ],
+   "golden_sample": {
+    "date": 19844,
+    "time": 432000000,
+    "log": 125400,
+    "trip_log": 12400
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129026.cog_sog_rapid",
+   "title": "NMEA 2000 PGN 129026 COG & SOG, Rapid Update",
+   "specification": "NMEA 2000 PGN 129026 COG & SOG, Rapid Update (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "cog_reference",
+     "canonical_meaning": "course_reference",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "sog",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "cog_reference": 0,
+    "cog": 15935,
+    "sog": 312
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129283.cross_track_error",
+   "title": "NMEA 2000 PGN 129283 Cross Track Error",
+   "specification": "NMEA 2000 PGN 129283 Cross Track Error (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "xte_mode",
+     "canonical_meaning": "xte_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "navigation_terminated",
+     "canonical_meaning": "navigation_terminated",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "xte",
+     "canonical_meaning": "cross_track_error",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "xte_mode": 0,
+    "navigation_terminated": 0,
+    "xte": -124
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129284.navigation_data",
+   "title": "NMEA 2000 PGN 129284 Navigation Data",
+   "specification": "NMEA 2000 PGN 129284 Navigation Data (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "distance_to_waypoint",
+     "canonical_meaning": "waypoint_distance",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      4294967295
+     ]
+    },
+    {
+     "source_field": "bearing_position_to_destination",
+     "canonical_meaning": "waypoint_bearing",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "waypoint_closing_velocity",
+     "canonical_meaning": "waypoint_closing_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "destination_latitude",
+     "canonical_meaning": "waypoint_latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ]
+    },
+    {
+     "source_field": "destination_longitude",
+     "canonical_meaning": "waypoint_longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "distance_to_waypoint": 125000,
+    "bearing_position_to_destination": 15935,
+    "waypoint_closing_velocity": 310,
+    "destination_latitude": 354123456,
+    "destination_longitude": 1397654321
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130306.wind_data",
+   "title": "NMEA 2000 PGN 130306 Wind Data",
+   "specification": "NMEA 2000 PGN 130306 Wind Data (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "wind_speed",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "wind_angle",
+     "canonical_meaning": "wind_angle",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "reference",
+     "canonical_meaning": "wind_reference",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      7
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "wind_speed": 512,
+    "wind_angle": 4363,
+    "reference": 2
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130310.environmental_parameters",
+   "title": "NMEA 2000 PGN 130310 Environmental Parameters (obsolete)",
+   "specification": "NMEA 2000 PGN 130310 Environmental Parameters (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "water_temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "outside_ambient_air_temperature",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "atmospheric_pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "water_temperature": 29115,
+    "outside_ambient_air_temperature": 29515,
+    "atmospheric_pressure": 1013
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130311.environmental_parameters",
+   "title": "NMEA 2000 PGN 130311 Environmental Parameters",
+   "specification": "NMEA 2000 PGN 130311 Environmental Parameters (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "temperature_source",
+     "canonical_meaning": "temperature_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      63
+     ]
+    },
+    {
+     "source_field": "humidity_source",
+     "canonical_meaning": "humidity_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "humidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.004,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "atmospheric_pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "temperature_source": 0,
+    "humidity_source": 0,
+    "temperature": 29115,
+    "humidity": 15000,
+    "atmospheric_pressure": 1013
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130312.temperature",
+   "title": "NMEA 2000 PGN 130312 Temperature",
+   "specification": "NMEA 2000 PGN 130312 Temperature (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "instance",
+     "canonical_meaning": "temperature_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "source",
+     "canonical_meaning": "temperature_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "actual_temperature",
+     "canonical_meaning": "temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "set_temperature",
+     "canonical_meaning": "temperature_selected",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "instance": 0,
+    "source": 4,
+    "actual_temperature": 27815,
+    "set_temperature": 27315
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130313.humidity",
+   "title": "NMEA 2000 PGN 130313 Humidity",
+   "specification": "NMEA 2000 PGN 130313 Humidity (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "instance",
+     "canonical_meaning": "humidity_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "source",
+     "canonical_meaning": "humidity_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "actual_humidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "raw",
+     "canonical_unit": "percent",
+     "scale": 0.004,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "instance": 0,
+    "source": 0,
+    "actual_humidity": 15000
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130314.actual_pressure",
+   "title": "NMEA 2000 PGN 130314 Actual Pressure",
+   "specification": "NMEA 2000 PGN 130314 Actual Pressure (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "instance",
+     "canonical_meaning": "pressure_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "source",
+     "canonical_meaning": "pressure_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "pressure",
+     "canonical_meaning": "pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "instance": 0,
+    "source": 0,
+    "pressure": 1013250
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130316.temperature_extended",
+   "title": "NMEA 2000 PGN 130316 Temperature, Extended Range",
+   "specification": "NMEA 2000 PGN 130316 Temperature, Extended Range (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "sid",
+     "canonical_meaning": "sequence_id",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "instance",
+     "canonical_meaning": "temperature_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "source",
+     "canonical_meaning": "temperature_source",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      16777215
+     ]
+    },
+    {
+     "source_field": "set_temperature",
+     "canonical_meaning": "temperature_selected",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "sid": 0,
+    "instance": 0,
+    "source": 14,
+    "temperature": 291150,
+    "set_temperature": 2912
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127493.transmission_dynamic",
+   "title": "NMEA 2000 PGN 127493 Transmission Parameters, Dynamic",
+   "specification": "NMEA 2000 PGN 127493 Transmission Parameters, Dynamic (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "transmission_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "transmission_gear",
+     "canonical_meaning": "transmission_gear",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "oil_pressure",
+     "canonical_meaning": "transmission_oil_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "oil_temperature",
+     "canonical_meaning": "transmission_oil_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "transmission_gear": 0,
+    "oil_pressure": 1200,
+    "oil_temperature": 3412
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127497.trip_parameters_engine",
+   "title": "NMEA 2000 PGN 127497 Trip Parameters, Engine",
+   "specification": "NMEA 2000 PGN 127497 Trip Parameters, Engine (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "engine_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "trip_fuel_used",
+     "canonical_meaning": "trip_fuel_used",
+     "source_unit": "raw",
+     "canonical_unit": "L",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "fuel_rate_average",
+     "canonical_meaning": "fuel_rate_average",
+     "source_unit": "raw",
+     "canonical_unit": "L/h",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "fuel_rate_economy",
+     "canonical_meaning": "fuel_rate_economy",
+     "source_unit": "raw",
+     "canonical_unit": "L/h",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "trip_fuel_used": 120,
+    "fuel_rate_average": 152,
+    "fuel_rate_economy": 140
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130577.direction_data",
+   "title": "NMEA 2000 PGN 130577 Direction Data",
+   "specification": "NMEA 2000 PGN 130577 Direction Data (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "data_mode",
+     "canonical_meaning": "data_mode",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "cog_reference",
+     "canonical_meaning": "course_reference",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "sog",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "speed_through_water",
+     "canonical_meaning": "speed_through_water",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "set",
+     "canonical_meaning": "current_set",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "drift",
+     "canonical_meaning": "current_drift",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "data_mode": 0,
+    "cog_reference": 0,
+    "cog": 15935,
+    "sog": 312,
+    "heading": 15800,
+    "speed_through_water": 300,
+    "set": 7854,
+    "drift": 21
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129038.ais_class_a_position",
+   "title": "NMEA 2000 PGN 129038 AIS Class A Position Report",
+   "specification": "NMEA 2000 PGN 129038 AIS Class A Position Report (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "message_id",
+     "canonical_meaning": "ais_message_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "user_id",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "sog",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "rate_of_turn",
+     "canonical_meaning": "rate_of_turn",
+     "source_unit": "raw",
+     "canonical_unit": "rad/s",
+     "scale": 3.125e-05,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      32767
+     ]
+    },
+    {
+     "source_field": "nav_status",
+     "canonical_meaning": "navigational_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    }
+   ],
+   "golden_sample": {
+    "message_id": 1,
+    "user_id": 431123456,
+    "longitude": 1397654321,
+    "latitude": 354123456,
+    "cog": 15935,
+    "sog": 512,
+    "heading": 15800,
+    "rate_of_turn": 12,
+    "nav_status": 0
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129039.ais_class_b_position",
+   "title": "NMEA 2000 PGN 129039 AIS Class B Position Report",
+   "specification": "NMEA 2000 PGN 129039 AIS Class B Position Report (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "message_id",
+     "canonical_meaning": "ais_message_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "user_id",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "cog",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "sog",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    }
+   ],
+   "golden_sample": {
+    "message_id": 18,
+    "user_id": 431987654,
+    "longitude": 1397654321,
+    "latitude": 354123456,
+    "cog": 15935,
+    "sog": 260,
+    "heading": 15800
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn129794.ais_class_a_static",
+   "title": "NMEA 2000 PGN 129794 AIS Class A Static and Voyage Related Data",
+   "specification": "NMEA 2000 PGN 129794 AIS Class A Static and Voyage Related Data (raw field integers at the published field resolution)",
+   "domain": "surface",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "user_id",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "imo_number",
+     "canonical_meaning": "imo_number",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "callsign",
+     "canonical_meaning": "callsign",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "name",
+     "canonical_meaning": "vessel_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "type_of_ship",
+     "canonical_meaning": "ship_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "length",
+     "canonical_meaning": "vessel_length",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "beam",
+     "canonical_meaning": "vessel_beam",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "draft",
+     "canonical_meaning": "vessel_draught",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "destination",
+     "canonical_meaning": "destination",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "user_id": 431123456,
+    "imo_number": 9123456,
+    "callsign": "JD2345",
+    "name": "EXAMPLE MARU",
+    "type_of_ship": 70,
+    "length": 1820,
+    "beam": 320,
+    "draft": 1050,
+    "destination": "TOKYO"
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn127501.binary_switch_bank_status",
+   "title": "NMEA 2000 PGN 127501 Binary Switch Bank Status",
+   "specification": "NMEA 2000 PGN 127501 Binary Switch Bank Status (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "instance",
+     "canonical_meaning": "switch_bank_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      255
+     ]
+    },
+    {
+     "source_field": "indicator1",
+     "canonical_meaning": "indicator_1_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    },
+    {
+     "source_field": "indicator2",
+     "canonical_meaning": "indicator_2_state",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      3
+     ]
+    }
+   ],
+   "golden_sample": {
+    "instance": 0,
+    "indicator1": 1,
+    "indicator2": 0
+   }
+  },
+  {
+   "profile_id": "nmea2000.pgn130323.meteorological_station",
+   "title": "NMEA 2000 PGN 130323 Meteorological Station Data",
+   "specification": "NMEA 2000 PGN 130323 Meteorological Station Data (raw field integers at the published field resolution)",
+   "domain": "multi_domain",
+   "wire_family": "nmea2000_can",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "station_latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "station_longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      2147483647
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "wind_speed",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "wind_direction",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "raw",
+     "canonical_unit": "rad",
+     "scale": 0.0001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "wind_gusts",
+     "canonical_meaning": "wind_gust",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "atmospheric_pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "raw",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "ambient_temperature",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "raw",
+     "canonical_unit": "K",
+     "scale": 0.01,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ]
+    },
+    {
+     "source_field": "station_id",
+     "canonical_meaning": "station_id",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "station_latitude": 354123456,
+    "station_longitude": 1397654321,
+    "wind_speed": 512,
+    "wind_direction": 43633,
+    "wind_gusts": 790,
+    "atmospheric_pressure": 1013,
+    "ambient_temperature": 29515,
+    "station_id": "46026"
+   }
+  },
+  {
+   "profile_id": "ais.type1_position_report",
+   "title": "AIS message 1 position report class A",
+   "specification": "ITU-R M.1371-5 AIS message 1 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "status",
+     "canonical_meaning": "navigational_status",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      15
+     ]
+    },
+    {
+     "source_field": "turn",
+     "canonical_meaning": "rate_of_turn_ais",
+     "source_unit": "raw",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -128
+     ]
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.0514444444,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      1023
+     ]
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600000
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600000
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "course",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      3600
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      511
+     ]
+    },
+    {
+     "source_field": "second",
+     "canonical_meaning": "utc_second",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      60,
+      61,
+      62,
+      63
+     ]
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 431123456,
+    "status": 0,
+    "turn": 0,
+    "speed": 124,
+    "lon": 83859259,
+    "lat": 21247407,
+    "course": 2853,
+    "heading": 284,
+    "second": 34
+   }
+  },
+  {
+   "profile_id": "ais.type18_class_b_position_report",
+   "title": "AIS message 18 standard class B position report",
+   "specification": "ITU-R M.1371-5 AIS message 18 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.0514444444,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      1023
+     ]
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600000
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600000
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "course",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      3600
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      511
+     ]
+    },
+    {
+     "source_field": "second",
+     "canonical_meaning": "utc_second",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      60,
+      61,
+      62,
+      63
+     ]
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 431987654,
+    "speed": 52,
+    "lon": 83859259,
+    "lat": 21247407,
+    "course": 1200,
+    "heading": 118,
+    "second": 12
+   }
+  },
+  {
+   "profile_id": "ais.type5_static_voyage",
+   "title": "AIS message 5 static and voyage related data",
+   "specification": "ITU-R M.1371-5 AIS message 5 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "imo",
+     "canonical_meaning": "imo_number",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "callsign",
+     "canonical_meaning": "callsign",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "shipname",
+     "canonical_meaning": "vessel_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "shiptype",
+     "canonical_meaning": "ship_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "to_bow",
+     "canonical_meaning": "antenna_to_bow",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "to_stern",
+     "canonical_meaning": "antenna_to_stern",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "draught",
+     "canonical_meaning": "vessel_draught",
+     "source_unit": "raw",
+     "canonical_unit": "m",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "destination",
+     "canonical_meaning": "destination",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 431123456,
+    "imo": 9123456,
+    "callsign": "JD2345",
+    "shipname": "EXAMPLE MARU",
+    "shiptype": 70,
+    "to_bow": 150,
+    "to_stern": 32,
+    "draught": 105,
+    "destination": "TOKYO"
+   }
+  },
+  {
+   "profile_id": "ais.type4_base_station_report",
+   "title": "AIS message 4 base station report",
+   "specification": "ITU-R M.1371-5 AIS message 4 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "year",
+     "canonical_meaning": "utc_year",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "month",
+     "canonical_meaning": "utc_month",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "day",
+     "canonical_meaning": "utc_day",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      0
+     ]
+    },
+    {
+     "source_field": "hour",
+     "canonical_meaning": "utc_hour",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      24
+     ]
+    },
+    {
+     "source_field": "minute",
+     "canonical_meaning": "utc_minute",
+     "source_unit": "count",
+     "canonical_unit": "count",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      60
+     ]
+    },
+    {
+     "source_field": "second",
+     "canonical_meaning": "utc_second",
+     "source_unit": "raw",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      60
+     ]
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600000
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600000
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "epfd",
+     "canonical_meaning": "position_fix_device_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 4310001,
+    "year": 2024,
+    "month": 5,
+    "day": 1,
+    "hour": 12,
+    "minute": 0,
+    "second": 0,
+    "lon": 83859259,
+    "lat": 21247407,
+    "epfd": 1
+   }
+  },
+  {
+   "profile_id": "ais.type21_aid_to_navigation",
+   "title": "AIS message 21 aid-to-navigation report",
+   "specification": "ITU-R M.1371-5 AIS message 21 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "aid_type",
+     "canonical_meaning": "aid_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "name",
+     "canonical_meaning": "aid_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600000
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600000
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "off_position",
+     "canonical_meaning": "off_position",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 994311001,
+    "aid_type": 1,
+    "name": "EXAMPLE LIGHT",
+    "lon": 83859259,
+    "lat": 21247407,
+    "off_position": 0
+   }
+  },
+  {
+   "profile_id": "ais.type27_long_range",
+   "title": "AIS message 27 long-range broadcast",
+   "specification": "ITU-R M.1371-5 AIS message 27 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "accuracy",
+     "canonical_meaning": "position_accuracy",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.0016666666666666668,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.0016666666666666668,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      63
+     ]
+    },
+    {
+     "source_field": "course",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      511
+     ]
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 431123456,
+    "accuracy": 0,
+    "lon": 83859,
+    "lat": 21247,
+    "speed": 12,
+    "course": 285
+   }
+  },
+  {
+   "profile_id": "ais.type19_extended_class_b",
+   "title": "AIS message 19 extended class B position report",
+   "specification": "ITU-R M.1371-5 AIS message 19 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "surface",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "raw",
+     "canonical_unit": "m/s",
+     "scale": 0.0514444444,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      1023
+     ]
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600000
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600000
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "course",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      3600
+     ]
+    },
+    {
+     "source_field": "heading",
+     "canonical_meaning": "heading",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      511
+     ]
+    },
+    {
+     "source_field": "shipname",
+     "canonical_meaning": "vessel_name",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    },
+    {
+     "source_field": "shiptype",
+     "canonical_meaning": "ship_type",
+     "source_unit": "enum",
+     "canonical_unit": "enum",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 431987654,
+    "speed": 52,
+    "lon": 83859259,
+    "lat": 21247407,
+    "course": 1200,
+    "heading": 118,
+    "shipname": "EXAMPLE CRUISER",
+    "shiptype": 37
+   }
+  },
+  {
+   "profile_id": "ais.type9_sar_aircraft",
+   "title": "AIS message 9 search and rescue aircraft position report",
+   "specification": "ITU-R M.1371-5 AIS message 9 (raw integer fields as carried in !AIVDM, e.g. gpsd JSON with scaled=false)",
+   "domain": "multi_domain",
+   "wire_family": "nmea0183",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "mmsi",
+     "canonical_meaning": "mmsi",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      4095
+     ]
+    },
+    {
+     "source_field": "speed",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "knots",
+     "canonical_unit": "m/s",
+     "scale": 0.5144444444444445,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      1023
+     ]
+    },
+    {
+     "source_field": "lon",
+     "canonical_meaning": "longitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      108600000
+     ],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 1.6666666666666667e-06,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      54600000
+     ],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "course",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "raw",
+     "canonical_unit": "deg",
+     "scale": 0.1,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      3600
+     ]
+    }
+   ],
+   "golden_sample": {
+    "mmsi": 111431001,
+    "alt": 305,
+    "speed": 110,
+    "lon": 83859259,
+    "lat": 21247407,
+    "course": 2853
+   }
+  },
+  {
+   "profile_id": "signalk.navigation.position_motion",
+   "title": "Signal K navigation position and motion",
+   "specification": "Signal K v1 data model paths navigation.position, navigation.speedOverGround, navigation.courseOverGroundTrue, navigation.headingTrue",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "navigation.position.latitude",
+     "canonical_meaning": "latitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "navigation.position.longitude",
+     "canonical_meaning": "longitude",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "navigation.speedOverGround",
+     "canonical_meaning": "ground_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "navigation.courseOverGroundTrue",
+     "canonical_meaning": "course_over_ground",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "navigation.headingTrue",
+     "canonical_meaning": "heading",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "navigation.position.latitude": 35.6812362,
+    "navigation.position.longitude": 139.7671248,
+    "navigation.speedOverGround": 3.12,
+    "navigation.courseOverGroundTrue": 1.5935,
+    "navigation.headingTrue": 1.58
+   }
+  },
+  {
+   "profile_id": "signalk.navigation.attitude",
+   "title": "Signal K navigation attitude",
+   "specification": "Signal K v1 data model paths navigation.attitude",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "navigation.attitude.roll",
+     "canonical_meaning": "roll",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "navigation.attitude.pitch",
+     "canonical_meaning": "pitch",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "navigation.attitude.yaw",
+     "canonical_meaning": "yaw",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "navigation.attitude.roll": 0.021,
+    "navigation.attitude.pitch": -0.004,
+    "navigation.attitude.yaw": 1.58
+   }
+  },
+  {
+   "profile_id": "signalk.environment.wind",
+   "title": "Signal K environment wind",
+   "specification": "Signal K v1 data model paths environment.wind",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "environment.wind.speedApparent",
+     "canonical_meaning": "apparent_wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.wind.angleApparent",
+     "canonical_meaning": "apparent_wind_angle",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.wind.speedTrue",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.wind.directionTrue",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "environment.wind.speedApparent": 6.3,
+    "environment.wind.angleApparent": 0.733,
+    "environment.wind.speedTrue": 3.4,
+    "environment.wind.directionTrue": 4.381
+   }
+  },
+  {
+   "profile_id": "signalk.environment.depth",
+   "title": "Signal K environment depth",
+   "specification": "Signal K v1 data model paths environment.depth",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "environment.depth.belowTransducer",
+     "canonical_meaning": "depth_below_transducer",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.depth.belowKeel",
+     "canonical_meaning": "depth_below_keel",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.depth.surfaceToTransducer",
+     "canonical_meaning": "transducer_depth",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "environment.depth.belowTransducer": 12.4,
+    "environment.depth.belowKeel": 11.2,
+    "environment.depth.surfaceToTransducer": 0.5
+   }
+  },
+  {
+   "profile_id": "signalk.environment.outside_water",
+   "title": "Signal K environment outside and water",
+   "specification": "Signal K v1 data model paths environment.outside, environment.water",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "environment.outside.temperature",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.outside.pressure",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "environment.outside.relativeHumidity",
+     "canonical_meaning": "relative_humidity",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "environment.water.temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "environment.outside.temperature": 292.65,
+    "environment.outside.pressure": 101320,
+    "environment.outside.relativeHumidity": 0.61,
+    "environment.water.temperature": 290.35
+   }
+  },
+  {
+   "profile_id": "signalk.electrical.batteries",
+   "title": "Signal K electrical batteries",
+   "specification": "Signal K v1 data model paths electrical.batteries.<id>",
+   "domain": "multi_domain",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "electrical.batteries.house.voltage",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "V",
+     "canonical_unit": "V",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "electrical.batteries.house.current",
+     "canonical_meaning": "battery_current",
+     "source_unit": "A",
+     "canonical_unit": "A",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "electrical.batteries.house.temperature",
+     "canonical_meaning": "battery_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "electrical.batteries.house.capacity.stateOfCharge",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "electrical.batteries.house.voltage": 12.82,
+    "electrical.batteries.house.current": -3.2,
+    "electrical.batteries.house.temperature": 298.15,
+    "electrical.batteries.house.capacity.stateOfCharge": 0.78
+   }
+  },
+  {
+   "profile_id": "signalk.propulsion.engine",
+   "title": "Signal K propulsion engine",
+   "specification": "Signal K v1 data model paths propulsion.<id>",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "propulsion.port.revolutions",
+     "canonical_meaning": "engine_speed",
+     "source_unit": "Hz",
+     "canonical_unit": "Hz",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "propulsion.port.temperature",
+     "canonical_meaning": "coolant_temperature",
+     "source_unit": "K",
+     "canonical_unit": "K",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "propulsion.port.oilPressure",
+     "canonical_meaning": "oil_pressure",
+     "source_unit": "Pa",
+     "canonical_unit": "Pa",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "propulsion.port.runTime",
+     "canonical_meaning": "engine_hours",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "propulsion.port.revolutions": 30.8,
+    "propulsion.port.temperature": 358.15,
+    "propulsion.port.oilPressure": 410000,
+    "propulsion.port.runTime": 4520000
+   }
+  },
+  {
+   "profile_id": "signalk.tanks.fuel",
+   "title": "Signal K tanks fuel",
+   "specification": "Signal K v1 data model paths tanks.fuel.<id>",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "tanks.fuel.0.currentLevel",
+     "canonical_meaning": "tank_level",
+     "source_unit": "fraction",
+     "canonical_unit": "fraction",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "tanks.fuel.0.capacity",
+     "canonical_meaning": "tank_capacity",
+     "source_unit": "m^3",
+     "canonical_unit": "m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "tanks.fuel.0.currentVolume",
+     "canonical_meaning": "tank_volume",
+     "source_unit": "m^3",
+     "canonical_unit": "m^3",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "tanks.fuel.0.currentLevel": 0.75,
+    "tanks.fuel.0.capacity": 0.4,
+    "tanks.fuel.0.currentVolume": 0.3
+   }
+  },
+  {
+   "profile_id": "signalk.steering.rudder",
+   "title": "Signal K steering and rate of turn",
+   "specification": "Signal K v1 data model paths steering.rudderAngle, navigation.rateOfTurn",
+   "domain": "surface",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "timestamp",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "steering.rudderAngle",
+     "canonical_meaning": "rudder_angle",
+     "source_unit": "rad",
+     "canonical_unit": "rad",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "navigation.rateOfTurn",
+     "canonical_meaning": "rate_of_turn",
+     "source_unit": "rad/s",
+     "canonical_unit": "rad/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "steering.autopilot.state",
+     "canonical_meaning": "autopilot_state",
+     "source_unit": "text",
+     "canonical_unit": "text",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "kind": "text"
+    }
+   ],
+   "golden_sample": {
+    "timestamp": "2024-05-01T12:00:00.000Z",
+    "steering.rudderAngle": -0.0523,
+    "navigation.rateOfTurn": 0.004,
+    "steering.autopilot.state": "standby"
+   }
+  },
+  {
+   "profile_id": "noaa.ndbc.stdmet",
+   "title": "NOAA NDBC standard meteorological record",
+   "specification": "NOAA NDBC realtime2 .txt standard meteorological data columns",
+   "domain": "surface",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": null,
+   "clock_unit": "none",
+   "fields": [
+    {
+     "source_field": "WDIR",
+     "canonical_meaning": "wind_direction_from",
+     "source_unit": "deg",
+     "canonical_unit": "deg",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      999
+     ],
+     "min_valid": 0.0,
+     "max_valid": 360.0
+    },
+    {
+     "source_field": "WSPD",
+     "canonical_meaning": "wind_speed",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      99.0
+     ]
+    },
+    {
+     "source_field": "GST",
+     "canonical_meaning": "wind_gust",
+     "source_unit": "m/s",
+     "canonical_unit": "m/s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      99.0
+     ]
+    },
+    {
+     "source_field": "WVHT",
+     "canonical_meaning": "significant_wave_height",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      99.0
+     ]
+    },
+    {
+     "source_field": "DPD",
+     "canonical_meaning": "dominant_wave_period",
+     "source_unit": "s",
+     "canonical_unit": "s",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      99.0
+     ]
+    },
+    {
+     "source_field": "PRES",
+     "canonical_meaning": "barometric_pressure",
+     "source_unit": "hPa",
+     "canonical_unit": "Pa",
+     "scale": 100.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      "MM",
+      9999.0
+     ]
+    },
+    {
+     "source_field": "ATMP",
+     "canonical_meaning": "air_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      999.0
+     ]
+    },
+    {
+     "source_field": "WTMP",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      "MM",
+      999.0
+     ]
+    }
+   ],
+   "golden_sample": {
+    "WDIR": 251,
+    "WSPD": 3.4,
+    "GST": 5.1,
+    "WVHT": 1.2,
+    "DPD": 8.0,
+    "PRES": 1013.2,
+    "ATMP": 19.5,
+    "WTMP": 17.2
+   }
+  },
+  {
+   "profile_id": "mavlink.ardupilotmega.water_depth",
+   "title": "MAVLink WATER_DEPTH",
+   "specification": "MAVLink ardupilotmega.xml message WATER_DEPTH (#11038)",
+   "domain": "surface",
+   "wire_family": "mavlink",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "time_boot_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "id",
+     "canonical_meaning": "sensor_instance",
+     "source_unit": "id",
+     "canonical_unit": "id",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "healthy",
+     "canonical_meaning": "sensor_healthy",
+     "source_unit": "bool",
+     "canonical_unit": "bool",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "lat",
+     "canonical_meaning": "latitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -90.0,
+     "max_valid": 90.0
+    },
+    {
+     "source_field": "lng",
+     "canonical_meaning": "longitude",
+     "source_unit": "degE7",
+     "canonical_unit": "deg",
+     "scale": 1e-07,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": -180.0,
+     "max_valid": 180.0
+    },
+    {
+     "source_field": "alt",
+     "canonical_meaning": "altitude_msl",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "distance",
+     "canonical_meaning": "depth_below_transducer",
+     "source_unit": "m",
+     "canonical_unit": "m",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "temperature",
+     "canonical_meaning": "water_temperature",
+     "source_unit": "degC",
+     "canonical_unit": "degC",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": []
+    }
+   ],
+   "golden_sample": {
+    "time_boot_ms": 183250,
+    "id": 0,
+    "healthy": 1,
+    "lat": 354123456,
+    "lng": 1397654321,
+    "alt": 0.4,
+    "distance": 12.4,
+    "temperature": 17.2
+   }
+  }
+ ]
+}

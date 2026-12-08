@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "ultrasonic_bumper_ugv",
+  "label": "Ultrasonic Bumper Sensor Array",
+  "category": "perception",
+  "mass_g": 160,
+  "power_w": 1.5,
+  "bus_kind": "can",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Three-element ultrasonic proximity array in a rubber bumper strip for near-field obstacle and glass-wall detection on slow ground robots.",
+  "half_extents_m": [0.016, 0.0805, 0.0155],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "cone", "default_fov_deg": 60, "default_range_m": 4},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0005, 0, 0], "material": "rubber", "size_m": [0.02, 0.16, 0.03]},
+    {"op": "cyl", "pos_m": [0.0125, 0.055, 0], "material": "graphite", "radius_m": 0.008, "height_m": 0.006, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0125, 0, 0], "material": "graphite", "radius_m": 0.008, "height_m": 0.006, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.0125, -0.055, 0], "material": "graphite", "radius_m": 0.008, "height_m": 0.006, "rpy_deg": [0, -90, 0]},
+    {"op": "box", "pos_m": [-0.0125, 0, 0], "material": "pcb", "size_m": [0.006, 0.12, 0.024]}
+  ]
+}

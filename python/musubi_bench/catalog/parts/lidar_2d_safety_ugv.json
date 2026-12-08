@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_2d_safety_ugv",
+  "label": "2D Safety Laser Scanner",
+  "category": "perception",
+  "mass_g": 1300,
+  "power_w": 7,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "270-degree 2D safety laser scanner for mobile robots: protective and warning fields around a curved front window, with a yellow top cover and a rear system plug.",
+  "half_extents_m": [0.0585, 0.0505, 0.0495],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "disc", "default_fov_deg": 270, "default_range_m": 9},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.008, 0, -0.024], "material": "graphite", "size_m": [0.1, 0.1, 0.05]},
+    {"op": "cyl", "pos_m": [0.01, 0, 0.018], "material": "glass", "radius_m": 0.046, "height_m": 0.034},
+    {"op": "cyl", "pos_m": [0.01, 0, 0.042], "material": "safety_orange", "radius_m": 0.048, "height_m": 0.014},
+    {"op": "box", "pos_m": [-0.052, 0, -0.014], "material": "graphite", "size_m": [0.012, 0.05, 0.03]}
+  ]
+}

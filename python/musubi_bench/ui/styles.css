@@ -595,3 +595,41 @@ pre.brief { margin: 6px 0 0; max-height: 230px; overflow: auto; padding: 10px 11
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---------- UxV domain badges & catalog explorer (Inspect Rig) ---------- */
+.dbadge { display: inline-block; margin-right: 6px; padding: 1px 5px; border-radius: 5px; font: 700 9px/1.35 var(--mono); letter-spacing: 0.03em; vertical-align: 1px; color: var(--muted); border: 1px solid var(--line2); background: rgba(255, 255, 255, 0.04); }
+.dbadge.air { color: #9fdcff; border-color: rgba(115, 224, 255, 0.35); background: rgba(115, 224, 255, 0.08); }
+.dbadge.ground { color: #ffd08a; border-color: rgba(255, 179, 66, 0.35); background: rgba(255, 179, 66, 0.08); }
+.dbadge.surface { color: #8ff0c4; border-color: rgba(69, 222, 158, 0.35); background: rgba(69, 222, 158, 0.08); }
+.dbadge.subsurface { color: #b9b2ff; border-color: rgba(150, 140, 255, 0.38); background: rgba(150, 140, 255, 0.09); }
+.rpanel.cx { padding: 4px 6px 6px 8px; }
+.rpanel.cx::before { background: linear-gradient(180deg, var(--cyan), #968cff); }
+.cxh { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 4px; text-align: left; border-radius: 8px; }
+.cxh:hover { background: rgba(255, 255, 255, 0.04); }
+.cxh > svg { flex: none; width: 12px; height: 12px; color: var(--faint); transition: transform 0.2s var(--ease); }
+.cxh[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.cxh span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cxh b { font-size: 11.5px; font-weight: 600; color: #e8edf3; }
+.cxh em { font: normal 10.2px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cxpills { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.cxpill { height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border-radius: 11px; font: 600 10.3px/1 var(--sans); color: var(--muted); background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line2); }
+.cxpill i { font: normal 9.5px var(--mono); color: var(--faint); }
+.cxpill:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+.cxpill[aria-pressed="true"] { color: #e8edf3; border-color: rgba(115, 224, 255, 0.4); background: rgba(115, 224, 255, 0.09); }
+.cxpill[aria-pressed="true"] i { color: var(--cyan); }
+.cxbody { max-height: 260px; overflow-y: auto; padding-right: 2px; }
+.cxg + .cxg { margin-top: 6px; }
+.cxgh { padding: 2px 3px; font-size: 10.5px; color: var(--faint); }
+.cxgh i { font: normal 10px var(--mono); }
+.cxl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cxl li { border-radius: 7px; border: 1px solid transparent; }
+.cxl li.on { border-color: var(--line2); background: rgba(0, 0, 0, 0.18); }
+.cxrow { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; text-align: left; border-radius: 7px; }
+.cxrow:hover { background: rgba(255, 255, 255, 0.04); }
+.cxn { min-width: 0; display: flex; flex-direction: column; font-size: 11px; color: #dfe6ee; }
+.cxn code { font: 9.5px var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cxb { flex: none; display: flex; gap: 2px; }
+.cxb .dbadge { margin-right: 0; }
+.cxspec { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; padding: 2px 8px 7px; font-size: 10.5px; }
+.cxspec dt { color: var(--faint); }
+.cxspec dd { margin: 0; font-family: var(--mono); color: var(--muted); overflow-wrap: anywhere; }

@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "blackbox_sd_logger",
+  "label": "Serial Black-Box SD Logger",
+  "category": "compute",
+  "mass_g": 12,
+  "power_w": 0.3,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Tiny serial data logger that writes MAVLink or NMEA streams to a microSD card, with a protective shell, a protruding card slot and an activity LED.",
+  "half_extents_m": [0.017, 0.0105, 0.005],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.0015, 0, -0.0003], "material": "shell", "size_m": [0.03, 0.02, 0.008]},
+    {"op": "box", "pos_m": [-0.0015, 0, -0.0031], "material": "pcb", "size_m": [0.028, 0.018, 0.0016]},
+    {"op": "box", "pos_m": [0.014, 0, 0.0002], "material": "graphite", "size_m": [0.005, 0.011, 0.001]},
+    {"op": "cyl", "pos_m": [-0.0095, 0.005, 0.004], "material": "glow_green", "radius_m": 0.0015, "height_m": 0.0006}
+  ]
+}

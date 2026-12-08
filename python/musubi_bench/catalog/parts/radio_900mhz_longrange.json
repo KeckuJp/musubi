@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "radio_900mhz_longrange",
+  "label": "900 MHz Long-Range Telemetry Radio",
+  "category": "communications",
+  "mass_g": 72,
+  "power_w": 4,
+  "bus_kind": "uart",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "1 W frequency-hopping 900 MHz telemetry radio with diversity, in a finned aluminum case with two SMA jacks and short dipole antennas.",
+  "half_extents_m": [0.0365, 0.0205, 0.039],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.006, 0, -0.0315], "material": "alu", "size_m": [0.06, 0.04, 0.014]},
+    {"op": "box", "pos_m": [-0.006, 0, -0.0225], "material": "alu", "size_m": [0.056, 0.004, 0.004]},
+    {"op": "cyl", "pos_m": [0.028, 0.012, -0.0315], "material": "copper", "radius_m": 0.0035, "height_m": 0.008, "rpy_deg": [0, -90, 0]},
+    {"op": "cyl", "pos_m": [0.028, -0.012, -0.0315], "material": "copper", "radius_m": 0.0035, "height_m": 0.008, "rpy_deg": [0, -90, 0]},
+    {"op": "rod", "from_m": [0.032, 0.012, -0.0315], "to_m": [0.032, 0.012, 0.0385], "radius_m": 0.004, "material": "rubber"},
+    {"op": "rod", "from_m": [0.032, -0.012, -0.0315], "to_m": [0.032, -0.012, 0.0385], "radius_m": 0.004, "material": "rubber"}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "modem_lte_5g_dual",
+  "label": "Dual-SIM 5G / LTE Cellular Modem",
+  "category": "communications",
+  "mass_g": 115,
+  "power_w": 5,
+  "bus_kind": "usb",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Dual-SIM 5G and LTE modem for beyond-line-of-sight links with automatic carrier failover, two SIM trays and four internal antenna leads to two external stubs.",
+  "half_extents_m": [0.042, 0.028, 0.0345],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0015, 0, -0.026], "material": "shell", "size_m": [0.08, 0.055, 0.016]},
+    {"op": "box", "pos_m": [-0.0395, 0.012, -0.026], "material": "graphite", "size_m": [0.004, 0.016, 0.003]},
+    {"op": "box", "pos_m": [-0.0395, -0.012, -0.026], "material": "graphite", "size_m": [0.004, 0.016, 0.003]},
+    {"op": "rod", "from_m": [0.0315, 0.02, -0.018], "to_m": [0.0315, 0.02, 0.034], "radius_m": 0.005, "material": "rubber"},
+    {"op": "rod", "from_m": [0.0315, -0.02, -0.018], "to_m": [0.0315, -0.02, 0.034], "radius_m": 0.005, "material": "rubber"}
+  ]
+}

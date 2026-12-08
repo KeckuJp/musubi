@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "musubi-python"
 version = "0.1.0a1"
-description = "Read-only observation client, ocean profile codecs, 3D UxV Studio, and 17-tool MCP server"
+description = "Read-only observation client, ocean profile codecs, 3D UxV Studio, Compatibility Atlas, and 19-tool MCP server"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = []
@@ -23,3 +23,4 @@ namespaces = false
 
 [tool.setuptools.package-data]
 musubi_bench = ["ui/*", "ui/**/*", "catalog/chassis/*.json", "catalog/parts/*.json"]
+musubi_bridges = ["profile_catalog/*.json"]

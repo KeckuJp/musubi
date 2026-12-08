@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "battery_4s_5000mah",
+  "label": "4S 5000 mAh LiPo Pack",
+  "category": "power",
+  "mass_g": 520,
+  "power_w": 0,
+  "bus_kind": "power",
+  "capacity_wh": 74,
+  "ports_provided": {},
+  "description": "14.8 V 5000 mAh (74 Wh) four-cell lithium-polymer pack with a hard-shell wrap, a balance lead and a 60 A main connector.",
+  "half_extents_m": [0.083, 0.0225, 0.0175],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0135, 0, 0], "material": "graphite", "size_m": [0.138, 0.043, 0.033]},
+    {"op": "box", "pos_m": [0.0135, 0, 0], "material": "shell", "size_m": [0.06, 0.044, 0.034]},
+    {"op": "rod", "from_m": [-0.0555, 0.012, 0.01], "to_m": [-0.0765, 0.012, 0.01], "radius_m": 0.0035, "material": "copper"},
+    {"op": "box", "pos_m": [-0.0785, -0.008, 0.01], "material": "safety_orange", "size_m": [0.008, 0.016, 0.008]},
+    {"op": "rod", "from_m": [-0.0555, -0.014, -0.008], "to_m": [-0.0685, -0.014, -0.008], "radius_m": 0.002, "material": "rubber"}
+  ]
+}

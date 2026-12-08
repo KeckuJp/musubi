@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "lidar_slam_tilted",
+  "label": "Tilted Spinning SLAM LiDAR Head",
+  "category": "perception",
+  "mass_g": 1050,
+  "power_w": 14,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Mapping head with a 3D LiDAR spun on a tilted axis by a slip-ring motor, giving dome coverage for SLAM on handheld, backpack or vehicle mounts.",
+  "half_extents_m": [0.059, 0.0445, 0.0605],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "dome", "default_fov_deg": 360, "default_range_m": 100, "elevation_deg": [-45, 90]},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.0011, 0, -0.0447], "material": "anod", "size_m": [0.1, 0.08, 0.03]},
+    {"op": "cyl", "pos_m": [-0.0011, 0, -0.0217], "material": "alu", "radius_m": 0.03, "height_m": 0.02},
+    {"op": "cyl", "pos_m": [0.0049, 0, 0.0123], "material": "glass", "radius_m": 0.042, "height_m": 0.05, "rpy_deg": [0, 30, 0]},
+    {"op": "cyl", "pos_m": [0.0179, 0, 0.0343], "material": "anod", "radius_m": 0.044, "height_m": 0.008, "rpy_deg": [0, 30, 0]},
+    {"op": "cyl", "pos_m": [-0.0521, 0, -0.0447], "material": "rubber", "radius_m": 0.007, "height_m": 0.012, "rpy_deg": [0, -90, 0]}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "eth_ptp_rugged_switch",
+  "label": "Rugged 8-Port PTP Ethernet Switch",
+  "category": "compute",
+  "mass_g": 520,
+  "power_w": 6,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {"eth": 8},
+  "description": "Unmanaged-plus 8-port gigabit Ethernet switch with IEEE 1588 PTP transparent clock for sensor time sync, in a sealed aluminum body with M12 X-coded connectors and a mounting flange.",
+  "half_extents_m": [0.0655, 0.0525, 0.018],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0, 0, 0.0025], "material": "alu", "size_m": [0.11, 0.08, 0.03]},
+    {"op": "box", "pos_m": [0, 0, -0.0155], "material": "anod", "size_m": [0.13, 0.08, 0.004]},
+    {"op": "cyl", "pos_m": [-0.039, 0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [-0.013, 0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0.013, 0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0.039, 0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [-0.039, -0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [-0.013, -0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0.013, -0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]},
+    {"op": "cyl", "pos_m": [0.039, -0.046, 0.0025], "material": "rubber", "radius_m": 0.0065, "height_m": 0.012, "rpy_deg": [90, 0, 0]}
+  ]
+}

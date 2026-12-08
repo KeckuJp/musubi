@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "nvme_mission_recorder",
+  "label": "Rugged NVMe Mission Data Recorder",
+  "category": "compute",
+  "mass_g": 310,
+  "power_w": 7,
+  "bus_kind": "eth",
+  "capacity_wh": 0,
+  "ports_provided": {},
+  "description": "Removable-cartridge NVMe recorder for raw sensor logging at multi-gigabit rates, with a ribbed aluminum housing, a quarter-turn release handle and a sealed Ethernet connector.",
+  "half_extents_m": [0.0605, 0.0305, 0.015],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.002, 0, -0.002], "material": "anod", "size_m": [0.1, 0.06, 0.025]},
+    {"op": "box", "pos_m": [0.002, 0.012, 0.0125], "material": "alu", "size_m": [0.09, 0.006, 0.004]},
+    {"op": "box", "pos_m": [0.002, -0.012, 0.0125], "material": "alu", "size_m": [0.09, 0.006, 0.004]},
+    {"op": "box", "pos_m": [0.056, 0, -0.002], "material": "safety_orange", "size_m": [0.008, 0.04, 0.012]},
+    {"op": "cyl", "pos_m": [-0.054, 0, -0.002], "material": "rubber", "radius_m": 0.007, "height_m": 0.012, "rpy_deg": [0, -90, 0]}
+  ]
+}

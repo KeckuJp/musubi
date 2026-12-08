@@ -319,12 +319,34 @@ function rayHitsBox(o, d, lo, hi, tmax) {
   return true;
 }
 
-// Fixed ray bundle (axis + 3 rings x 16) through a cone; returns blocked % and the blockers.
-function coneOcclusion(origin, axis, halfDeg, range, boxes, selfId) {
+// Catalog part families (the Agent DRC classifies by the same prefixes).
+const hasPrefix = (kind, list) => list.some((x) => String(kind || '').startsWith(x));
+const SKY_KINDS = ['gnss', 'rtk_antenna', 'gnss_rtk_dualband'];
+const isSkySensor = (kind) => SKY_KINDS.includes(kind) || hasPrefix(kind, ['gnss_', 'rtk_', 'usbl_transponder']);
+const isExternalMag = (kind) => SKY_KINDS.includes(kind) || hasPrefix(kind, ['gnss_', 'rtk_', 'compass_']);
+const isScanner360 = (kind) => String(kind || '').startsWith('proximity') || String(kind || '').endsWith('_360');
+const isBoardMag = (kind) => ['flight_controller', 'fc_h7_redundant', 'imu'].includes(kind) || hasPrefix(kind, ['fc_', 'imu_', 'ins_', 'ahrs_', 'rov_navigator']);
+// 360-degree LiDAR scan band (degrees of elevation) and reach of the horizon ring.
+const RING_BAND = [-10, 25], RING_RANGE = 0.45;
+const CONE_NAME = { sky_cone: 'sky cone', horizon_ring: '360° ring' };
+export const coneName = (kind) => CONE_NAME[kind] || 'FOV';
+
+// Fixed ray bundle (axis + 3 rings x 16) through a cone, or an azimuth x elevation grid around a
+// 360-degree LiDAR's scan band; returns blocked % and the blockers.
+function coneOcclusion(origin, axis, halfDeg, range, boxes, selfId, ringBand = null) {
   const ref = Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
   const u = unit(cross(ref, axis)), w = cross(axis, u);
-  const rays = [axis];
-  for (let ring = 1; ring <= 3; ring++) {
+  const rays = ringBand ? [] : [axis];
+  if (ringBand) {
+    for (let j = 0; j < 4; j++) {
+      const el = ((ringBand[0] + ((ringBand[1] - ringBand[0]) * (j + 0.5)) / 4) * Math.PI) / 180;
+      for (let i = 0; i < 32; i++) {
+        const a = (i / 32) * Math.PI * 2, c = Math.cos(el);
+        rays.push(unit([0, 1, 2].map((k) => axis[k] * Math.sin(el) + u[k] * Math.cos(a) * c + w[k] * Math.sin(a) * c)));
+      }
+    }
+  }
+  for (let ring = 1; ring <= (ringBand ? 0 : 3); ring++) {
     const th = (halfDeg * ring * Math.PI) / (3 * 180);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
@@ -352,13 +374,14 @@ function estimateCones(boxes) {
     const sv = def?.sensor_volume?.kind || null;
     const fov = num(p.fov_deg) ? p.fov_deg : num(def?.sensor_volume?.default_fov_deg) ? def.sensor_volume.default_fov_deg : null;
     let spec = null;
-    if (p.kind === 'gnss' || p.kind === 'rtk_antenna' || p.kind === 'gnss_rtk_dualband') spec = { kind: 'sky_cone', off: [0, 0, half[2]], ax: [0, 0, 1], half: 65, range: 0.35 };
+    if (isSkySensor(p.kind)) spec = { kind: 'sky_cone', off: [0, 0, half[2]], ax: [0, 0, 1], half: 65, range: 0.35 };
     else if (p.kind === 'optical_flow' || sv === 'downward_beam') spec = { kind: 'downward_cone', off: [0, 0, -half[2]], ax: [0, 0, -1], half: (fov ?? 42) / 2, range: 0.3 };
+    else if (isScanner360(p.kind) || (def?.category === 'perception' && (sv === 'dome' || sv === 'disc' || (fov ?? 0) >= 180))) spec = { kind: 'horizon_ring', off: [0, 0, half[2] * 0.5], ax: [0, 0, 1], half: 90 - RING_BAND[0], range: RING_RANGE, band: RING_BAND };
     else if (sv === 'frustum' || sv === 'cone') spec = { kind: 'frustum', off: [half[0], 0, 0], ax: [1, 0, 0], half: Math.min((fov ?? 60) / 2, 45), range: 0.35 };
     if (!spec) continue;
     const R = rpyMatrix(p.mount_rpy_deg || [0, 0, 0]);
     const origin = add(m, xformDir(R, spec.off)), axis = unit(xformDir(R, spec.ax));
-    const occ = coneOcclusion(origin, axis, spec.half, spec.range, boxes, p.part_id);
+    const occ = coneOcclusion(origin, axis, spec.half, spec.range, boxes, p.part_id, spec.band || null);
     out.push({
       part_id: p.part_id, kind: spec.kind, origin, axis, half: spec.half, range: spec.range,
       status: occ.pct > 15 ? 'fail' : occ.pct > 0 ? 'warn' : 'pass', occlusion: occ.pct, occluders: occ.who,
@@ -374,8 +397,8 @@ const isHighCurrent = (b) => {
 
 // Active magnetometers (external GNSS mags, else the FC / IMU) vs the nearest high-current box.
 function estimateKeepouts(boxes) {
-  const ext = boxes.filter((b) => b.p.kind === 'gnss' || b.p.kind === 'rtk_antenna' || b.p.kind === 'gnss_rtk_dualband');
-  const mags = count(ext) ? ext : boxes.filter((b) => b.p.kind === 'flight_controller' || b.p.kind === 'fc_h7_redundant' || b.p.kind === 'imu');
+  const ext = boxes.filter((b) => isExternalMag(b.p.kind));
+  const mags = count(ext) ? ext : boxes.filter((b) => isBoardMag(b.p.kind));
   const src = boxes.filter(isHighCurrent);
   const out = [];
   for (const g of mags) {
@@ -402,7 +425,7 @@ function estimateRule(d, cones, keepouts, label) {
     const bad = cones.filter((c) => c.status !== 'pass').sort((a, b) => b.occlusion - a.occlusion);
     if (!count(bad)) return { status: 'pass', detail: `${count(cones)} sky / FOV cone${count(cones) === 1 ? '' : 's'} clear of every mounted part.` };
     const c = bad[0];
-    return { status: worst(bad.map((x) => x.status)), detail: `${label(c.part_id)} ${c.kind === 'sky_cone' ? 'sky cone' : 'FOV'} ${fmt(c.occlusion, 1)}% occluded by ${c.occluders.map(label).join(', ')}.` };
+    return { status: worst(bad.map((x) => x.status)), detail: `${label(c.part_id)} ${coneName(c.kind)} ${fmt(c.occlusion, 1)}% occluded by ${c.occluders.map(label).join(', ')}.` };
   }
   if (!count(keepouts)) return { status: 'pass', detail: 'No magnetometer near a modeled high-current part.' };
   const k = keepouts.slice().sort((a, b) => a.measuredMm - b.measuredMm)[0];
@@ -861,8 +884,102 @@ export function drcPanelHtml(drc, o = {}) {
   </section>`;
 }
 
+// ---------- UxV domains & catalog explorer ----------
+// Vehicle domains as catalog `domain` values, with the badge a preset chip or catalog row shows.
+export const VEHICLE_DOMAINS = [
+  { id: 'air', badge: 'UAV', label: 'Air UAV' }, { id: 'ground', badge: 'UGV', label: 'Ground UGV' },
+  { id: 'surface', badge: 'USV', label: 'Surface USV' }, { id: 'subsurface', badge: 'UUV', label: 'Subsurface UUV' },
+];
+const DOMAIN_IDS = VEHICLE_DOMAINS.map((d) => d.id);
+// A crisp UAV / UGV / USV / UUV badge (unknown badges render nothing).
+export function domainBadge(badge) {
+  const d = VEHICLE_DOMAINS.find((x) => x.badge === badge || x.id === badge);
+  return d ? `<span class="dbadge ${d.id}" title="${esc(d.label)}">${d.badge}</span>` : '';
+}
+
+// Domains a part serves: its declared `domains` / `domain`, else the family it belongs to.
+export function partDomains(slug, def = null) {
+  const declared = Array.isArray(def?.domains) ? def.domains : typeof def?.domain === 'string' ? [def.domain] : null;
+  if (declared) {
+    const kept = declared.filter((d) => DOMAIN_IDS.includes(d));
+    if (count(kept)) return kept;
+  }
+  const k = String(slug || '');
+  if (/(^|_)(subsea|rov|auv|tether|depth_pressure)(_|$)/.test(k)) return ['subsurface'];
+  if (/^(sonar|dvl|usbl|echosounder|hydrophone|thruster|ctd_|svp_|do_dissolved|turbidity_|acoustic_modem)/.test(k)) return ['surface', 'subsurface'];
+  if (/(^|_)(ais|usv)(_|$)/.test(k)) return ['surface'];
+  if (/(^|_)(gnss|rtk)(_|$)/.test(k)) return ['air', 'ground', 'surface'];
+  if (/(^|_)(rotor|prop|esc|airspeed|pitot|wing|optical_flow)(_|$)/.test(k)) return ['air'];
+  if (/(^|_)(ugv|wheel|track|bumper)(_|$)/.test(k)) return ['ground'];
+  return DOMAIN_IDS.slice();
+}
+
+// Catalog rows grouped for the explorer: chassis by their `domain`, parts by `partDomains`.
+export function catalogView(catalog, domain = 'all') {
+  const want = DOMAIN_IDS.includes(domain) ? domain : 'all';
+  const cdefs = catalog?.chassis_defs && typeof catalog.chassis_defs === 'object' ? catalog.chassis_defs : {};
+  const pdefs = catalog?.part_defs && typeof catalog.part_defs === 'object' ? catalog.part_defs : {};
+  const chassis = Object.keys(cdefs).sort().map((slug) => {
+    const d = cdefs[slug] || {};
+    return { type: 'chassis', slug, label: String(d.label || slug), domains: DOMAIN_IDS.includes(d.domain) ? [d.domain] : [], def: d };
+  });
+  const parts = Object.keys(pdefs).sort().map((slug) => {
+    const d = pdefs[slug] || {};
+    return { type: 'part', slug, label: String(d.label || slug), domains: partDomains(slug, d), def: d };
+  });
+  const keep = (r) => want === 'all' || r.domains.includes(want);
+  const tally = (id) => ({ chassis: count(chassis.filter((r) => id === 'all' || r.domains.includes(id))), parts: count(parts.filter((r) => id === 'all' || r.domains.includes(id))) });
+  return {
+    domain: want, chassis: chassis.filter(keep), parts: parts.filter(keep),
+    pills: [{ id: 'all', label: 'All', ...tally('all') }, ...VEHICLE_DOMAINS.map((d) => ({ id: d.id, label: d.label, badge: d.badge, ...tally(d.id) }))],
+  };
+}
+
+// Spec lines for one catalog row: mass, bus, power, sensor FOV / range, ports, span and lift.
+export function catalogSpecs(row) {
+  const d = row?.def || {};
+  const out = [];
+  const add = (k, v) => { if (v !== null && v !== undefined && v !== '') out.push([k, String(v)]); };
+  add('Domain', row?.domains?.map((x) => VEHICLE_DOMAINS.find((u) => u.id === x)?.badge || x).join(' · '));
+  if (row?.type === 'chassis') {
+    add('Span', num(d.default_span_m) ? `${fmt(d.default_span_m, 2)} m` : null);
+    add('Empty mass', num(d.empty_mass_g) ? `${fmt(d.empty_mass_g, 0)} g` : null);
+    add('Max thrust', num(d.max_thrust_g) && d.max_thrust_g > 0 ? `${fmt(d.max_thrust_g, 0)} g` : 'no vertical lift');
+    add('Rotors', Array.isArray(d.rotors) ? count(d.rotors) : null);
+  } else {
+    add('Mass', num(d.mass_g) ? `${fmt(d.mass_g, 0)} g` : null);
+    add('Bus', d.bus_kind || 'none');
+    add('Power', num(d.power_w) ? `${fmt(d.power_w, 1)} W` : null);
+    const sv = d.sensor_volume;
+    if (sv && typeof sv === 'object') add('Sensor', `${String(sv.kind || '')}${num(sv.default_fov_deg) ? ` · FOV ${fmt(sv.default_fov_deg, 0)}°` : ''}${num(sv.default_range_m) ? ` · ${fmt(sv.default_range_m, 2)} m` : ''}`);
+    const ports = d.ports_provided && typeof d.ports_provided === 'object' ? Object.entries(d.ports_provided).filter(([, n]) => num(n) && n > 0) : [];
+    if (count(ports)) add('Ports', ports.map(([b, n]) => `${b}×${n}`).join(' '));
+    add('Category', d.category);
+  }
+  return out;
+}
+
+// o: { open, domain, sel } — sel is 'chassis:<slug>' or 'part:<slug>'. A collapsed drawer is one row.
+export function catalogExplorerHtml(catalog, o = {}) {
+  const v = catalogView(catalog, o.domain);
+  const all = v.pills[0];
+  const head = `<button type="button" class="cxh" data-cat-open="1" aria-expanded="${o.open ? 'true' : 'false'}">${ICON.chev}<span><b>UxV Catalog Explorer</b><em>${all.chassis} chassis · ${all.parts} parts · 4 domains</em></span></button>`;
+  if (!o.open) return `<section class="rpanel cx" aria-label="UxV Catalog Explorer">${head}</section>`;
+  const pills = `<div class="cxpills" role="group" aria-label="Filter catalog by domain">${v.pills.map((x) =>
+    `<button type="button" class="cxpill" data-cat-domain="${esc(x.id)}" aria-pressed="${v.domain === x.id ? 'true' : 'false'}" title="${x.chassis} chassis · ${x.parts} parts">${esc(x.label)}<i>${x.chassis}/${x.parts}</i></button>`).join('')}</div>`;
+  const row = (r) => {
+    const key = `${r.type}:${r.slug}`;
+    const on = o.sel === key;
+    const badges = r.domains.length === DOMAIN_IDS.length ? '<span class="dbadge any">ANY</span>' : r.domains.map((d) => domainBadge(d)).join('');
+    const spec = on ? `<dl class="cxspec">${catalogSpecs(r).map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join('')}</dl>` : '';
+    return `<li class="${on ? 'on' : ''}"><button type="button" class="cxrow" data-cat-item="${esc(key)}" aria-expanded="${on ? 'true' : 'false'}"><span class="cxn">${esc(r.label)}<code>${esc(r.slug)}</code></span><span class="cxb">${badges}</span></button>${spec}</li>`;
+  };
+  const group = (title, rows) => `<div class="cxg"><div class="cxgh">${title} <i>${count(rows)}</i></div>${count(rows) ? `<ul class="cxl">${rows.map(row).join('')}</ul>` : '<p class="muted">None for this domain.</p>'}</div>`;
+  return `<section class="rpanel cx open" aria-label="UxV Catalog Explorer">${head}${pills}<div class="cxbody">${group('Chassis', v.chassis)}${group('Parts', v.parts)}</div></section>`;
+}
+
 // Zero-authoring import: rebuild the 3D rig from a .params backup, or from the file just audited.
-// `presets` ({id, label, filename, tone, expect, title}) add 1-click sample backups below it.
+// `presets` ({id, label, filename, tone, expect, title, domain}) add 1-click sample backups below it.
 export function reconstructHtml(lastParam = '', presets = []) {
   const last = typeof lastParam === 'string' && lastParam.trim() ? lastParam.trim() : '';
   const rows = Array.isArray(presets) ? presets.filter((x) => x && typeof x.id === 'string' && typeof x.label === 'string') : [];
@@ -871,7 +988,7 @@ export function reconstructHtml(lastParam = '', presets = []) {
       <button type="button" class="hbtn" data-act="reconstructPick" title="Rebuild chassis, board rotation, GNSS lever arms, UART ports and geofence from a QGC .params or Mission Planner .param backup">${ICON.ghost}<span>Reconstruct 3D Rig from .params</span></button>
       ${last ? `<button type="button" class="hbtn" data-act="reconstructLast" title="Rebuild the 3D rig from ${esc(last)}">${ICON.ghost}<span>Reconstruct 3D Rig from ${esc(clip(last, 26))}</span></button>` : ''}
       ${rows.length ? `<div class="qpresets" role="group" aria-label="1-click parameter presets"><span class="qph">1-click presets</span>${rows.map((x) =>
-        `<button type="button" class="qpreset ${tone(x)}" data-preset="${esc(x.id)}" title="${esc(x.title || x.label)}"><b>${esc(x.label)}</b><small>${esc(x.filename || '')}${x.expect ? ' · ' + esc(x.expect) : ''}</small></button>`).join('')}</div>` : ''}
+        `<button type="button" class="qpreset ${tone(x)}" data-preset="${esc(x.id)}" title="${esc(x.title || x.label)}"><b>${domainBadge(x.domain)}${esc(x.label)}</b><small>${esc(x.filename || '')}${x.expect ? ' · ' + esc(x.expect) : ''}</small></button>`).join('')}</div>` : ''}
     </div>`;
 }
 
