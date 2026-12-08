@@ -2,8 +2,8 @@
   "schemaVersion": "musubi.sbom.source/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "inventoryDigest": "sha256:41f4afeb2ed3b405ccb45e6cad1504e54c91c33ec32196360ac60fc96d6a603d",
-    "inventoryFileCount": 1696,
+    "inventoryDigest": "sha256:339f5af737e35be7f603246876f95903617d7bb39095e0055af6ba8a887c15d8",
+    "inventoryFileCount": 1697,
     "inventoryCoveragePolicy": "NON_GENERATED_ALLOWLISTED_SOURCE_FILES_EXCLUDING_BOTH_SBOMS_AND_BOTH_METADATA_MANIFESTS",
     "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
     "excludedPaths": [
@@ -92,8 +92,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "sha256:e6009eaccd97c82c0629d9aa1a5f24216c19df3428fc57923cb034c477e1b86b",
-      "bytes": 15097,
+      "sha256": "sha256:fabf84664ff7db8a32d13b2bb2ae1d5cf10420f4181c9f07687aff8102d95ffd",
+      "bytes": 7398,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -2072,26 +2072,32 @@
     },
     {
       "path": "docs/media/hero-studio-loop.gif",
-      "sha256": "sha256:aa6b3c0108e2109f75635c216c60fa635627a2867d86b75b4b6f5d332d376e8b",
-      "bytes": 979993,
+      "sha256": "sha256:844b5f10371a87c14134df24b2d5596450e6158a5b4e130526392207db87cc0c",
+      "bytes": 1566625,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "docs/media/musubi-banner.png",
+      "sha256": "sha256:eed3331b977d1be2935954486a3ec104e7378a4eedda6b11eb1b51cd8b9898e2",
+      "bytes": 406348,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "docs/media/studio-build-prearm.png",
-      "sha256": "sha256:3dfbaf4dbf8bf875e996a1a4e0c305bf7cf1cbf83696d48db23489bb1269c9a3",
-      "bytes": 733365,
+      "sha256": "sha256:9a2305db61ea65fda678da873765ce69f82e2719de9380a12a30aba215657c56",
+      "bytes": 422290,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "docs/media/studio-flight-replay.png",
-      "sha256": "sha256:15f3916882b17146572c51814f082a2c7e6ff46cfb2de6ae5c2d5a65d4c465ab",
-      "bytes": 286924,
+      "sha256": "sha256:3cdde7e9076d885687af565330bddce41daf271bdb90d65e978d35499569b37b",
+      "bytes": 424997,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "docs/media/studio-vtol-asset.png",
-      "sha256": "sha256:5913338e13fea6e71dd6175679a6b6368fd809f69fc074d8c9950df1b960a45c",
-      "bytes": 273642,
+      "sha256": "sha256:281b3833255d5f38ab34624a6f1e80867c85ecb734d5281439230fcce467f720",
+      "bytes": 385041,
       "spdxLicenseId": "Apache-2.0"
     },
     {
