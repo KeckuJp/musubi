@@ -74,9 +74,14 @@ def part(part_id, kind, xyz, rpy=(0, 0, 0), **overrides):
     return row | overrides
 
 
+RIG_OPTIONAL = ("buoyancy_center_xyz_m", "net_buoyancy_n", "displaced_volume_l", "target_depth_m", "can_terminated")
+PART_OPTIONAL = ("max_depth_m", "enclosure", "supply_voltage_v", "nominal_voltage_v", "bec_limit_a",
+                 "voltage_range_v", "can_terminated")
+
+
 def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
     fields(obj, ("rig_id", "name", "chassis", "chassis_span_m", "updated_at_ms",
-                 "authored_by", "safety_cage", "parts", "revision_num", "parent_rig_id", "budget"))
+                 "authored_by", "safety_cage", "parts", "revision_num", "parent_rig_id", "budget", *RIG_OPTIONAL))
     definitions = catalog(studio_dir) if asset_catalog is None else asset_catalog
     chassis = member(obj.get("chassis"), definitions["chassis"])
     chassis_def = definitions["chassis_defs"][chassis]
@@ -91,10 +96,25 @@ def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
     for p in raw:
         row = part("", "", (0, 0, 0))
         overrides = ("mass_g", "power_w", "capacity_wh")
-        row.update(fields(p, (*row, *overrides)))
+        row.update(fields(p, (*row, *overrides, *PART_OPTIONAL)))
         for key in overrides:
             if key in p:
                 number(p[key], 0)
+        for key in ("max_depth_m", "supply_voltage_v", "nominal_voltage_v"):
+            if key in p and p[key] is not None:
+                row[key] = number(p[key], 0)
+        if "bec_limit_a" in p and p["bec_limit_a"] is not None:
+            row["bec_limit_a"] = number(p["bec_limit_a"], 1e-6)
+        if "enclosure" in p and p["enclosure"] is not None:
+            row["enclosure"] = label(p["enclosure"])
+        if "voltage_range_v" in p and p["voltage_range_v"] is not None:
+            low, high = vector(p["voltage_range_v"], 2)
+            if low < 0 or low > high:
+                raise ValueError("invalid voltage_range_v bounds")
+            row["voltage_range_v"] = [low, high]
+        if "can_terminated" in p and p["can_terminated"] is not None:
+            if type(p["can_terminated"]) is not bool:
+                raise ValueError("can_terminated must be a boolean")
         pid = ident(row["part_id"])
         if pid in ids:
             raise ValueError(f"duplicate part_id {pid}")
@@ -130,6 +150,17 @@ def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
                 chassis=chassis, chassis_span_m=number(obj.get("chassis_span_m", chassis_def["default_span_m"]), .001),
                 authored_by=label(obj.get("authored_by", "mcp")), updated_at_ms=number(obj.get("updated_at_ms", now_ms()), 0),
                 safety_cage=cage, parts=mounted)
+    if "buoyancy_center_xyz_m" in obj and obj["buoyancy_center_xyz_m"] is not None:
+        rig["buoyancy_center_xyz_m"] = vector(obj["buoyancy_center_xyz_m"])
+    if "net_buoyancy_n" in obj and obj["net_buoyancy_n"] is not None:
+        rig["net_buoyancy_n"] = number(obj["net_buoyancy_n"])
+    for key in ("displaced_volume_l", "target_depth_m"):
+        if key in obj and obj[key] is not None:
+            rig[key] = number(obj[key], 0)
+    if "can_terminated" in obj and obj["can_terminated"] is not None:
+        if type(obj["can_terminated"]) is not bool:
+            raise ValueError("can_terminated must be a boolean")
+        rig["can_terminated"] = obj["can_terminated"]
     rig["budget"] = compute_budget(rig, definitions)
     return rig
 

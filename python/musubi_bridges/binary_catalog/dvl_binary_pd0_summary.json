@@ -1,0 +1,455 @@
+{
+ "schema": "musubi.binary-catalog/1",
+ "pack": "dvl_binary_pd0_summary",
+ "description": "Teledyne RDI PD0 ensemble summary for DVLs and ADCPs: header, fixed leader, variable leader (attitude, depth, temperature) and bottom-track range / beam velocity.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "schema": "musubi.binary-frame-profile/1",
+   "name": "rdi_pd0_ensemble_summary",
+   "domain": "subsurface",
+   "bus": "uart_binary",
+   "protocol": "rdi_pd0",
+   "endian": "little",
+   "sync_hex": "7F7F",
+   "frame_len": {
+    "length_field": {
+     "offset": 2,
+     "type": "u16",
+     "endian": "little",
+     "adjust": 2
+    },
+    "min_frame_len": 8,
+    "max_frame_len": 4096
+   },
+   "checksum": {
+    "kind": "sum16",
+    "start_offset": 0,
+    "end_offset": -2,
+    "crc_offset": -2,
+    "crc_endian": "little"
+   },
+   "description": "PD0 ensembles located by the 0x7F7F header and the ensemble byte count; data types are found through the header offset table by their IDs (fixed leader 0x0000, variable leader 0x0080, bottom track 0x0600).",
+   "source_basis": "Teledyne RDI PD0 output format (WorkHorse / Explorer / Pathfinder manuals): little-endian fields, ensemble checksum = byte sum modulo 65536 of everything before it (sum16 kind), bottom-track velocity -32768 = bad, range 0 = no detection.",
+   "evidence_tier": "declarative_conformance",
+   "notes": [
+    "Water-profile cell arrays (velocity, correlation, echo intensity, percent good) are summarized, not decoded.",
+    "Ensembles longer than 4096 bytes are rejected as invalid_length."
+   ],
+   "fields": [
+    {
+     "name": "ensemble_bytes",
+     "offset": 2,
+     "type": "u16",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": "byte"
+    },
+    {
+     "name": "data_type_count",
+     "offset": 5,
+     "type": "u8",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": null
+    },
+    {
+     "name": "beam_count",
+     "offset": 8,
+     "type": "u8",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": null,
+     "valid_range": [
+      1,
+      8
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 0
+     }
+    },
+    {
+     "name": "cell_count",
+     "offset": 9,
+     "type": "u8",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": null,
+     "valid_range": [
+      1,
+      255
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 0
+     }
+    },
+    {
+     "name": "pings_per_ensemble",
+     "offset": 10,
+     "type": "u16",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": null,
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 0
+     }
+    },
+    {
+     "name": "depth_cell_length",
+     "offset": 12,
+     "type": "u16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "m",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 0
+     }
+    },
+    {
+     "name": "ensemble_number",
+     "offset": 2,
+     "type": "u16",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": null,
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "speed_of_sound",
+     "offset": 14,
+     "type": "u16",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": "m/s",
+     "valid_range": [
+      1400,
+      1600
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "transducer_depth",
+     "offset": 16,
+     "type": "u16",
+     "scale": 0.1,
+     "offset_val": 0,
+     "unit": "m",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "heading",
+     "offset": 18,
+     "type": "u16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "deg",
+     "valid_range": [
+      0,
+      360
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "pitch",
+     "offset": 20,
+     "type": "i16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "deg",
+     "valid_range": [
+      -90,
+      90
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "roll",
+     "offset": 22,
+     "type": "i16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "deg",
+     "valid_range": [
+      -180,
+      180
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "salinity",
+     "offset": 24,
+     "type": "u16",
+     "scale": 1,
+     "offset_val": 0,
+     "unit": "ppt",
+     "valid_range": [
+      0,
+      40
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "temperature",
+     "offset": 26,
+     "type": "i16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "degC",
+     "valid_range": [
+      -5,
+      40
+     ],
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 128
+     }
+    },
+    {
+     "name": "bt_range_beam1",
+     "offset": 16,
+     "type": "u16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "m",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      0
+     ]
+    },
+    {
+     "name": "bt_range_beam2",
+     "offset": 18,
+     "type": "u16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "m",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      0
+     ]
+    },
+    {
+     "name": "bt_range_beam3",
+     "offset": 20,
+     "type": "u16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "m",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      0
+     ]
+    },
+    {
+     "name": "bt_range_beam4",
+     "offset": 22,
+     "type": "u16",
+     "scale": 0.01,
+     "offset_val": 0,
+     "unit": "m",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      0
+     ]
+    },
+    {
+     "name": "bt_velocity_beam1",
+     "offset": 24,
+     "type": "i16",
+     "scale": 0.001,
+     "offset_val": 0,
+     "unit": "m/s",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      -32768
+     ]
+    },
+    {
+     "name": "bt_velocity_beam2",
+     "offset": 26,
+     "type": "i16",
+     "scale": 0.001,
+     "offset_val": 0,
+     "unit": "m/s",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      -32768
+     ]
+    },
+    {
+     "name": "bt_velocity_beam3",
+     "offset": 28,
+     "type": "i16",
+     "scale": 0.001,
+     "offset_val": 0,
+     "unit": "m/s",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      -32768
+     ]
+    },
+    {
+     "name": "bt_velocity_beam4",
+     "offset": 30,
+     "type": "i16",
+     "scale": 0.001,
+     "offset_val": 0,
+     "unit": "m/s",
+     "anchor": {
+      "kind": "offset_table",
+      "count_offset": 5,
+      "count_type": "u8",
+      "table_offset": 6,
+      "entry_type": "u16",
+      "id_type": "u16",
+      "id_value": 1536
+     },
+     "na_raw": [
+      -32768
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -42,7 +42,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 19)
+        self.assertEqual(len(listing["result"]["tools"]), 23)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -494,12 +494,15 @@ class AtlasToolTest(unittest.TestCase):
     def test_query_atlas_counts_filters_and_bounds(self):
         result = self.success("query_atlas", limit=5)
         declarative = result["declarative_profile_count"]
+        binary_count = result["binary_profile_count"]
         self.assertGreaterEqual(declarative, 325)
+        self.assertEqual(binary_count, 6)
         # The temporary checkout carries no converter scripts, so nothing is indexed as verified.
         self.assertEqual(result["checkout_converter_count"], 0)
         self.assertEqual(result["counts"]["by_evidence_tier"],
-                         {"verified_converter": 0, "declarative_conformance": declarative, "vendor_gated_kit_ready": 5})
-        self.assertEqual(result["total"], declarative + 5)
+                         {"verified_converter": 0, "declarative_conformance": declarative + 4,
+                          "vendor_gated_kit_ready": 5 + 2})
+        self.assertEqual(result["total"], declarative + 5 + binary_count)
         self.assertEqual(sum(result["counts"]["by_domain"].values()), result["total"])
         self.assertEqual(len(result["entries"]), 5)
         nmea = self.success("query_atlas", wire_family="nmea0183", domain="surface", limit=500)
@@ -508,7 +511,7 @@ class AtlasToolTest(unittest.TestCase):
         found = self.success("query_atlas", query="global_position_int")
         self.assertIn("mavlink.common.global_position_int", [e["id"] for e in found["entries"]])
         kits = self.success("query_atlas", evidence_tier="vendor_gated_kit_ready")
-        self.assertEqual(kits["matched_count"], 5)
+        self.assertEqual(kits["matched_count"], 7)
         for args in (dict(limit=0), dict(limit=1001), dict(limit=True), dict(domain="space"), dict(wire_family="x"),
                      dict(evidence_tier="certified"), dict(filename="a.csv"), dict(sample_text=""),
                      dict(unknown=1)):
@@ -562,7 +565,10 @@ class AtlasToolTest(unittest.TestCase):
     def test_capabilities_and_real_checkout_index(self):
         caps = self.success("list_capabilities")
         self.assertGreaterEqual(caps["declarative_profile_count"], 325)
+        self.assertEqual(caps["binary_profile_count"], 6)
         self.assertEqual(caps["atlas"], "python/musubi_bridges/atlas.py")
+        self.assertEqual(caps["binary_bus"], "python/musubi_bridges/binary_bus.py")
+        self.assertEqual(caps["field_triage"], "python/musubi_bench/field_triage.py")
         session = server.Session(ROOT)
         for msg in handshake()[:2]:
             session.handle(msg)
@@ -572,6 +578,131 @@ class AtlasToolTest(unittest.TestCase):
         self.assertGreaterEqual(atlas_view["checkout_converter_count"], 160)
         self.assertGreaterEqual(atlas_view["total"], 550)
         self.assertTrue(all(e["source"].startswith("scripts/") for e in atlas_view["entries"]))
+
+    def test_phase11_field_triage_binary_urdf_and_sitl_tools(self):
+        self.session.studio_dir = self.root / "p11-studio"
+        # 1. musubi_triage_field_log: internal default vs redacted opt-in + file boundary checks
+        tok = "Bearer " + "eyJhbGciOiJIUzI1NiJ9.secretPayloadToken12345"
+        candump = f"(1700000001.250000) can0 19F80199#DEADBEEF11223344\n# auth={tok}\n"
+        internal = self.success("triage_field_log", sample_text=candump, source_name="ugv_bench.candump")
+        self.assertEqual(internal["privacy_mode"], "internal")
+        self.assertTrue(internal["credentials_clean"])
+        self.assertEqual(internal["egress_packets_sent"], 0)
+        self.assertIn("DEADBEEF11223344", internal["issue_markdown"])
+        self.assertNotIn("secretPayloadToken12345", internal["issue_markdown"])
+        self.assertEqual(internal["routing"]["owner"], "未定")
+
+        redacted = self.success("triage_field_log", sample_text=candump, privacy_mode="redacted",
+                                bench_context="onboard_bench")
+        self.assertEqual(redacted["privacy_mode"], "redacted")
+        self.assertTrue(redacted["zero_leak_clean"])
+        self.assertNotIn("DEADBEEF11223344", redacted["issue_markdown"])
+        self.assertEqual(redacted["routing"]["target"], "onboard_bench_tracker")
+
+        (self.root / "capture.candump").write_text("(1700000002.000000) can0 123#1122\n", encoding="utf-8")
+        from_path = self.success("triage_field_log", path="capture.candump")
+        self.assertEqual(from_path["source_name"], "capture.candump")
+        for bad in (dict(), dict(path="capture.candump", sample_text="x"), dict(path="../capture.candump"),
+                    dict(path=str(self.root / "capture.candump")), dict(sample_text="x", privacy_mode="public")):
+            self.rejected("triage_field_log", **bad)
+
+        # 2. musubi_synthesize_binary_profile: C struct + DBC + command-shaped refusal
+        c_src = ("struct EnvPacket {\n"
+                 "  uint16_t sync_word;\n"
+                 "  int16_t temp_c_x100;\n"
+                 "  uint16_t depth_mm;\n"
+                 "  uint16_t crc16;\n"
+                 "};\n")
+        bs = self.success("synthesize_binary_profile", c_struct_text=c_src, name="subsea_env", domain="subsurface")
+        self.assertFalse(bs["refused"])
+        self.assertTrue(bs["conformance"]["passed"])
+        self.assertEqual(bs["egress_packets_sent"], 0)
+        cmd_dbc = 'BO_ 512 ActuatorCommand: 8 ECU\n SG_ set_throttle : 0|16@1+ (1,0) [0|1000] "" Vector__XXX\n'
+        quarantined_dbc = self.success("synthesize_binary_profile", dbc_text=cmd_dbc, name="bad_act")
+        self.assertFalse(quarantined_dbc["conformance"]["passed"])
+        writable_spec = json.dumps({"bus": "uart_binary", "writable": True, "frame_len": 4,
+                                    "fields": [{"name": "v", "type": "u16", "offset": 0}]})
+        refused = self.success("synthesize_binary_profile", spec_json=writable_spec, name="bad_write")
+        self.assertEqual(refused["refused"], "forbidden_command_frame")
+        for bad in (dict(), dict(dbc_text="BO_ 1 A: 8 X", c_struct_text=c_src),
+                    dict(spec_json='["not_an_object"]'), dict(c_struct_text=c_src, sample_hex_frames_json='{"a":1}'),
+                    dict(spec_json='{"x": NaN}')):
+            self.rejected("synthesize_binary_profile", **bad)
+
+        # 3. musubi_import_urdf: inline + checkout file + custom mesh + studio persistence + XXE/symlink refusal
+        meshes = self.root / "meshes"
+        meshes.mkdir()
+        stl = ("solid box\n"
+               "facet normal 0 0 -1\nouter loop\nvertex -0.04 -0.03 -0.02\nvertex 0.04 0.03 -0.02\nvertex 0.04 -0.03 -0.02\nendloop\nendfacet\n"
+               "facet normal 0 0 -1\nouter loop\nvertex -0.04 -0.03 -0.02\nvertex -0.04 0.03 -0.02\nvertex 0.04 0.03 -0.02\nendloop\nendfacet\n"
+               "facet normal 0 0 1\nouter loop\nvertex -0.04 -0.03 0.02\nvertex 0.04 -0.03 0.02\nvertex 0.04 0.03 0.02\nendloop\nendfacet\n"
+               "facet normal 0 0 1\nouter loop\nvertex -0.04 -0.03 0.02\nvertex 0.04 0.03 0.02\nvertex -0.04 0.03 0.02\nendloop\nendfacet\n"
+               "endsolid box\n")
+        (meshes / "lidar_pod.stl").write_text(stl, encoding="utf-8")
+        urdf = ('<robot name="rover_one">'
+                '<link name="base_link"/>'
+                '<link name="wheel_fl"/><link name="wheel_fr"/><link name="wheel_rl"/><link name="wheel_rr"/>'
+                '<link name="fc_link"/>'
+                '<link name="lidar_top"><visual><geometry><mesh filename="package://pkg/lidar_pod.stl"/></geometry></visual></link>'
+                '<joint name="w1" type="continuous"><parent link="base_link"/><child link="wheel_fl"/><origin xyz="0.2 0.15 0"/></joint>'
+                '<joint name="w2" type="continuous"><parent link="base_link"/><child link="wheel_fr"/><origin xyz="0.2 -0.15 0"/></joint>'
+                '<joint name="w3" type="continuous"><parent link="base_link"/><child link="wheel_rl"/><origin xyz="-0.2 0.15 0"/></joint>'
+                '<joint name="w4" type="continuous"><parent link="base_link"/><child link="wheel_rr"/><origin xyz="-0.2 -0.15 0"/></joint>'
+                '<joint name="j_fc" type="fixed"><parent link="base_link"/><child link="fc_link"/><origin xyz="0 0 0.08"/></joint>'
+                '<joint name="j_lidar" type="fixed"><parent link="base_link"/><child link="lidar_top"/><origin xyz="0.1 0 0.22"/></joint>'
+                '</robot>')
+        (self.root / "rover.urdf").write_text(urdf, encoding="utf-8")
+        imported = self.success("import_urdf", path="rover.urdf", mesh_root="meshes", save_in_studio=True)
+        self.assertEqual((imported["domain"], imported["saved_in_studio"]), ("ground", True))
+        self.assertIsNotNone(imported["run_id"])
+        self.assertEqual(self.success("inspect_run", run_id=imported["run_id"])["rig"]["rig_id"], imported["rig_id"])
+        outside = self.root.parent / "outside_meshes"
+        outside.mkdir(exist_ok=True)
+        (self.root / "sym_meshes").symlink_to(outside, target_is_directory=True)
+        for bad in (dict(), dict(urdf_text=urdf, path="rover.urdf"), dict(path="../rover.urdf"),
+                    dict(path="rover.urdf", mesh_root="sym_meshes"),
+                    dict(urdf_text='<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><robot name="x"/>')):
+            self.rejected("import_urdf", **bad)
+
+        # 4. musubi_run_sitl_check: single verification + fault injection + revision comparison
+        sitl = self.success("run_sitl_check", run_id=sample_id(1), duration_s=12.0,
+                            faults_json=json.dumps([{"kind": "gnss_dropout", "start_s": 3.0, "end_s": 5.0}]))
+        self.assertEqual((sitl["domain"], sitl["egress_bytes"]), ("air", 0))
+        self.assertIn("score_0_100", sitl)
+        bad_rig = self.success("inspect_run", run_id=sample_id(1))["rig"]
+        good_rig = json.loads(json.dumps(bad_rig))
+        batt = next(p for p in bad_rig["parts"] if p["part_id"] == "battery")
+        batt["mount_xyz_m"] = [-0.11, 0.10, 0.10]
+        (self.root / "bad_rig.json").write_text(json.dumps(bad_rig), encoding="utf-8")
+        (self.root / "good_rig.json").write_text(json.dumps(good_rig), encoding="utf-8")
+        compared = self.success("run_sitl_check", rig_path="bad_rig.json", compare_rig_path="good_rig.json",
+                                duration_s=15.0)
+        self.assertEqual(compared["verdict"], "IMPROVED")
+        self.assertIn("DRC_MAG_KEEPOUT", compared["resolved_drc_codes"])
+        for bad in (dict(run_id=sample_id(1), rig_path="good_rig.json"),
+                    dict(compare_run_id=sample_id(1), compare_rig_path="good_rig.json"),
+                    dict(duration_s=0.1), dict(faults_json='{"not":"a list"}'),
+                    dict(rig_path="../good_rig.json")):
+            self.rejected("run_sitl_check", **bad)
+
+        # 5. CLI smoke for --field-triage, --import-urdf, --import-mesh, --sitl-verify
+        from musubi_bench import cli as bench_cli
+        out_md = self.root / "triage.md"
+        self.assertEqual(bench_cli.main(["--field-triage", str(self.root / "capture.candump"), "--out", str(out_md)]), 0)
+        self.assertIn("発見サマリー", out_md.read_text(encoding="utf-8"))
+        out_mesh = self.root / "mesh_part.json"
+        self.assertEqual(bench_cli.main(["--import-mesh", str(meshes / "lidar_pod.stl"),
+                                         "--mesh-slug", "custom_pod", "--out", str(out_mesh)]), 0)
+        self.assertEqual(json.loads(out_mesh.read_text(encoding="utf-8"))["schema"], "musubi.uxv.part/1")
+        out_urdf = self.root / "urdf_report.json"
+        self.assertEqual(bench_cli.main(["--import-urdf", str(self.root / "rover.urdf"), "--mesh-root", str(meshes),
+                                         "--json", "--out", str(out_urdf)]), 0)
+        self.assertEqual(json.loads(out_urdf.read_text(encoding="utf-8"))["schema"], "musubi.uxv.urdf-import/1")
+        out_sitl = self.root / "sitl_cmp.json"
+        self.assertEqual(bench_cli.main(["--sitl-verify", str(self.root / "bad_rig.json"),
+                                         "--compare-rig", str(self.root / "good_rig.json"),
+                                         "--duration", "12", "--json", "--out", str(out_sitl)]), 0)
+        self.assertEqual(json.loads(out_sitl.read_text(encoding="utf-8"))["verdict"], "IMPROVED")
 
 
 class PublicSurfaceTest(unittest.TestCase):

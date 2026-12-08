@@ -575,6 +575,33 @@ def discover_checkout_converters(repo_root=None):
 # ---------------------------------------------------------------- atlas queries
 
 @lru_cache(maxsize=1)
+def _binary_entries():
+    try:
+        from .binary_bus import load_builtin_binary_profiles
+        profiles = load_builtin_binary_profiles()
+    except (ImportError, ValueError):
+        return ()
+    entries = []
+    for p in profiles:
+        domain = "multi_domain" if p.get("domain") == "multi" else p["domain"]
+        tier = "declarative_conformance" if p.get("evidence_tier") == "declarative_conformance" else "vendor_gated_kit_ready"
+        proto = p.get("protocol", "")
+        bus = p.get("bus", "")
+        if proto == "nmea2000":
+            family = "nmea2000_can"
+        elif bus in ("dronecan", "can_raw"):
+            family = "dronecan_dbc"
+        else:
+            family = "binary_frame"
+        fields = [f["name"] for f in p.get("fields", ()) if isinstance(f, dict) and "name" in f]
+        entries.append({"id": "binary." + p["name"], "title": f"{proto} ({p['name']})",
+                        "summary": p.get("description", ""), "domain": domain,
+                        "wire_family": family, "evidence_tier": tier,
+                        "source": "binary_catalog/" + p["name"], "bus": bus, "fields": fields})
+    return tuple(entries)
+
+
+@lru_cache(maxsize=1)
 def _profile_entries():
     entries = []
     for pack, ids in pack_index().items():
@@ -588,6 +615,7 @@ def _profile_entries():
         entries.append({"id": pid, "title": title, "summary": summary, "domain": "multi_domain",
                         "wire_family": family, "evidence_tier": "vendor_gated_kit_ready",
                         "source": "musubi_synthesize_profile"})
+    entries.extend(_binary_entries())
     return tuple(entries)
 
 
@@ -612,6 +640,7 @@ def query_atlas(*, domain=None, wire_family=None, evidence_tier=None, query=None
                        for t in tokens)]
     return {"schema": "musubi.compatibility_atlas/v1", "total": len(everything),
             "declarative_profile_count": len(load_declarative_profiles()),
+            "binary_profile_count": len(_binary_entries()),
             "checkout_converter_count": len(converters), "checkout_discovery": info,
             "counts": {"by_domain": _counts(everything, "domain", DOMAINS),
                        "by_evidence_tier": _counts(everything, "evidence_tier", EVIDENCE_TIERS),
@@ -661,7 +690,8 @@ def identify_and_decode(sample_text, *, filename="", repo_root=None, top=5):
     if candidates and candidates[0]["score"] >= MATCH_THRESHOLD:
         result["decoded"] = decode_with_profile(candidates[0]["profile_id"], sample_text)
     else:
-        result["next_step"] = "No confident open-spec match; draft a profile with musubi_synthesize_profile."
+        result["next_step"] = ("No confident open-spec match; draft a profile with musubi_synthesize_profile "
+                               "(or musubi_synthesize_binary_profile for CAN .dbc and binary frames).")
     stem_tokens = {t for t in re.split(r"[_\W]+", Path(filename or "").stem.lower()) if len(t) >= 4}
     if stem_tokens and repo_root is not None:
         converters, _ = discover_checkout_converters(repo_root)

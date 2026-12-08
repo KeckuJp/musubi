@@ -34,7 +34,7 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 
 ## Tools
 
-The server lists 19 tools.
+The server lists 23 tools.
 
 | Tool | Inputs and result |
 |---|---|
@@ -57,6 +57,10 @@ The server lists 19 tools.
 | `musubi_analyze_flight_log` | Supply a relative capture `path` under the checkout or Studio directory (32 MiB maximum). The tool reads the checkout first. It saves the decoded replay against the current rig and returns its verdict, events and optional iteration diff. Use `bind_current_rig: false` for standalone inspection or `baseline_run_id` for comparison. |
 | `musubi_query_atlas` | Filters the [compatibility atlas](compatibility-atlas.md) by optional `domain`, `wire_family`, `evidence_tier` and free-text `query`, returning up to `limit` entries (1 to 1000, default 50) with counts by domain, tier and wire family. Add `sample_text` (up to 1 MiB of CSV, TSV, JSONL or NMEA 0183) and an optional `filename` to rank candidate profiles. When the best candidate scores 0.6 or more, the result includes its decoded observation batch with present, blank and non-finite fields and the batch MARK. Otherwise it points to `musubi_synthesize_profile`. |
 | `musubi_synthesize_profile` | Supply `sample_text` (CSV, TSV, JSONL or `KEY=value` lines, up to 1 MiB, first 200 rows inspected) with an optional `name` and `domain`. Returns a draft declarative profile, recorded `PROFILE.json` and `MEANINGS.json` text, per-column inference and a five-check conformance self-test. Units come only from explicit tokens in column names. A column such as `ch1` stays untyped and is flagged for human unit confirmation. The draft is never saved or applied. |
+| `musubi_triage_field_log` | Supply a checkout- or Studio-relative `path` (up to 32 MiB) or inline `sample_text` (up to 1 MiB) from a field capture, `.params`/`.param`, CAN dump or telemetry snippet. Detects unmapped IDs/fields, clock pathologies, framing/CRC errors, non-finite numbers and embedded physical DRC findings, and returns ready-to-file GitHub Issue Markdown (`issue_markdown`) with all individual owner fields defaulted to `未定`. `privacy_mode` defaults to `"internal"` (masks credentials/secrets while keeping diagnostic hex, IDs and values); set `"redacted"` for full zero-leak public OSS redaction. |
+| `musubi_synthesize_binary_profile` | Supply exactly one of `dbc_text` (Vector `.dbc`), `c_struct_text` (C struct layout) or `spec_json` (`musubi.binary-frame-profile/1` layout), optional `sample_hex_frames_json`, `name`, `domain` and `endian`. Returns a read-only binary/CAN profile draft and a five-check binary conformance report; command-shaped or writable definitions are refused. |
+| `musubi_import_urdf` | Supply `urdf_text` or a checkout-relative `.urdf`/`.xml` `path`, optional checkout-relative `mesh_root` (for STL, OBJ or glTF/GLB meshes), `chassis_override` and `save_in_studio`. Composes the kinematic chain in body FLU, runs the six-rule ERC/DRC, verifies URDF export round-trip consistency, and optionally saves the rig in Studio. |
+| `musubi_run_sitl_check` | Runs the deterministic 4-domain headless SITL closed-loop trajectory and fault-injection verification harness (`egress=0`) on the active run, a selected `run_id`, a checkout-relative `rig_path` or inline `param_text`, with optional `duration_s`, `faults_json` and `seed`. Add `compare_run_id` or `compare_rig_path` to compare two rig revisions quantitatively (`IMPROVED`, `REGRESSED`, `UNCHANGED`). |
 
 Select a shared directory with `--studio-dir` or `MUSUBI_STUDIO_DIR`. Place local definitions in its `catalog/chassis` and `catalog/parts` subdirectories. By default, scaffolding writes to the package catalog in a full checkout or to the root catalog in a standalone checkout. [Build a UxV asset](build-a-uxv-asset.md) · [QGroundControl and Mission Planner workflow](qgc-workflow.md)
 

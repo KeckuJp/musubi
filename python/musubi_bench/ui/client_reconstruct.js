@@ -331,6 +331,14 @@ export function normalizeRig(obj, catalog) {
     chassis_span_m: obj.chassis_span_m ?? def.default_span_m, authored_by: obj.authored_by ?? 'mcp',
     updated_at_ms: obj.updated_at_ms ?? Date.now(), safety_cage: cage, parts,
   };
+  if (obj.buoyancy_center_xyz_m !== undefined && obj.buoyancy_center_xyz_m !== null) rig.buoyancy_center_xyz_m = vector(obj.buoyancy_center_xyz_m);
+  for (const k of ['net_buoyancy_n', 'displaced_volume_l', 'target_depth_m']) {
+    if (obj[k] !== undefined && obj[k] !== null) { need(isNum(obj[k]), `invalid ${k}`); rig[k] = obj[k]; }
+  }
+  if (obj.can_terminated !== undefined && obj.can_terminated !== null) {
+    need(typeof obj.can_terminated === 'boolean', 'can_terminated must be a boolean');
+    rig.can_terminated = obj.can_terminated;
+  }
   rig.budget = computeBudget(rig, catalog);
   return rig;
 }
@@ -1368,7 +1376,328 @@ function clearanceRule(rig, catalog, events) {
   }];
 }
 
-function balanceRule(rig, budget, events) {
+// Hydrostatics (surface / subsurface): buoyant primitives displace 3x their volume weight, everything else 1x.
+const BUOYANT_MATERIALS = ['buoyancy_yellow', 'hull', 'shell'];
+const BUOYANT_WEIGHT = 3, DENSE_WEIGHT = 1;
+const METACENTRIC_WARN_MM = 10;
+const SEAWATER_KG_M3 = 1025, GRAVITY_MPS2 = 9.80665;
+const TRIM_WARN_N = [-25, 40], TRIM_ERROR_N = [-50, 60];
+// Open-air sensors that cannot be submerged unless fitted in a pressure housing.
+const OPEN_AIR_KINDS = ['optical_flow', 'lidar_2d_safety_ugv', 'gas_methane_laser_sensor'];
+const OPEN_AIR_PREFIXES = ['airspeed_pitot'];
+const DEPTH_SLUG = /depth_pressure_([0-9]+)bar/;
+// Ground vehicles: static rollover threshold and wheel / track contact plane.
+const TIPOVER_ERROR_DEG = 20, TIPOVER_WARN_DEG = 26;
+const GROUND_TOLERANCE_M = 1e-4;
+// Electrical: 5 V logic rails, flight-controller BEC budget and CAN termination.
+const LOGIC_KINDS = ['flight_controller', 'optical_flow', 'rangefinder_laser'];
+const LOGIC_PREFIXES = ['fc_', 'gnss', 'rtk_', 'compass_', 'imu', 'uwb_', 'rc_elrs'];
+const LOGIC_RANGE_V = [4.5, 5.5], WIDE_RANGE_V = [4.5, 60];
+const RAIL_VOLTS = /(?<![a-z0-9.])([0-9]+(?:\.[0-9]+)?)v([0-9])?(?![a-z0-9])/;
+const VOLT_NUMBER = /^[0-9]+(?:\.[0-9]+)?$/;
+const PACK_VOLTS = /^([0-9]+(?:\.[0-9]+)?) V\b/;
+const DATA_SCHEMES = ['uart', 'serial', 'i2c', 'spi', 'can', 'usb'];
+const BEC_BUSES = ['uart', 'i2c', 'can', 'spi', 'usb'];
+const BEC_VOLTS = 5, BEC_LIMIT_A = 3, BEC_WARN_A = 2.2;
+const BEC_HINT = 'Insert a 5 V BEC / step-down regulator between the HV rail and the 5 V logic device.';
+const given = (v) => v !== null && v !== undefined;
+
+// (volume m^3, centre) of one catalog primitive; null for shapes that displace no modeled volume.
+function primitiveVolume(prim) {
+  const op = prim.op;
+  let volume, center = prim.pos_m;
+  if (op === 'box') {
+    const size = prim.size_m;
+    volume = size[0] * size[1] * size[2];
+  } else if (op === 'cyl') {
+    volume = Math.PI * prim.radius_m * prim.radius_m * prim.height_m;
+  } else if (op === 'sphere') {
+    const r = prim.radius_m;
+    volume = 4 / 3 * Math.PI * r * r * r;
+  } else if (op === 'cone') {
+    const a = prim.r0_m, b = prim.r1_m;
+    volume = Math.PI * prim.height_m * (a * a + a * b + b * b) / 3;
+  } else if (op === 'rod') {
+    const start = prim.from_m, end = prim.to_m;
+    const d = [0, 1, 2].map((i) => end[i] - start[i]);
+    const length = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    volume = Math.PI * prim.radius_m * prim.radius_m * length;
+    center = [0, 1, 2].map((i) => (start[i] + end[i]) / 2);
+  } else {
+    return null;
+  }
+  return [volume, center];
+}
+
+// Center of buoyancy (FLU, m) and its source: explicit rig / chassis value, else the weighted centroid.
+function buoyancyCenter(rig, chassisDef, catalog) {
+  for (const source of [rig, chassisDef]) {
+    const explicit = source.buoyancy_center_xyz_m;
+    if (given(explicit)) return [explicit.map(Number), 'explicit'];
+  }
+  const scale = rig.chassis_span_m / chassisDef.default_span_m;
+  let total = 0;
+  const moment = [0, 0, 0];
+  const placed = (chassisDef.primitives || []).map((prim) => [prim, null]);
+  for (const p of rig.parts) for (const prim of catalog.part_defs[p.kind].primitives || []) placed.push([prim, p]);
+  for (const [prim, p] of placed) {
+    const shape = primitiveVolume(prim);
+    if (shape === null) continue;
+    const [volume, center] = shape;
+    let weight = volume * (BUOYANT_MATERIALS.includes(prim.material) ? BUOYANT_WEIGHT : DENSE_WEIGHT);
+    let point;
+    if (p === null) {
+      weight = weight * scale * scale * scale;
+      point = center.map((c) => c * scale);
+    } else {
+      const rows = rotationRows(p.mount_rpy_deg);
+      point = [0, 1, 2].map((i) => rows[i][0] * center[0] + rows[i][1] * center[1] + rows[i][2] * center[2] + p.mount_xyz_m[i]);
+    }
+    total += weight;
+    for (let i = 0; i < 3; i++) moment[i] += weight * point[i];
+  }
+  if (total <= 0) return [[0, 0, 0], 'derived'];
+  return [moment.map((m) => m / total), 'derived'];
+}
+
+// Mission depth (m, positive down) from the rig or the cage floor, else null.
+function targetDepth(rig) {
+  if (given(rig.target_depth_m)) return Number(rig.target_depth_m);
+  const floor = rig.safety_cage.bounds_m.z[0];
+  return floor < 0 ? Math.abs(Number(floor)) + 0 : null;
+}
+
+const openAirPart = (p) => (OPEN_AIR_KINDS.includes(p.kind) || startsWithAny(p.kind, OPEN_AIR_PREFIXES)) && p.enclosure !== 'pressure_housing';
+
+// Rated depth (m) of a mounted part: explicit, from a `depth_pressure_<N>bar` slug, 0 for open-air, or null.
+function partMaxDepth(p, catalog) {
+  for (const source of [p, catalog.part_defs[p.kind]]) {
+    if (given(source.max_depth_m)) return Number(source.max_depth_m);
+  }
+  const match = DEPTH_SLUG.exec(p.kind);
+  if (match) return Number(match[1]) * 10;
+  return openAirPart(p) ? 0 : null;
+}
+
+function hydrostaticChecks(rig, catalog, budget, chassisDef, metrics) {
+  const found = [];
+  const [cb, source] = buoyancyCenter(rig, chassisDef, catalog);
+  Object.assign(metrics, { cb_xyz_m: cb.map(r4), cb_source: source });
+  if (chassisDef.domain !== 'subsurface') return found;
+  const dz = r1((cb[2] - budget.cog_xyz_m[2]) * 1000);
+  metrics.metacentric_dz_mm = dz;
+  if (dz < 0) {
+    found.push(violation('mass_cog_thrust', 'DRC_BUOYANCY_INVERTED', 'error', null, null, 'Center of buoyancy below center of gravity',
+      `Center of buoyancy sits ${pyG(-dz)} mm below the center of gravity; the vehicle rolls inverted when submerged.`,
+      'Move dense parts (batteries, housings) lower or add buoyancy foam above the CoG.', { metacentric_dz_mm: dz }));
+  } else if (dz < METACENTRIC_WARN_MM && source === 'explicit') {
+    // A derived centroid cannot see internal ballast, so only a stated CB is held to the righting margin.
+    found.push(violation('mass_cog_thrust', 'DRC_BUOYANCY_MARGIN_LOW', 'warn', null, null, 'Low righting margin (CB - CG)',
+      `Center of buoyancy is only ${pyG(dz)} mm above the center of gravity (margin ${pyG(METACENTRIC_WARN_MM)} mm).`,
+      'Lower heavy parts or raise buoyancy to widen the CB - CG separation.', { metacentric_dz_mm: dz }));
+  }
+  let net = given(rig.net_buoyancy_n) ? rig.net_buoyancy_n : null;
+  if (net === null && given(rig.displaced_volume_l)) {
+    net = Number(rig.displaced_volume_l) / 1000 * SEAWATER_KG_M3 * GRAVITY_MPS2 - budget.total_mass_g / 1000 * GRAVITY_MPS2;
+  }
+  if (net !== null) {
+    net = r1(net);
+    metrics.net_buoyancy_n = net;
+    const [low, high] = TRIM_WARN_N;
+    if (net < low || net > high) {
+      const [hardLow, hardHigh] = TRIM_ERROR_N;
+      const severity = net < hardLow || net > hardHigh ? 'error' : 'warn';
+      found.push(violation('mass_cog_thrust', 'DRC_BUOYANCY_TRIM', severity, null, null, 'Submerged buoyancy out of trim',
+        `Net buoyancy ${pyG(net)} N: the vehicle ${net < 0 ? 'sinks' : 'floats'} outside the ${pyG(low)} to ${pyG(high)} N trim band the thrusters and ballast can hold.`,
+        'Add or remove trim weight / foam until net buoyancy is slightly positive.', { net_buoyancy_n: net }));
+    }
+  }
+  const depth = targetDepth(rig);
+  metrics.target_depth_m = depth;
+  for (const p of rig.parts) {
+    const rated = partMaxDepth(p, catalog);
+    if (rated === null) continue;
+    if (rated === 0 && openAirPart(p)) {
+      found.push(violation('mass_cog_thrust', 'DRC_DEPTH_RATING_EXCEEDED', 'error', p.part_id, null, 'Open-air sensor on a submerged hull',
+        `${p.part_id} (${p.kind}) is an unsealed open-air sensor mounted on the submerged ${rig.chassis} hull.`,
+        'Remove the open-air sensor or fit a pressure-rated subsea equivalent.', { target_depth_m: depth, rated_depth_m: rated }));
+    } else if (depth !== null && rated < depth) {
+      found.push(violation('mass_cog_thrust', 'DRC_DEPTH_RATING_EXCEEDED', 'error', p.part_id, null, 'Part depth rating exceeded',
+        `${p.part_id} is rated to ${pyG(rated)} m but the mission reaches ${pyG(depth)} m.`,
+        'Fit a part rated below the mission depth or raise the cage floor.', { target_depth_m: depth, rated_depth_m: rated }));
+    }
+  }
+  return found;
+}
+
+function groundChecks(rig, catalog, budget, chassisDef, metrics) {
+  const found = [];
+  const bounds = chassisDef.bounds_m;
+  const scale = rig.chassis_span_m / chassisDef.default_span_m;
+  const groundZ = bounds[0][2];
+  const halfTrack = (bounds[1][1] - bounds[0][1]) / 2 * scale;
+  const height = Math.max(budget.cog_xyz_m[2] - groundZ, 0.01);
+  const ssf = pyRound(halfTrack / height, 3);
+  const tipover = r1(Math.atan(halfTrack / height) * (180 / Math.PI));
+  Object.assign(metrics, { ssf, tipover_angle_deg: tipover });
+  if (tipover < TIPOVER_WARN_DEG) {
+    found.push(violation('mass_cog_thrust', 'DRC_UGV_ROLLOVER_RISK', tipover < TIPOVER_ERROR_DEG ? 'error' : 'warn', null, null, 'Static rollover risk',
+      `Static stability factor ${pyG(ssf)} gives a ${pyG(tipover)} deg tip-over angle (margin ${pyG(TIPOVER_WARN_DEG)} deg).`,
+      'Lower heavy parts or widen the track to raise the tip-over angle.', { ssf, tipover_angle_deg: tipover }));
+  }
+  for (const p of rig.parts) {
+    const bottom = aabb(p, catalog)[0][2];
+    if (bottom < groundZ - GROUND_TOLERANCE_M) {
+      const mm = r1((groundZ - bottom) * 1000);
+      found.push(violation('mass_cog_thrust', 'DRC_GROUND_CLEARANCE', 'error', p.part_id, null, 'Part below the ground contact plane',
+        `${p.part_id} protrudes ${pyG(mm)} mm below the wheel / track ground contact plane.`,
+        'Raise the mount above the ground plane or move it inside the chassis.', { protrusion_mm: mm }));
+    }
+  }
+  return found;
+}
+
+// (scheme, endpoint, query fields) of a wiring URI, lower-cased.
+function bindingParts(binding) {
+  const text = (binding || '').toLowerCase();
+  const at = text.indexOf('://');
+  if (at < 0) return [null, text, {}];
+  const rest = text.slice(at + 3);
+  const q = rest.indexOf('?');
+  const fields = Object.create(null);
+  for (const pair of (q < 0 ? '' : rest.slice(q + 1)).split('&')) {
+    const eq = pair.indexOf('=');
+    const key = eq < 0 ? pair : pair.slice(0, eq);
+    if (key) fields[key] = eq < 0 ? '' : pair.slice(eq + 1);
+  }
+  return [text.slice(0, at), q < 0 ? rest : rest.slice(0, q), fields];
+}
+
+// Rail voltage named by a binding (`power://24v`, `power://3v3`, `?v=24`, `?voltage=48`), or null.
+function bindingVoltage(binding) {
+  const [scheme, endpoint, fields] = bindingParts(binding);
+  for (const key of ['v', 'voltage']) {
+    const value = hasOwn(fields, key) ? fields[key] : null;
+    if (value !== null && VOLT_NUMBER.test(value)) return Number(value);
+  }
+  if (scheme === 'power' || scheme === 'smbus') {
+    const match = RAIL_VOLTS.exec(endpoint);
+    if (match) return Number(match[1]) + (match[2] !== undefined ? Number(match[2]) / 10 : 0);
+  }
+  return null;
+}
+
+const isBattery = (p) => p.kind.startsWith('battery');
+
+// Nominal pack voltage: explicit `nominal_voltage_v`, else the leading `<N> V` of the catalog description.
+function packVoltage(p, catalog) {
+  const row = catalog.part_defs[p.kind];
+  for (const source of [p, row]) if (given(source.nominal_voltage_v)) return Number(source.nominal_voltage_v);
+  const match = PACK_VOLTS.exec(row.description || '');
+  return match ? Number(match[1]) : null;
+}
+
+const isLogicLevel = (p) => LOGIC_KINDS.includes(p.kind) || startsWithAny(p.kind, LOGIC_PREFIXES);
+
+function voltageRange(p, catalog) {
+  for (const source of [p, catalog.part_defs[p.kind]]) {
+    if (given(source.voltage_range_v)) return [Number(source.voltage_range_v[0]), Number(source.voltage_range_v[1])];
+  }
+  return isLogicLevel(p) ? LOGIC_RANGE_V : WIDE_RANGE_V;
+}
+
+function voltageViolation(consumer, supplier, supply, [low, high], partId, other) {
+  const hint = supply > high && high <= LOGIC_RANGE_V[1] ? BEC_HINT : `Feed ${consumer} from a rail inside its rated ${pyG(low)}-${pyG(high)} V input.`;
+  return violation('bus_port_conflict', 'DRC_VOLTAGE_MISMATCH', 'error', partId, other, 'Supply voltage outside the rated input',
+    `${supplier} feeds ${pyG(supply)} V into ${consumer}, rated ${pyG(low)}-${pyG(high)} V.`, hint, { supply_v: supply, max_rated_v: high });
+}
+
+function voltageChecks(rig, catalog) {
+  const found = [];
+  const byId = new Map(rig.parts.map((p) => [p.part_id, p]));
+  for (const p of rig.parts) {
+    const host = byId.get(p.connected_to) ?? null;
+    if (isBattery(p)) {
+      if (host === null) continue;
+      const scheme = bindingParts(p.binding)[0];
+      let supply = bindingVoltage(p.binding);
+      if (supply === null && DATA_SCHEMES.includes(scheme)) supply = packVoltage(p, catalog);
+      if (supply === null) continue;
+      const rated = voltageRange(host, catalog);
+      if (supply < rated[0] || supply > rated[1]) found.push(voltageViolation(host.part_id, p.part_id, supply, rated, p.part_id, host.part_id));
+      continue;
+    }
+    const supply = given(p.supply_voltage_v) ? Number(p.supply_voltage_v) : bindingVoltage(p.binding);
+    if (supply === null) continue;
+    const rated = voltageRange(p, catalog);
+    if (supply < rated[0] || supply > rated[1]) {
+      found.push(voltageViolation(p.part_id, p.connected_to || 'The supply rail', supply, rated, p.part_id, p.connected_to ?? null));
+    }
+  }
+  return found;
+}
+
+// Batteries, ESCs, PDBs, power-bus loads and port-providing hosts bring their own supply.
+function selfPowered(p, catalog) {
+  const row = catalog.part_defs[p.kind];
+  return isBattery(p) || p.kind.includes('esc') || p.kind.includes('pdb') || row.bus_kind === 'power' || Object.keys(row.ports_provided).length > 0;
+}
+
+function peripheralBus(p, catalog) {
+  const scheme = bindingParts(p.binding)[0] || '';
+  const bus = { serial: 'uart', smbus: 'power' }[scheme] || scheme;
+  return BUSES.includes(bus) ? bus : catalog.part_defs[p.kind].bus_kind;
+}
+
+function becChecks(rig, catalog) {
+  const found = [];
+  let worst = 0;
+  for (const host of rig.parts) {
+    if (!(isFcOrImu(host) && Object.keys(catalog.part_defs[host.kind].ports_provided).length)) continue;
+    let load = 0, count = 0;
+    for (const p of rig.parts) {
+      if (p.connected_to !== host.part_id || selfPowered(p, catalog)) continue;
+      if (!BEC_BUSES.includes(peripheralBus(p, catalog))) continue;
+      load += p.power_w ?? catalog.part_defs[p.kind].power_w;
+      count += 1;
+    }
+    const current = pyRound(load / BEC_VOLTS, 2);
+    worst = Math.max(worst, current);
+    let limit = given(host.bec_limit_a) ? host.bec_limit_a : catalog.part_defs[host.kind].bec_limit_a;
+    limit = given(limit) ? Number(limit) : BEC_LIMIT_A;
+    if (current > limit || current > BEC_WARN_A) {
+      const watts = pyRound(load, 2);
+      const over = current > limit;
+      found.push(violation('bus_port_conflict', 'DRC_BEC_OVERCURRENT', over ? 'error' : 'warn', host.part_id, null,
+        over ? 'Flight-controller 5 V BEC overloaded' : 'Flight-controller 5 V BEC near its limit',
+        `${host.part_id} powers ${count} peripheral(s) at ${pyG(watts)} W from its 5 V BEC: ${pyG(current)} A against a ${pyG(limit)} A limit (margin ${pyG(BEC_WARN_A)} A).`,
+        'Power heavy peripherals from a separate 5 V BEC or the PDB instead of the flight-controller rail.', { bec_current_a: current, bec_limit_a: limit }));
+    }
+  }
+  return [found, worst];
+}
+
+function canChecks(rig) {
+  const found = [];
+  const onCan = rig.parts.filter((p) => bindingParts(p.binding)[0] === 'can');
+  if (onCan.length < 2) return found;
+  const hint = 'Multi-drop CAN bus has termination disabled; fit 120-ohm terminators at both bus ends.';
+  if (rig.can_terminated === false) {
+    found.push(violation('bus_port_conflict', 'DRC_CAN_TERMINATION', 'warn', null, null, 'CAN bus termination disabled',
+      `${onCan.length} CAN nodes share a bus with termination disabled.`, hint, { can_node_count: onCan.length }));
+    return found;
+  }
+  const hosts = new Set(onCan.map((p) => p.connected_to));
+  for (const p of rig.parts) {
+    if (hosts.has(p.part_id) && p.can_terminated === false) {
+      found.push(violation('bus_port_conflict', 'DRC_CAN_TERMINATION', 'warn', p.part_id, null, 'CAN bus termination disabled',
+        `${p.part_id} hosts a ${onCan.length}-node CAN bus with termination disabled.`, hint, { can_node_count: onCan.length }));
+    }
+  }
+  return found;
+}
+
+function balanceRule(rig, catalog, budget, events) {
   const found = [];
   for (const e of events) {
     if (e.kind === 'THRUST_SHORTFALL') found.push(violation('mass_cog_thrust', 'DRC_THRUST_MARGIN', e.severity, null, null, 'Low hover thrust margin', e.detail, e.fix_hint));
@@ -1380,7 +1709,12 @@ function balanceRule(rig, budget, events) {
     cog_offset_mm: r1(budget.cog_offset_xy_m * 1000), cog_limit_mm: r1(budget.cog_limit_m * 1000),
   };
   const margin = ratio === null ? 'no vertical lift' : `thrust/weight ${pyFixed(ratio, 2)}`;
-  return [found, `Total ${pyG(metrics.total_mass_g)} g, ${margin}, CoG XY offset ${pyG(metrics.cog_offset_mm)} mm within ${pyG(metrics.cog_limit_mm)} mm.`, metrics];
+  const detail = `Total ${pyG(metrics.total_mass_g)} g, ${margin}, CoG XY offset ${pyG(metrics.cog_offset_mm)} mm within ${pyG(metrics.cog_limit_mm)} mm.`;
+  const chassisDef = catalog.chassis_defs[rig.chassis];
+  const domain = chassisDef.domain;
+  if (domain === 'surface' || domain === 'subsurface') found.push(...hydrostaticChecks(rig, catalog, budget, chassisDef, metrics));
+  else if (domain === 'ground') found.push(...groundChecks(rig, catalog, budget, chassisDef, metrics));
+  return [found, detail, metrics];
 }
 
 function portsRule(rig, catalog, events) {
@@ -1399,8 +1733,11 @@ function portsRule(rig, catalog, events) {
       code === 'DRC_PORT_EXHAUSTED' ? 'Host bus capacity exceeded' : 'Port or address collision', c.detail,
       'Move one device to a free port, address or bus.', { conflict_kind: c.kind }));
   }
+  found.push(...voltageChecks(rig, catalog));
+  const [bec, maxBec] = becChecks(rig, catalog);
+  found.push(...bec, ...canChecks(rig));
   return [found, 'Wiring fits host ports with no UART, I2C or URI collision.', {
-    conflict_count: conflicts.length, unwired_count: found.filter((v) => v.code === 'DRC_UNWIRED_SENSOR').length,
+    conflict_count: conflicts.length, unwired_count: found.filter((v) => v.code === 'DRC_UNWIRED_SENSOR').length, max_bec_current_a: maxBec,
   }];
 }
 
@@ -1576,7 +1913,7 @@ function keepoutRule(rig, catalog) {
 export function runDrc(rig, catalog, audit = null, leverArms = null) {
   const copy = clone(rig);
   const [, events] = inspectMounts(copy, catalog);
-  const results = [clearanceRule(copy, catalog, events), balanceRule(copy, copy.budget, events), portsRule(copy, catalog, events),
+  const results = [clearanceRule(copy, catalog, events), balanceRule(copy, catalog, copy.budget, events), portsRule(copy, catalog, events),
     frameRule(copy, catalog, events, audit, leverArms)];
   const occ = occlusionRule(copy, catalog);
   results.push(occ.slice(0, 3));

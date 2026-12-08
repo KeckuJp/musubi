@@ -1,0 +1,373 @@
+{
+ "schema": "musubi.binary-catalog/1",
+ "pack": "dronecan_esc_gnss_baro",
+ "description": "DroneCAN (UAVCAN v0) broadcast messages for air vehicles: ESC status, GNSS dilution of precision and barometric static pressure / temperature, with multi-frame transfer CRC checks.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "schema": "musubi.binary-frame-profile/1",
+   "name": "dronecan_esc_gnss_baro",
+   "domain": "air",
+   "bus": "dronecan",
+   "protocol": "dronecan",
+   "endian": "little",
+   "frame_len": 8,
+   "checksum": {
+    "kind": "none"
+   },
+   "fields": [],
+   "sync_hex": null,
+   "description": "uavcan.equipment.air_data.StaticPressure 1028, StaticTemperature 1029, esc.Status 1034, gnss.Auxiliary 1061.",
+   "source_basis": "DroneCAN DSDL field lists (bit-packed, little-endian multi-byte values). Each data_type_signature is the CRC-64-WE of the normalized DSDL definition listed beside it (dsdl_full_name, dsdl_fields) and is recomputed by binary_bus.dronecan_signature.",
+   "evidence_tier": "declarative_conformance",
+   "notes": [
+    "Service requests (parameter set, opcode execution, ...) and command broadcasts (esc.RawCommand 1030, esc.RPMCommand 1031, actuator.ArrayCommand 1010, hardpoint.Command 1070, indication.BeepCommand 1080, indication.LightsCommand 1081, safety.ArmingStatus 1100) are quarantined.",
+    "CAN FD transfers and dynamic-array types are not part of this profile."
+   ],
+   "can": {
+    "schema": "musubi.can-database/1",
+    "protocol": "dronecan",
+    "j1939_pgn_match": false,
+    "command_denylist": {
+     "frame_ids": [],
+     "pgns": [],
+     "data_type_ids": [
+      1010,
+      1030,
+      1031,
+      1070,
+      1080,
+      1081,
+      1100
+     ]
+    },
+    "messages": [
+     {
+      "name": "air_data_static_pressure",
+      "dsdl_full_name": "uavcan.equipment.air_data.StaticPressure",
+      "dsdl_fields": [
+       "saturated float32 static_pressure",
+       "saturated float16 static_pressure_variance"
+      ],
+      "data_type_id": 1028,
+      "data_type_signature": "0xCDC7C43412BDC89A",
+      "payload_bits": 48,
+      "signals": [
+       {
+        "name": "static_pressure",
+        "start_bit": 0,
+        "bit_len": 32,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "Pa",
+        "value_type": "float32"
+       },
+       {
+        "name": "static_pressure_variance",
+        "start_bit": 32,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "Pa^2",
+        "value_type": "float16"
+       }
+      ]
+     },
+     {
+      "name": "air_data_static_temperature",
+      "dsdl_full_name": "uavcan.equipment.air_data.StaticTemperature",
+      "dsdl_fields": [
+       "saturated float16 static_temperature",
+       "saturated float16 static_temperature_variance"
+      ],
+      "data_type_id": 1029,
+      "data_type_signature": "0x49272A6477D96271",
+      "payload_bits": 32,
+      "signals": [
+       {
+        "name": "static_temperature",
+        "start_bit": 0,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "K",
+        "value_type": "float16"
+       },
+       {
+        "name": "static_temperature_variance",
+        "start_bit": 16,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "K^2",
+        "value_type": "float16"
+       }
+      ]
+     },
+     {
+      "name": "esc_status",
+      "dsdl_full_name": "uavcan.equipment.esc.Status",
+      "dsdl_fields": [
+       "saturated uint32 error_count",
+       "saturated float16 voltage",
+       "saturated float16 current",
+       "saturated float16 temperature",
+       "saturated int18 rpm",
+       "saturated uint7 power_rating_pct",
+       "saturated uint5 esc_index"
+      ],
+      "data_type_id": 1034,
+      "data_type_signature": "0xA9AF28AEA2FBB254",
+      "payload_bits": 110,
+      "signals": [
+       {
+        "name": "error_count",
+        "start_bit": 0,
+        "bit_len": 32,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "int"
+       },
+       {
+        "name": "voltage",
+        "start_bit": 32,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "V",
+        "value_type": "float16"
+       },
+       {
+        "name": "current",
+        "start_bit": 48,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "A",
+        "value_type": "float16"
+       },
+       {
+        "name": "temperature",
+        "start_bit": 64,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "K",
+        "value_type": "float16"
+       },
+       {
+        "name": "rpm",
+        "start_bit": 80,
+        "bit_len": 18,
+        "byte_order": "dronecan",
+        "signed": true,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "rpm",
+        "value_type": "int"
+       },
+       {
+        "name": "power_rating_pct",
+        "start_bit": 98,
+        "bit_len": 7,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 127,
+        "unit": "%",
+        "value_type": "int"
+       },
+       {
+        "name": "esc_index",
+        "start_bit": 105,
+        "bit_len": 5,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 31,
+        "unit": "",
+        "value_type": "int"
+       }
+      ]
+     },
+     {
+      "name": "gnss_auxiliary",
+      "dsdl_full_name": "uavcan.equipment.gnss.Auxiliary",
+      "dsdl_fields": [
+       "saturated float16 gdop",
+       "saturated float16 pdop",
+       "saturated float16 hdop",
+       "saturated float16 vdop",
+       "saturated float16 tdop",
+       "saturated float16 ndop",
+       "saturated float16 edop",
+       "saturated uint7 sats_visible",
+       "saturated uint6 sats_used"
+      ],
+      "data_type_id": 1061,
+      "data_type_signature": "0x9BE8BDC4C3DBBFD2",
+      "payload_bits": 125,
+      "signals": [
+       {
+        "name": "gdop",
+        "start_bit": 0,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "pdop",
+        "start_bit": 16,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "hdop",
+        "start_bit": 32,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "vdop",
+        "start_bit": 48,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "tdop",
+        "start_bit": 64,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "ndop",
+        "start_bit": 80,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "edop",
+        "start_bit": 96,
+        "bit_len": 16,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 0,
+        "unit": "",
+        "value_type": "float16"
+       },
+       {
+        "name": "sats_visible",
+        "start_bit": 112,
+        "bit_len": 7,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 127,
+        "unit": "",
+        "value_type": "int"
+       },
+       {
+        "name": "sats_used",
+        "start_bit": 119,
+        "bit_len": 6,
+        "byte_order": "dronecan",
+        "signed": false,
+        "scale": 1,
+        "offset": 0,
+        "min": 0,
+        "max": 63,
+        "unit": "",
+        "value_type": "int"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

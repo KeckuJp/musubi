@@ -18,13 +18,19 @@ from musubi_bench.asset_builder import check_asset, default_folder, scaffold_sou
 from musubi_bench.catalog_loader import DOMAINS, SLUG, catalog, parse_asset
 from musubi_bench.drc import run_drc
 from musubi_bench.fc_params import audit_fc_params
+from musubi_bench.field_triage import PRIVACY_MODES, triage_field_input
 from musubi_bench.log_xray import MAX_LOG, inspect_log
 from musubi_bench.provenance import MODES
 from musubi_bench.rig_reconstruct import reconstruct_rig
+from musubi_bench.sitl_harness import compare_sitl_revisions, run_sitl_verification
 from musubi_bench.spatial import assets, normalize_rig
 from musubi_bench.studio_store import StudioStore
+from musubi_bench.urdf_import import import_urdf
 from musubi_bridges.atlas import (DOMAINS as ATLAS_DOMAINS, EVIDENCE_TIERS, WIRE_FAMILIES, identify_and_decode,
                                   load_declarative_profiles, query_atlas)
+from musubi_bridges.binary_bus import (DOMAINS as BINARY_DOMAINS, ENDIANS as BINARY_ENDIANS,
+                                       load_builtin_binary_profiles)
+from musubi_bridges.binary_synthesizer import synthesize_binary_profile
 from musubi_bridges.synthesizer import SYNTH_DOMAINS, synthesize_profile
 from musubi_py import MusubiNodeClient
 
@@ -112,8 +118,43 @@ TOOLS = {
                                       "Columns without an explicit unit token stay untyped for a person to confirm.", {
         "sample_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
         "name": {"type": "string", "pattern": "^" + SLUG + "$"}, "domain": choice(*SYNTH_DOMAINS)}, ["sample_text"]),
+    "musubi_triage_field_log": tool("Triage a local field capture, controller parameter file, CAN dump or inline "
+                                    "telemetry snippet into structured Field Discoveries and ready-to-file GitHub "
+                                    "Issue Markdown. Defaults to internal privacy mode (secrets masked, diagnostic "
+                                    "hex/IDs/values preserved); set privacy_mode to redacted for public OSS issues.", {
+        "path": STRING, "sample_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "source_name": STRING, "privacy_mode": choice(*PRIVACY_MODES),
+        "domain_hint": choice("air", "ground", "surface", "subsurface"),
+        "bench_context": STRING}),
+    "musubi_synthesize_binary_profile": tool("Draft a read-only declarative binary-frame or CAN .dbc profile "
+                                             "(musubi.binary-frame-profile/1) from a Vector .dbc file, a C struct "
+                                             "definition, or a JSON layout spec, optionally verified against sample "
+                                             "hex frames, with a five-check binary conformance self-test.", {
+        "dbc_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "c_struct_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "spec_json": {"type": "string", MIN_SIZE: 2, MAX_SIZE: LIMIT},
+        "sample_hex_frames_json": {"type": "string", MIN_SIZE: 2, MAX_SIZE: LIMIT},
+        "name": {"type": "string", "pattern": "^" + SLUG + "$"},
+        "domain": choice(*BINARY_DOMAINS), "endian": choice(*BINARY_ENDIANS)}),
+    "musubi_import_urdf": tool("Import a ROS 2 URDF XML (inline or checkout-relative .urdf/.xml) and optional "
+                               "checkout-relative STL/OBJ/glTF meshes into a normalized 3D UxV rig, run the "
+                               "six-rule ERC/DRC, check URDF export round-trip consistency, and optionally save "
+                               "the run in Studio.", {
+        "urdf_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "path": STRING,
+        "mesh_root": STRING, "chassis_override": STRING, "save_in_studio": {"type": "boolean"}}),
+    "musubi_run_sitl_check": tool("Run the deterministic 4-domain headless SITL closed-loop trajectory and "
+                                  "fault-injection verification harness (egress=0) on a saved Studio run, a "
+                                  "checkout-relative rig JSON file, or inline controller param_text, or compare "
+                                  "two rig revisions quantitatively.", {
+        "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "compare_run_id": STRING, "compare_rig_path": STRING,
+        "duration_s": {"type": "number", "minimum": 1.0, "maximum": 300.0},
+        "faults_json": {"type": "string", MIN_SIZE: 2, MAX_SIZE: 65536},
+        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647}}),
 }
 CAPTURES = (".bin", ".ulg", ".tlog", ".jsonl", ".csv", ".nc")
+TRIAGE_FILES = (".bin", ".ulg", ".tlog", ".mavlink", ".param", ".params", ".parm", ".jsonl", ".ndjson",
+                ".csv", ".tsv", ".log", ".txt", ".candump", ".nmea", ".kv")
 PARAM_FILES = (".param", ".params")
 PARAM_LOGS = (".ulg", ".bin", ".tlog", ".mavlink")
 RECONSTRUCTED = ("detected_stack", "chassis", "parameter_count", "recognized_keys", "notes", "provenance")
@@ -183,6 +224,13 @@ def _declarative_profile_count():
         return None
 
 
+def _binary_profile_count():
+    try:
+        return len(load_builtin_binary_profiles())
+    except ValueError:
+        return None
+
+
 def capabilities():
     return {"tier_1": ["crates/adapter-mavlink", "crates/adapter-usv-json"],
             "observation": "VerticalProfile",
@@ -191,7 +239,13 @@ def capabilities():
             "agent_adapter_kit": ["docs/build-an-adapter-with-ai.md",
                                   "scripts/musubi_adapter_init.py", "crates/conformance"],
             "declarative_profile_count": _declarative_profile_count(),
-            "atlas": "python/musubi_bridges/atlas.py", "synthesizer": "python/musubi_bridges/synthesizer.py"}
+            "binary_profile_count": _binary_profile_count(),
+            "atlas": "python/musubi_bridges/atlas.py", "synthesizer": "python/musubi_bridges/synthesizer.py",
+            "binary_bus": "python/musubi_bridges/binary_bus.py",
+            "binary_synthesizer": "python/musubi_bridges/binary_synthesizer.py",
+            "field_triage": "python/musubi_bench/field_triage.py",
+            "urdf_import": "python/musubi_bench/urdf_import.py",
+            "sitl_harness": "python/musubi_bench/sitl_harness.py"}
 
 
 class LocalClient(MusubiNodeClient):
@@ -364,6 +418,40 @@ def reconstruct_source(root, studio, args):
     return params, name
 
 
+def _strict_json(text, label):
+    try:
+        return json.loads(text, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f"non-finite {label}")))
+    except RecursionError as exc:
+        raise ValueError(f"{label} nested too deeply") from exc
+
+
+def _checked_checkout_dir(root, value):
+    if Path(value).is_absolute():
+        raise ValueError("expected a checkout-relative directory")
+    rel = relative(root, value)
+    with ExitStack() as stack:
+        parent = stack.enter_context(directory(None, root))
+        for part in rel.parts:
+            parent = stack.enter_context(directory(parent, part))
+    resolved = (root / rel).resolve(strict=True)
+    base = root.resolve(strict=True)
+    if base not in (resolved, *resolved.parents):
+        raise ValueError("directory escapes checkout")
+    return resolved
+
+
+def _load_checkout_rig(root, rel_value, definitions):
+    if Path(rel_value).is_absolute():
+        raise ValueError("expected a checkout-relative JSON rig file")
+    path = relative(root, rel_value)
+    if path.suffix != ".json":
+        raise ValueError("expected a checkout-relative JSON rig file")
+    obj = parse_asset(read_source(root, path))
+    if not isinstance(obj, dict) or "parts" not in obj or "chassis" not in obj:
+        raise ValueError("expected a rig object with chassis and parts")
+    return normalize_rig(obj, asset_catalog=definitions)
+
+
 def call(root, name, args, studio_dir=None):
     validate(name, args)
     if name == "musubi_list_capabilities":
@@ -388,7 +476,102 @@ def call(root, name, args, studio_dir=None):
     if name == "musubi_synthesize_profile":
         return synthesize_profile(args["sample_text"], name=args.get("name", "custom_sensor"),
                                   domain=args.get("domain", "unknown"))
+    if name == "musubi_synthesize_binary_profile":
+        sources = [k for k in ("dbc_text", "c_struct_text", "spec_json") if k in args]
+        if len(sources) != 1:
+            raise ValueError("provide exactly one of dbc_text, c_struct_text or spec_json")
+        spec = None
+        if "spec_json" in args:
+            spec = _strict_json(args["spec_json"], "spec_json")
+            if not isinstance(spec, dict):
+                raise ValueError("spec_json must be a JSON object")
+        samples = None
+        if "sample_hex_frames_json" in args:
+            samples = _strict_json(args["sample_hex_frames_json"], "sample_hex_frames_json")
+            if not isinstance(samples, list) or not all(isinstance(s, str) for s in samples):
+                raise ValueError("sample_hex_frames_json must be a JSON array of hex strings")
+        return synthesize_binary_profile(dbc_text=args.get("dbc_text"), c_struct_text=args.get("c_struct_text"),
+                                         spec=spec, sample_hex_frames=samples,
+                                         name=args.get("name", "custom_binary_sensor"),
+                                         domain=args.get("domain", "ground"),
+                                         endian=args.get("endian", "little"))
     studio_dir = studio_dir or os.environ.get("MUSUBI_STUDIO_DIR") or root / ".musubi-studio"
+    if name == "musubi_triage_field_log":
+        if ("path" in args) == ("sample_text" in args):
+            raise ValueError("provide path or sample_text")
+        if "path" in args:
+            payload = capture_bytes(root, studio_dir, args["path"], TRIAGE_FILES)
+            src_name = args.get("source_name") or Path(args["path"]).name
+        else:
+            payload = args["sample_text"].encode("utf-8")
+            src_name = args.get("source_name", "field_sample")
+        return triage_field_input(payload, source_name=src_name, domain_hint=args.get("domain_hint"),
+                                  bench_context=args.get("bench_context", "field_log"),
+                                  privacy_mode=args.get("privacy_mode", "internal"))
+    if name == "musubi_import_urdf":
+        if ("urdf_text" in args) == ("path" in args):
+            raise ValueError("provide urdf_text or path")
+        if "path" in args:
+            if Path(args["path"]).is_absolute():
+                raise ValueError("expected a checkout-relative URDF file")
+            rel = relative(root, args["path"])
+            if rel.suffix.lower() not in (".urdf", ".xml"):
+                raise ValueError("expected a .urdf or .xml file")
+            xml_text = read_source(root, rel)
+            src_name = rel.name
+        else:
+            xml_text = args["urdf_text"]
+            src_name = "inline.urdf"
+        mesh_root = _checked_checkout_dir(root, args["mesh_root"]) if "mesh_root" in args else None
+        result = import_urdf(xml_text, mesh_root=mesh_root, chassis_override=args.get("chassis_override"))
+        result["source_name"] = src_name
+        if not args.get("save_in_studio", False):
+            result.update(saved_in_studio=False, run_id=None)
+            return result
+        custom_parts = (result.get("custom_catalog") or {}).get("parts") or {}
+        if custom_parts:
+            parts_dir = Path(studio_dir) / "catalog" / "parts"
+            parts_dir.mkdir(parents=True, exist_ok=True)
+            for slug, manifest in custom_parts.items():
+                (parts_dir / f"{slug}.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        store = StudioStore(studio_dir)
+        saved = store.compose(result["rig"])
+        result.update(saved_in_studio=True, run_id=saved["run_id"], rig_id=saved["rig_id"],
+                      revision_num=saved["revision_num"])
+        return result
+    if name == "musubi_run_sitl_check":
+        primary_flags = [k for k in ("run_id", "rig_path", "param_text") if k in args]
+        if len(primary_flags) > 1:
+            raise ValueError("choose at most one of run_id, rig_path or param_text")
+        compare_flags = [k for k in ("compare_run_id", "compare_rig_path") if k in args]
+        if len(compare_flags) > 1:
+            raise ValueError("choose at most one of compare_run_id or compare_rig_path")
+        faults = None
+        if "faults_json" in args:
+            faults = _strict_json(args["faults_json"], "faults_json")
+            if not isinstance(faults, list) or not all(isinstance(f, dict) for f in faults):
+                raise ValueError("faults_json must be a JSON array of fault objects")
+        duration = args.get("duration_s", 60.0)
+        seed = args.get("seed", 42)
+        definitions = catalog(studio_dir)
+        store = None
+        if "rig_path" in args:
+            primary = _load_checkout_rig(root, args["rig_path"], definitions)
+        elif "param_text" in args:
+            primary = args["param_text"]
+        else:
+            store = StudioStore(studio_dir)
+            primary = store.get(args.get("run_id"))["rig"]
+        if not compare_flags:
+            return run_sitl_verification(primary, duration_s=duration, faults=faults, seed=seed,
+                                         asset_catalog=definitions)
+        if "compare_rig_path" in args:
+            secondary = _load_checkout_rig(root, args["compare_rig_path"], definitions)
+        else:
+            store = store or StudioStore(studio_dir)
+            secondary = store.get(args["compare_run_id"])["rig"]
+        return compare_sitl_revisions(primary, secondary, duration_s=duration, faults=faults, seed=seed,
+                                      asset_catalog=definitions)
     if name == "musubi_list_uxv_assets":
         return assets(studio_dir)
     if name == "musubi_scaffold_uxv_asset":

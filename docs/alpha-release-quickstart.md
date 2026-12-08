@@ -39,7 +39,7 @@ Studio serves on `127.0.0.1:8765` and opens the curated sample runs. The same co
 uvx --from "$WHEEL" musubi-studio --studio-dir "$HOME/.musubi-studio" --drc --json
 ```
 
-Connect Claude Code or Codex to the 19-tool MCP server over stdio:
+Connect Claude Code or Codex to the 23-tool MCP server over stdio:
 
 ```sh
 claude mcp add --transport stdio musubi -- uvx --from "$WHEEL" musubi-mcp --studio-dir "$HOME/.musubi-studio"
