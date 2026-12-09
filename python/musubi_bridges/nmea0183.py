@@ -11,6 +11,20 @@ import sys
 import time
 
 from .common import Bridge, Refusal, number, position
+from .sidecar import (
+    NAMESPACE_BY_DOMAIN,
+    canonical_json_bytes,
+    is_command_identifier,
+    make_artifact_ref,
+    sha256_digest,
+)
+
+_WIND_TO_MPS = {
+    "M": 1.0,
+    "N": 1852.0 / 3600.0,
+    "K": 1.0 / 3.6,
+    "S": 0.44704,
+}
 
 
 def _coordinate(raw, hemisphere, latitude):
@@ -197,8 +211,8 @@ class Nmea0183Bridge(Bridge):
     """
 
     def __init__(self, client, platform_id="vessel-1", max_position_age_s=30,
-                 platform_domain="surface"):
-        super().__init__(client)
+                 platform_domain="surface", *, sidecar_sink=None):
+        super().__init__(client, sidecar_sink=sidecar_sink)
         if platform_domain not in PLATFORM_DOMAINS:
             raise ValueError(f"platform_domain must be one of {PLATFORM_DOMAINS}")
         self.platform_domain = platform_domain
@@ -212,14 +226,14 @@ class Nmea0183Bridge(Bridge):
             self.stats.frames_seen += 1
             try:
                 d = parse_nmea_sentence(line)
-                self._accept(d)
+                self._accept(d, line)
             except Refusal as exc:
                 if str(exc) in ("void_fix", "no_fix"):
                     self._position = None
                 self.stats.refuse(str(exc))
         return self.stats
 
-    def _accept(self, d):
+    def _accept(self, d, raw_line=None):
         kind = d["kind"]
         self.latest[kind] = d
         if kind in ("GGA", "RMC"):
@@ -243,6 +257,138 @@ class Nmea0183Bridge(Bridge):
                            levels=[dict(depth_m=d["depth_m"], measurements=[], level_qc="good",
                                         qc_reason_codes=depth_notes)])
             self.submit(self.client.ingest_profile, profile=profile, source=f"{self.platform_id}/{kind}")
+        self._emit_sidecar(d, raw_line)
+
+    def _emit_sidecar(self, d, raw_line=None):
+        kind = d["kind"]
+        if kind in ("GGA", "RMC"):
+            return
+        if raw_line is None:
+            raw_bytes = canonical_json_bytes(d)
+            media_type = "application/json"
+        elif isinstance(raw_line, str):
+            raw_bytes = raw_line.encode("ascii", errors="replace")
+            media_type = "text/plain"
+        else:
+            raw_bytes = bytes(raw_line)
+            media_type = "text/plain"
+        artifacts = [make_artifact_ref(sha256_digest(raw_bytes), media_type, "raw_input")]
+        namespace = NAMESPACE_BY_DOMAIN[self.platform_domain]
+        source_id = f"{self.platform_id}/{d['talker']}"
+        if d.get("observed_at_us") is not None:
+            event_time_ns = int(d["observed_at_us"]) * 1000
+            clock_basis = "gps_locked"
+        else:
+            event_time_ns = 0
+            clock_basis = "host_received"
+
+        def emit(semantic_id, value, unit, sensor_location, *, missing=None):
+            self.sidecar.emit_observation(
+                namespace=namespace,
+                semantic_id=semantic_id,
+                value_kind="f64",
+                value=value,
+                missing=missing,
+                unit=unit,
+                event_time_ns=event_time_ns,
+                clock_basis=clock_basis,
+                source_id=source_id,
+                sensor_location=sensor_location,
+                raw_artifacts=artifacts,
+            )
+
+        if kind == "HDT":
+            emit("heading_true_deg", d["heading_true_deg"], "deg", "nmea_hdt")
+        elif kind == "MTW":
+            emit("water_temp_deg_c", d["water_temp_c"], "degC", "nmea_mtw")
+        elif kind == "GST":
+            for key, sem_id, unit in (
+                ("rms_m", "gnss_rms_m", "m"),
+                ("error_major_m", "gnss_error_major_m", "m"),
+                ("error_minor_m", "gnss_error_minor_m", "m"),
+                ("error_orientation_deg", "gnss_error_orientation_deg", "deg"),
+            ):
+                val = d[key]
+                emit(
+                    sem_id, val, unit, "nmea_gst",
+                    missing=None if val is not None else {"reason": "not_observed"},
+                )
+            for key, sem_id in (
+                ("sigma_lat_m", "gnss_sigma_lat_m"),
+                ("sigma_lon_m", "gnss_sigma_lon_m"),
+                ("sigma_alt_m", "gnss_sigma_alt_m"),
+            ):
+                if d[key] is not None:
+                    emit(sem_id, d[key], "m", "nmea_gst")
+        elif kind == "XDR":
+            for idx, row in enumerate(d["transducers"]):
+                name_raw = row.get("name") or f"ch{idx}"
+                slug = re.sub(r"[^a-z0-9]+", "_", name_raw.lower()).strip("_") or f"ch{idx}"
+                location = f"nmea_xdr_{slug}"
+                rtype = row["type"]
+                if row["value"] is None:
+                    known_empty = {
+                        "P": ("fluid_pressure_pa", "Pa"),
+                        "C": ("air_temp_deg_c" if "air" in slug else "water_temp_deg_c", "degC"),
+                        "A": ("transducer_angle_deg", "deg"),
+                        "D": ("depth_positive_down_m", "m"),
+                    }.get(rtype)
+                    if known_empty is not None:
+                        emit(known_empty[0], None, known_empty[1], location,
+                             missing={"reason": "not_observed"})
+                    continue
+                if rtype == "P":
+                    emit("fluid_pressure_pa", row["pressure_dbar"] * 10000.0, "Pa", location)
+                elif rtype == "C":
+                    sem_id = "air_temp_deg_c" if "air" in slug else "water_temp_deg_c"
+                    emit(sem_id, row["temperature_c"], "degC", location)
+                elif rtype == "A":
+                    emit("transducer_angle_deg", row["angle_deg"], "deg", location)
+                elif rtype == "D":
+                    emit("depth_positive_down_m", row["depth_m"], "m", location)
+                elif rtype == "U" and row["unit"] == "V":
+                    emit("battery_voltage_v", row["value"], "V", location)
+                elif rtype == "I" and row["unit"] == "A":
+                    emit("battery_current_a", row["value"], "A", location)
+                elif rtype == "H" and row["unit"] == "P":
+                    emit("relative_humidity_pct", row["value"], "%", location)
+                else:
+                    vendor_id = f"xdr_{slug}"
+                    if not is_command_identifier(vendor_id):
+                        emit(vendor_id, row["value"], row["unit"] or None, location)
+        elif kind == "VTG":
+            if d["course_deg"] is not None:
+                emit("course_over_ground_deg", d["course_deg"], "deg", "nmea_vtg")
+            if d["speed_kph"] is not None:
+                emit("ground_speed_mps", d["speed_kph"] / 3.6, "m/s", "nmea_vtg")
+            elif d["speed_knots"] is not None:
+                emit("ground_speed_mps", d["speed_knots"] * _WIND_TO_MPS["N"], "m/s", "nmea_vtg")
+        elif kind == "MWV":
+            wind_mps = d["speed"] * _WIND_TO_MPS[d["unit"]]
+            emit("wind_angle_deg", d["angle_deg"], "deg", "nmea_mwv")
+            if namespace == "surface.usv" and d["reference"] == "R":
+                emit("wind_apparent_mps", wind_mps, "m/s", "nmea_mwv")
+            else:
+                emit("wind_speed_mps", wind_mps, "m/s", "nmea_mwv")
+        elif kind == "MDA":
+            if d["pressure_bar"] is not None:
+                emit("fluid_pressure_pa", d["pressure_bar"] * 100000.0, "Pa", "nmea_mda")
+            elif d["pressure_inhg"] is not None:
+                emit("fluid_pressure_pa", d["pressure_inhg"] * 3386.389, "Pa", "nmea_mda")
+            if d["air_temp_c"] is not None:
+                emit("air_temp_deg_c", d["air_temp_c"], "degC", "nmea_mda")
+            if d["water_temp_c"] is not None:
+                emit("water_temp_deg_c", d["water_temp_c"], "degC", "nmea_mda")
+            if d["relative_humidity"] is not None:
+                emit("relative_humidity_pct", d["relative_humidity"], "%", "nmea_mda")
+            if d["wind_true_deg"] is not None:
+                emit("wind_angle_deg", d["wind_true_deg"], "deg", "nmea_mda")
+            if d["wind_mps"] is not None:
+                emit("wind_speed_mps", d["wind_mps"], "m/s", "nmea_mda")
+            elif d["wind_knots"] is not None:
+                emit("wind_speed_mps", d["wind_knots"] * _WIND_TO_MPS["N"], "m/s", "nmea_mda")
+        elif kind in ("DPT", "DBT"):
+            emit("depth_positive_down_m", d["depth_m"], "m", f"nmea_{kind.lower()}")
 
     @staticmethod
     def _lines(read):

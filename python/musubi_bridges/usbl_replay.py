@@ -19,6 +19,7 @@ import json
 import math
 
 from .common import BridgeStats, Refusal, number, position
+from .sidecar import SidecarBuffer, make_artifact_ref, make_episode_annotation
 
 NAMESPACE = "subsurface.uuv"
 SEMANTIC_VERSION = "1.0.0"
@@ -89,30 +90,33 @@ def _offset_to_geodetic(lat_deg, lon_deg, east_m, north_m):
 
 
 def _geometry(record, slant):
+    bearing_opt = None if record.get("bearing_deg") is None else number(record["bearing_deg"])
+    elevation_opt = None if record.get("elevation_deg") is None else number(record["elevation_deg"])
+    if bearing_opt is not None and not 0 <= bearing_opt <= 360:
+        raise Refusal("invalid_geometry")
+    if elevation_opt is not None and not -90 <= elevation_opt <= 90:
+        raise Refusal("invalid_geometry")
     if all(record.get(k) is not None for k in ("east_m", "north_m", "depth_m")):
         east, north, depth = (number(record[k]) for k in ("east_m", "north_m", "depth_m"))
         basis = "local_offset"
-    elif record.get("bearing_deg") is not None and record.get("elevation_deg") is not None:
-        bearing, elevation = number(record["bearing_deg"]), number(record["elevation_deg"])
-        if not -90 <= elevation <= 90 or not 0 <= bearing <= 360:
-            raise Refusal("invalid_geometry")
-        horizontal = slant * math.cos(math.radians(elevation))
-        east = horizontal * math.sin(math.radians(bearing))
-        north = horizontal * math.cos(math.radians(bearing))
-        depth = -slant * math.sin(math.radians(elevation))
+    elif bearing_opt is not None and elevation_opt is not None:
+        horizontal = slant * math.cos(math.radians(elevation_opt))
+        east = horizontal * math.sin(math.radians(bearing_opt))
+        north = horizontal * math.cos(math.radians(bearing_opt))
+        depth = -slant * math.sin(math.radians(elevation_opt))
         basis = "bearing_elevation"
     else:
         raise Refusal("missing_geometry")
     if depth < 0:
         raise Refusal("invalid_geometry")
-    return east, north, depth, basis
+    return east, north, depth, basis, bearing_opt, elevation_opt
 
 
 class UsblReplayEngine:
     """Replay acoustic fixes; never transmits, and never merges two acoustic channels."""
 
     def __init__(self, channel_bindings=None, *, gap_threshold_ms=5000, range_sigma_m=0.1,
-                 client=None, platform_prefix="uuv"):
+                 client=None, platform_prefix="uuv", sidecar_sink=None):
         if type(gap_threshold_ms) is not int or gap_threshold_ms <= 0:
             raise ValueError("gap_threshold_ms must be a positive integer")
         if number(range_sigma_m) < 0:
@@ -127,9 +131,17 @@ class UsblReplayEngine:
         self.client = client
         self.platform_prefix = platform_prefix
         self.stats = BridgeStats()
+        self.sidecar = SidecarBuffer(sink=sidecar_sink)
         config = dict(gap_threshold_ms=gap_threshold_ms, range_sigma_m=self.range_sigma_m,
                       sigma_statistic_kind=SIGMA_STATISTIC_KIND)
         self.configuration_digest = _sha256(_canonical(config))
+
+    @property
+    def sidecar_lines(self):
+        return self.sidecar.lines
+
+    def drain_sidecar_ndjson(self):
+        return self.sidecar.drain_ndjson()
 
     # -- input ---------------------------------------------------------------------------------
 
@@ -194,7 +206,16 @@ class UsblReplayEngine:
             lines.extend(self._observation_lines(fix))
         for gap in gaps:
             lines.append(self._gap_line(gap))
-        return dict(fixes=fixes, gaps=gaps, refusals=refusals, ndjson_lines=lines)
+        episode_lines = self._episode_lines(fixes, gaps)
+        self.sidecar.emit_lines(lines)
+        self.sidecar.emit_lines(episode_lines)
+        return dict(
+            fixes=fixes,
+            gaps=gaps,
+            refusals=refusals,
+            ndjson_lines=lines,
+            episode_lines=episode_lines,
+        )
 
     def _parse(self, line, record):
         ship, slot = _label(record, "mothership_id"), _label(record, "transponder_id")
@@ -222,7 +243,10 @@ class UsblReplayEngine:
         if basis is not None:
             basis = _label(record, "sound_speed_basis")
         ship_position = position(record.get("mothership_lat_deg"), record.get("mothership_lon_deg"))
-        east, north, depth, geometry = _geometry(record, slant)
+        east, north, depth, geometry, bearing_deg, elevation_deg = _geometry(record, slant)
+        error_orientation_deg = _optional_number(record, "error_orientation_deg")
+        if error_orientation_deg is not None and not 0.0 <= error_orientation_deg <= 360.0:
+            raise Refusal("invalid_geometry")
         lat, lon = _offset_to_geodetic(ship_position["lat_deg"], ship_position["lon_deg"],
                                        east, north)
         cross_range = slant * math.radians(angular)
@@ -232,6 +256,8 @@ class UsblReplayEngine:
             vehicle_id=vehicle, reason=None, late=False, flags=[], observed_at_ms=observed,
             received_at_ms=received, acoustic_one_way_delay_ms=received - observed,
             clock_basis=clock, slant_range_m=slant, geometry_basis=geometry,
+            bearing_deg=bearing_deg, elevation_deg=elevation_deg,
+            error_orientation_deg=error_orientation_deg,
             depth_given="depth_m" in record and geometry == "local_offset",
             east_m=east, north_m=north, depth_m=depth, lat_deg=lat, lon_deg=lon, alt_m=-depth,
             sigma_m=sigma, error_major_m=max(range_sigma, cross_range),
@@ -319,6 +345,92 @@ class UsblReplayEngine:
         ]
         if fix["depth_given"]:
             out.append(self._record(fix, "depth_positive_down_m", "f64", fix["depth_m"], "m"))
+        if fix.get("bearing_deg") is not None:
+            out.append(self._record(fix, "usbl_bearing_deg", "f64", fix["bearing_deg"], "deg"))
+        if fix.get("elevation_deg") is not None:
+            out.append(self._record(fix, "usbl_elevation_deg", "f64", fix["elevation_deg"], "deg"))
+        if fix.get("error_orientation_deg") is not None:
+            out.append(self._record(
+                fix, "usbl_error_orientation_deg", "f64", fix["error_orientation_deg"], "deg"
+            ))
+        return out
+
+    def _episode_lines(self, fixes, gaps):
+        out = []
+        for idx, gap in enumerate(gaps):
+            out.append(make_episode_annotation(
+                episode_id=(
+                    f"usbl_blackout_{gap['mothership_id']}_{gap['transponder_id']}"
+                    f"_{idx}_{gap['start_ms']}_{gap['end_ms']}"
+                ),
+                window_start_ns=gap["start_ms"] * 1_000_000,
+                window_end_ns=gap["end_ms"] * 1_000_000,
+                taxonomy_namespace=NAMESPACE,
+                taxonomy_version=SEMANTIC_VERSION,
+                label="acoustic_blackout",
+                annotation_kind="observation",
+                certainty="suspected",
+                label_source={"kind": "post_run_inspection"},
+                annotator_id="musubi_bridges.usbl_replay",
+                evidence=[make_artifact_ref(gap["raw_digest"], "application/x-ndjson", "raw_input")],
+            ))
+
+        colliding_by_slot = {}
+        for fix in fixes:
+            if fix["reason"] == AMBIGUOUS_REASON:
+                colliding_by_slot.setdefault(fix["transponder_id"], []).append(fix)
+        for slot in sorted(colliding_by_slot):
+            slot_fixes = colliding_by_slot[slot]
+            start_ms = min(f["observed_at_ms"] for f in slot_fixes)
+            end_ms = max(f["observed_at_ms"] for f in slot_fixes)
+            digests = list(dict.fromkeys(f["raw_digest"] for f in slot_fixes))
+            out.append(make_episode_annotation(
+                episode_id=f"usbl_slot_collision_{slot}_{start_ms}_{end_ms}",
+                window_start_ns=start_ms * 1_000_000,
+                window_end_ns=end_ms * 1_000_000,
+                taxonomy_namespace=NAMESPACE,
+                taxonomy_version=SEMANTIC_VERSION,
+                label="transponder_slot_collision",
+                annotation_kind="cause_candidate",
+                certainty="ambiguous",
+                label_source={"kind": "post_run_inspection"},
+                annotator_id="musubi_bridges.usbl_replay",
+                evidence=[make_artifact_ref(d, "application/x-ndjson", "raw_input") for d in digests],
+            ))
+
+        runs_by_channel = {}
+        active_run = {}
+        for fix in fixes:
+            ch = (fix["mothership_id"], fix["transponder_id"])
+            uncalibrated = fix["sound_speed_basis"] in (None, "assumed_constant")
+            if uncalibrated:
+                if ch not in active_run:
+                    run = []
+                    runs_by_channel.setdefault(ch, []).append(run)
+                    active_run[ch] = run
+                active_run[ch].append(fix)
+            else:
+                active_run.pop(ch, None)
+        for (ship, slot) in sorted(runs_by_channel):
+            for idx, run in enumerate(runs_by_channel[(ship, slot)]):
+                start_ms = min(f["observed_at_ms"] for f in run)
+                end_ms = max(f["observed_at_ms"] for f in run)
+                digests = list(dict.fromkeys(f["raw_digest"] for f in run))
+                out.append(make_episode_annotation(
+                    episode_id=f"usbl_uncalibrated_svp_{ship}_{slot}_{idx}_{start_ms}_{end_ms}",
+                    window_start_ns=start_ms * 1_000_000,
+                    window_end_ns=end_ms * 1_000_000,
+                    taxonomy_namespace=NAMESPACE,
+                    taxonomy_version=SEMANTIC_VERSION,
+                    label="sound_speed_basis_uncalibrated",
+                    annotation_kind="observation",
+                    certainty="suspected",
+                    label_source={"kind": "post_run_inspection"},
+                    annotator_id="musubi_bridges.usbl_replay",
+                    evidence=[
+                        make_artifact_ref(d, "application/x-ndjson", "raw_input") for d in digests
+                    ],
+                ))
         return out
 
     def _gap_line(self, gap):
@@ -333,3 +445,12 @@ class UsblReplayEngine:
     @staticmethod
     def ndjson_text(result):
         return "".join(line + "\n" for line in result["ndjson_lines"])
+
+    @staticmethod
+    def episode_ndjson_text(result):
+        return "".join(line + "\n" for line in result.get("episode_lines", ()))
+
+    @staticmethod
+    def sidecar_ndjson_text(result):
+        combined = list(result["ndjson_lines"]) + list(result.get("episode_lines", ()))
+        return "".join(line + "\n" for line in combined)

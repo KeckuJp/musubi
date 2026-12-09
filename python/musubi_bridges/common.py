@@ -6,6 +6,8 @@ import time
 
 from musubi_py import MusubiNodeClient
 
+from .sidecar import SidecarBuffer
+
 
 class Refusal(ValueError):
     """A stable reason code suitable for BridgeStats."""
@@ -71,9 +73,17 @@ def position(lat, lon, alt=None):
 
 
 class Bridge:
-    def __init__(self, client):
+    def __init__(self, client, *, sidecar_sink=None):
         self.client = client
         self.stats = BridgeStats()
+        self.sidecar = SidecarBuffer(sink=sidecar_sink)
+
+    @property
+    def sidecar_lines(self) -> list[str]:
+        return self.sidecar.lines
+
+    def drain_sidecar_ndjson(self) -> str:
+        return self.sidecar.drain_ndjson()
 
     def submit(self, method, **fields):
         try:

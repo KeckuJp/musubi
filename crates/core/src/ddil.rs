@@ -17,8 +17,9 @@
 //! （遅延 ms・損失率）ではない。実ネットワーク注入（tc/netem qdisc）は CI-sim（Linux）で行い、
 //! 数値マッピングは Phase A sim の increment で詰める。敵対的 DoS/replay は Phase B red-team。
 
+use crate::QualityNote;
 use crate::store_and_forward::LinkState;
-use musubi_types::MarkStatus;
+use musubi_types::{Mark, MarkStatus};
 
 /// DDIL（Disconnected/Denied/Intermittent/Limited）の接続状態プロファイル。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +124,62 @@ pub fn order_unknown_fires(policy: OrderUnknownPolicy, item_concurrent: bool) ->
         OrderUnknownPolicy::Never => false,
         OrderUnknownPolicy::OnDrainConcurrentOnly => item_concurrent,
         OrderUnknownPolicy::OnDrainAllBuffered => true,
+    }
+}
+
+/// DDIL 接続プロファイルを [`crate::ObservationQuality::notes`] に添付できる劣化注釈へ写す。
+///
+/// - [`DdilProfile::Nominal`] は劣化事由を持たないため `None` を返す。
+/// - 非 `Nominal`（`Degraded` / `Denied` / `Intermittent` / `Limited`）は
+///   `QualityNote::degraded("ddil-profile:<mark_reason>", "<mark_reason>")` を返し、
+///   [`crate::derive_mark`] 経由でも [`apply_ddil_profile_to_mark`] と同一の `link-*` トークンと
+///   来歴を生成する。
+#[must_use]
+pub fn ddil_quality_note(profile: DdilProfile) -> Option<QualityNote> {
+    let behavior = ddil_behavior(profile);
+    if behavior.mark_reason.is_empty() {
+        None
+    } else {
+        Some(QualityNote::degraded(
+            format!("ddil-profile:{}", behavior.mark_reason),
+            behavior.mark_reason,
+        ))
+    }
+}
+
+/// 既存の [`Mark`] に対して DDIL 接続プロファイル由来の `link-*` 劣化トークンを決定論的に配線する。
+///
+/// - [`DdilProfile::Nominal`] では `mark` を一切変更しない。
+/// - 非 `Nominal`（`Degraded` / `Denied` / `Intermittent` / `Limited`）では:
+///   - `mark.status` が [`MarkStatus::Ok`] のときのみ [`MarkStatus::Degraded`] へ昇格させる
+///     （[`MarkStatus::Invalid`] や [`MarkStatus::OrderUnknown`] 等は決して降格させない）。
+///   - `mark.reason_code` が空または `"normalized"` の場合は `behavior.mark_reason` で置換し、
+///     それ以外で当該トークンが未含の場合は `"|"` 区切りで末尾へ追記する（`";"` は使用しない）。
+///   - `mark.provenance` に `"ddil-profile:<mark_reason>"` が未含であれば末尾へ追記する。
+pub fn apply_ddil_profile_to_mark(mark: &mut Mark, profile: DdilProfile) {
+    let behavior = ddil_behavior(profile);
+    if behavior.mark_reason.is_empty() {
+        return;
+    }
+
+    if mark.status == MarkStatus::Ok {
+        mark.status = MarkStatus::Degraded;
+    }
+
+    if mark.reason_code.is_empty() || mark.reason_code == "normalized" {
+        mark.reason_code = behavior.mark_reason.to_string();
+    } else if !mark
+        .reason_code
+        .split('|')
+        .any(|tok| tok == behavior.mark_reason)
+    {
+        mark.reason_code.push('|');
+        mark.reason_code.push_str(behavior.mark_reason);
+    }
+
+    let prov_token = format!("ddil-profile:{}", behavior.mark_reason);
+    if !mark.provenance.iter().any(|p| p == &prov_token) {
+        mark.provenance.push(prov_token);
     }
 }
 
@@ -232,5 +289,90 @@ mod tests {
             OrderUnknownPolicy::OnDrainAllBuffered,
             true
         ));
+    }
+
+    #[test]
+    fn apply_ddil_profile_to_mark_wires_link_tokens_and_preserves_higher_severity() {
+        use super::{apply_ddil_profile_to_mark, ddil_quality_note};
+        use crate::{ObservationQuality, QualityNote, derive_mark};
+        use musubi_types::Mark;
+
+        // Nominal leaves OK mark completely untouched.
+        let base_ok = derive_mark(&ObservationQuality {
+            source_id: "uuv-01".to_string(),
+            adapter_slug: "node-json/v1".to_string(),
+            time_confidence: 1.0,
+            notes: vec![QualityNote::neutral("sigma_m:1.5")],
+        });
+        let mut nominal_mark = base_ok.clone();
+        apply_ddil_profile_to_mark(&mut nominal_mark, DdilProfile::Nominal);
+        assert_eq!(nominal_mark, base_ok);
+        assert_eq!(ddil_quality_note(DdilProfile::Nominal), None);
+
+        // Non-nominal profiles replace "normalized" with link-* and match ddil_quality_note + derive_mark.
+        for (profile, expected_reason) in [
+            (DdilProfile::Degraded, "link-degraded"),
+            (DdilProfile::Denied, "link-denied-queued"),
+            (DdilProfile::Intermittent, "link-intermittent"),
+            (DdilProfile::Limited, "link-limited"),
+        ] {
+            let mut m = base_ok.clone();
+            apply_ddil_profile_to_mark(&mut m, profile);
+            assert_eq!(m.status, MarkStatus::Degraded);
+            assert_eq!(m.reason_code, expected_reason);
+            assert!(
+                m.provenance
+                    .contains(&format!("ddil-profile:{expected_reason}"))
+            );
+
+            // Commutativity with ddil_quality_note attached before derive_mark.
+            let mut notes = vec![QualityNote::neutral("sigma_m:1.5")];
+            notes.extend(ddil_quality_note(profile));
+            let via_derive = derive_mark(&ObservationQuality {
+                source_id: "uuv-01".to_string(),
+                adapter_slug: "node-json/v1".to_string(),
+                time_confidence: 1.0,
+                notes,
+            });
+            assert_eq!(m, via_derive);
+
+            // Idempotence: applying the same profile twice does not duplicate tokens.
+            let once = m.clone();
+            apply_ddil_profile_to_mark(&mut m, profile);
+            assert_eq!(m, once);
+        }
+
+        // Appends with '|' separator when existing degradation reasons exist (never ';').
+        let mut compound = Mark {
+            status: MarkStatus::Degraded,
+            reason_code: "time-suspect".to_string(),
+            provenance: vec!["source:uav-01".to_string()],
+        };
+        apply_ddil_profile_to_mark(&mut compound, DdilProfile::Degraded);
+        assert_eq!(compound.status, MarkStatus::Degraded);
+        assert_eq!(compound.reason_code, "time-suspect|link-degraded");
+        assert!(!compound.reason_code.contains(';'));
+
+        // Never downgrades Invalid or OrderUnknown.
+        let mut inv = Mark {
+            status: MarkStatus::Invalid,
+            reason_code: "decode-failed:crc-mismatch".to_string(),
+            provenance: vec!["source:uav-01".to_string()],
+        };
+        apply_ddil_profile_to_mark(&mut inv, DdilProfile::Denied);
+        assert_eq!(inv.status, MarkStatus::Invalid);
+        assert_eq!(
+            inv.reason_code,
+            "decode-failed:crc-mismatch|link-denied-queued"
+        );
+
+        let mut ou = Mark {
+            status: MarkStatus::OrderUnknown,
+            reason_code: "vc-incomparable".to_string(),
+            provenance: vec!["source:uav-01".to_string()],
+        };
+        apply_ddil_profile_to_mark(&mut ou, DdilProfile::Intermittent);
+        assert_eq!(ou.status, MarkStatus::OrderUnknown);
+        assert_eq!(ou.reason_code, "vc-incomparable|link-intermittent");
     }
 }

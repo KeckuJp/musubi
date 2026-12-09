@@ -1,11 +1,11 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "c5924e4e5e78717020757f7a07163c548357a5f7",
-  "payloadGitTreeOid": "f9cdd614d55a98e026f2fd63466bb8fce7a45241",
-  "payloadTreeDigest": "sha256:530f3ab48fd98b7e25e9d3cbd495b9d92e322ba50cdb1bf1abad2ee4271a5a69",
+  "payloadCommit": "6908e47e0d42cb1b0298f8177e330697ec5f2630",
+  "payloadGitTreeOid": "eb221ea118f5279df0c58c671c9c01f6fd324bf0",
+  "payloadTreeDigest": "sha256:b5deb3b974e727f57b1a3a9a28b2e88693087be74c0f96f3db91790ce98521f7",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1699,
+  "fileCount": 1704,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -349,7 +349,7 @@
     },
     {
       "path": "crates/core/src/ddil.rs",
-      "contentDigest": "sha256:f0f0e9ed05e1bbe484e3d490de1e0b6414461838fb32ae5b50bcad4e5f141f91",
+      "contentDigest": "sha256:cddc75c9da435be54d9fc1b430d2392a358fd86e7de1b5f6d49984b1b22b613e",
       "mode": "100644"
     },
     {
@@ -385,6 +385,11 @@
     {
       "path": "crates/core/src/vector_clock.rs",
       "contentDigest": "sha256:a48cfd8b2ad4f0f1103ef6fe80a9bd19ee23fd611764d07fb7229d9ca1a4353e",
+      "mode": "100644"
+    },
+    {
+      "path": "crates/core/tests/ddil_mark_orthogonality.rs",
+      "contentDigest": "sha256:ac43e8b8848c0984e26de156ace85bc469289cc52ca95957373b963a8166d25b",
       "mode": "100644"
     },
     {
@@ -439,7 +444,7 @@
     },
     {
       "path": "crates/field-contracts/data/uxv-field-registry-v1.json",
-      "contentDigest": "sha256:902c5c2ce823478416cf11a0b3df0840f75788efb191ab21cd5c4299babd7d18",
+      "contentDigest": "sha256:de93564ec02ade736daed34b47d593f099357ed8aa84a2fa27a405ed451e89b3",
       "mode": "100644"
     },
     {
@@ -498,8 +503,13 @@
       "mode": "100644"
     },
     {
+      "path": "crates/field-contracts/tests/python_five_bridges_sidecar_roundtrip.rs",
+      "contentDigest": "sha256:f2c32d71100deef4295f44321b390d1995e93217a868af5fbaa8c3318cac7beb",
+      "mode": "100644"
+    },
+    {
       "path": "crates/field-contracts/tests/uxv_multidomain_registry.rs",
-      "contentDigest": "sha256:616f527114149073479668eb5b74e008b7295b0ae809fa04e5607042fd70d23d",
+      "contentDigest": "sha256:9d5c4b85a4beb0978e3fd4828eda107b72ff85d5b560d0dd19793f76ea505a5c",
       "mode": "100644"
     },
     {
@@ -625,6 +635,11 @@
     {
       "path": "crates/musubi-node/src/protocol.rs",
       "contentDigest": "sha256:9527ceea7adbd32b99650bf9469aad92a0c3a61028fcabb0c5c5147d2b58da1a",
+      "mode": "100644"
+    },
+    {
+      "path": "crates/musubi-node/tests/ddil_orthogonal_and_subsurface_json.rs",
+      "contentDigest": "sha256:49c2571f51a7f34d5613a3793db022aa24db6573c65df0b0da14f0fa915506db",
       "mode": "100644"
     },
     {
@@ -5579,7 +5594,7 @@
     },
     {
       "path": "python/musubi_bench/field_triage.py",
-      "contentDigest": "sha256:498b1d8215cf482ef79e651668125983dc0dcdacea4d22fc69f0fdf21fc802f4",
+      "contentDigest": "sha256:c34a430be4d0eddc2db2db1cced1ee48475c735192da3a9b33af4d3ec782af4a",
       "mode": "100644"
     },
     {
@@ -5759,7 +5774,7 @@
     },
     {
       "path": "python/musubi_bridges/__init__.py",
-      "contentDigest": "sha256:a9d02044b7ab6461063be79338a7854d9a833f272055616e23d254b24be6c7c6",
+      "contentDigest": "sha256:1673bfc989baea4047074a0bcf924b2ba0d6e1ff34ad80d89600cb522de31e28",
       "mode": "100644"
     },
     {
@@ -5774,7 +5789,7 @@
     },
     {
       "path": "python/musubi_bridges/binary_bus.py",
-      "contentDigest": "sha256:befc4a3f42c101f8bd93791f3909a29be36045c4a121a9439b781f186bd3c346",
+      "contentDigest": "sha256:4e8b3c91db0b9d903a4b943cba13a4b78e13f40722b419ef04d74c1be3d415cc",
       "mode": "100644"
     },
     {
@@ -5809,22 +5824,22 @@
     },
     {
       "path": "python/musubi_bridges/cli.py",
-      "contentDigest": "sha256:04ad51b3078df58d0fd9b19c50ce0a3661187a14d79671f979d8e2412b5f6778",
+      "contentDigest": "sha256:c0eae9ec185d422a18c7501c796a31b644abbaa672ff839d30850821ae244e32",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bridges/common.py",
-      "contentDigest": "sha256:77802084903fe31aae507cf089c4ecf6f1d1ebef90ae66677c45d65a40cc8aad",
+      "contentDigest": "sha256:b3730b554d7b0a5aec36dddcd49971cd287175896156481eff63a14708bae94b",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bridges/mavlink_udp.py",
-      "contentDigest": "sha256:7b945ee735efa495255df6284f4d14f1cc3dd711421b214ceb94d14b86bf20c1",
+      "contentDigest": "sha256:249d2dd36e96c76b54a0eedd1bea7689f4beaae912a7b85f6654002bac813e33",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bridges/nmea0183.py",
-      "contentDigest": "sha256:8c7ddef06b2dbaa88f6250ccaccb261654a187f638c4b1abfc1105992de4574a",
+      "contentDigest": "sha256:c728503784b2cc02b62dd1bbd7ae6d680d4cd688f3a2a86fd600616da8770d90",
       "mode": "100644"
     },
     {
@@ -5854,7 +5869,12 @@
     },
     {
       "path": "python/musubi_bridges/ros2_ws.py",
-      "contentDigest": "sha256:8b560b506765c32630d01aa9ed74a2327b8f39f5c2e4bdc875d94934c1be3284",
+      "contentDigest": "sha256:dd40d56866e74d2bfff90f640b18fbae6b33b6da0e18a0b611a6f0eb0a724d77",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_bridges/sidecar.py",
+      "contentDigest": "sha256:e2221273c4ff4118e8b2f6963b9d422ceb9a94ba8dafc66b46a56bf533f42b83",
       "mode": "100644"
     },
     {
@@ -5864,7 +5884,7 @@
     },
     {
       "path": "python/musubi_bridges/usbl_replay.py",
-      "contentDigest": "sha256:3f8e269f22c047974624ae1f0f840fe231b1cac5d367589d86b447d7198e00bf",
+      "contentDigest": "sha256:f164eae804969beb05fad2d08239425a5df114e43250c4d580d413f0019d4bbb",
       "mode": "100644"
     },
     {
@@ -5959,7 +5979,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:00e362a7ad233c75c46b6c448ef886de30a2ee13052981218a198bdb6ad4de6c",
+      "contentDigest": "sha256:67b0b4b85d3bb0743e94ab263a88253671ffd7e504ce70876181881f528c3ae2",
       "mode": "100644"
     },
     {
@@ -6953,6 +6973,11 @@
       "mode": "100644"
     },
     {
+      "path": "tests/bridges/test_sidecar_five_bridges.py",
+      "contentDigest": "sha256:801d47bc693d5855f25d8461057ad20f2402cc86d864c54dabe38b1d62eecd85",
+      "mode": "100644"
+    },
+    {
       "path": "tests/ocean/test_ocean_profile_bridge.py",
       "contentDigest": "sha256:9c48f4639ff89d228df86c62012546d41f07ea1384afa5c9b4418357f33593c4",
       "mode": "100644"
@@ -7869,12 +7894,12 @@
     },
     {
       "path": "tests/test_phase10_multidomain_bridges.py",
-      "contentDigest": "sha256:9d8aab04783624ceccd1586ca3edb097fe43690c302d1e6f4b572ae65ab50b34",
+      "contentDigest": "sha256:e68245e29a7384de2e0595f118add762f9338ead23635dc4c69204d6bb9231bf",
       "mode": "100644"
     },
     {
       "path": "tests/test_phase11_field_and_binary.py",
-      "contentDigest": "sha256:402da8f57a290376bcfd2043d5a4d07db6f17fe3e0dbf8b9837d7cc8acee1f05",
+      "contentDigest": "sha256:e0f0177e758e03b1b5a0200cb9fbbc52ce08664a4b583241011fa7e55bda967c",
       "mode": "100644"
     },
     {

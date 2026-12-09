@@ -1,9 +1,9 @@
 {
   "schemaVersion": "musubi.publication.public-release-manifest.v1",
   "releaseClass": "PUBLIC_SOURCE_PREVIEW",
-  "payloadCommit": "c5924e4e5e78717020757f7a07163c548357a5f7",
-  "payloadManifestDigest": "sha256:fa883477c222fc05d61dd284e681519fd8db3a439b60dc5e172fb9a642510346",
-  "payloadTreeDigest": "sha256:530f3ab48fd98b7e25e9d3cbd495b9d92e322ba50cdb1bf1abad2ee4271a5a69",
+  "payloadCommit": "6908e47e0d42cb1b0298f8177e330697ec5f2630",
+  "payloadManifestDigest": "sha256:d34262743588aa34b8a46fcaa9af4cb6eebd870698eb033e0149889eaf28ddb9",
+  "payloadTreeDigest": "sha256:b5deb3b974e727f57b1a3a9a28b2e88693087be74c0f96f3db91790ce98521f7",
   "sourceUrl": "https://github.com/KeckuJp/musubi",
   "targetPackages": [
     "musubi-adapter-spi",
@@ -51,7 +51,7 @@
   },
   "sbom": {
     "sourceSbomPath": "sbom/source-sbom.json",
-    "sourceSbomDigest": "sha256:00e362a7ad233c75c46b6c448ef886de30a2ee13052981218a198bdb6ad4de6c",
+    "sourceSbomDigest": "sha256:67b0b4b85d3bb0743e94ab263a88253671ffd7e504ce70876181881f528c3ae2",
     "dependencySbomPath": "sbom/dependency-sbom.json",
     "dependencySbomDigest": "sha256:28690dd33befb3a288f0404d74270b97d1e0678de563b3622295273ab6b7f26b",
     "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"
