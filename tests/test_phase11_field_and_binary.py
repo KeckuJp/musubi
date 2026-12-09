@@ -970,6 +970,129 @@ class TriageFormats(unittest.TestCase):
         gap = next(d for d in report["discoveries"] if d["subtype"] == "MULTI_SECOND_GAP")
         self.assertEqual(gap["evidence_stats"]["max_gap_s"], 8.3)
 
+    def test_sidecar_ndjson_episodes_and_extensions_internal_and_redacted(self):
+        digest = "sha256:" + "ab" * 32
+        secret_bearer = "Bearer SidecarSecretToken987654"
+        secret_ip = "192.168.77.42"
+        secret_email = "diver@example.com"
+        secret_path = home_path("operator", "dives", "cast01.ndjson")
+
+        def obs(ns, sem, val, *, status="good", flags=None, src="ship-a/beacon_1"):
+            return {
+                "record_type": "observation_extension",
+                "record": {
+                    "schema_version": "1",
+                    "namespace": ns,
+                    "semantic_id": sem,
+                    "semantic_version": "1.0.0",
+                    "event_time_ns": 1_700_000_123_000_000_000,
+                    "clock_basis": "host_received",
+                    "source": {"source_id": src, "sensor_location": "usbl_transceiver"},
+                    "observation_kind": "raw",
+                    "value_kind": "f64",
+                    "value": {"type": "f64", "value": val},
+                    "missing": None,
+                    "unit": "m",
+                    "resolution": None,
+                    "valid_range": None,
+                    "quality": {"status": status, "score": None, "flags": list(flags or [])},
+                    "raw_artifacts": [{"digest": digest, "media_type": "application/x-ndjson", "role": "raw_input"}],
+                    "transformer": None,
+                },
+            }
+
+        def episode(ep_id, label, *, ns="subsurface.uuv", annotator="bench_fixture"):
+            return {
+                "record_type": "episode_annotation",
+                "record": {
+                    "schema_version": "1",
+                    "episode_id": ep_id,
+                    "window_start_ns": 1_700_000_100_000_000_000,
+                    "window_end_ns": 1_700_000_108_000_000_000,
+                    "taxonomy_namespace": ns,
+                    "taxonomy_version": "1.0.0",
+                    "label": label,
+                    "annotation_kind": "observation",
+                    "certainty": "suspected",
+                    "label_source": {"kind": "deterministic_injection"},
+                    "annotator_id": annotator,
+                    "evidence": [],
+                },
+            }
+
+        records = [
+            obs("subsurface.uuv", "usbl_slant_range_m", 245.5),
+            obs("subsurface.uuv", "usbl_slant_range_m", 246.25, status="suspect", flags=["clock_skew"],
+                src=f"node@{secret_ip} Authorization: {secret_bearer}"),
+            obs("subsurface.uuv", "depth_positive_down_m", 312.75, status="bad", flags=["saturated"],
+                src=secret_path),
+            obs("vendor.sonar", "ping_echo_intensity", 88.25),
+            obs("subsurface.uuv", "x_custom_turbidity", 14.125),
+            episode("ep_blackout_01", "acoustic_blackout", annotator=secret_email),
+            episode("ep_collision_02", "transponder_slot_collision"),
+            episode("ep_backwards_03", "timestamps_backwards"),
+            episode("ep_gap_04", "gap_exceeds_1.5x_median"),
+        ]
+        payload = "\n".join(json.dumps(r, separators=(",", ":")) for r in records) + "\n"
+
+        # 1. Clean canonical sidecar record alone yields zero false-positive discoveries.
+        clean_only = triage_field_input(json.dumps(records[0]) + "\n", privacy_mode="redacted")
+        self.assertEqual((clean_only["detected_format"], clean_only["inferred_domain"]), ("ndjson", "subsurface"))
+        self.assertEqual(clean_only["discoveries"], [])
+
+        # 2. Internal mode keeps real engineering context while masking credentials and keeping owners 未定.
+        internal = triage_field_input(payload, privacy_mode="internal")
+        self.assertEqual((internal["detected_format"], internal["inferred_domain"]), ("ndjson", "subsurface"))
+        self.assertTrue(internal["sanitized_clean"], internal["leak_rules_hit"])
+        self.assertTrue(internal["credentials_clean"])
+        self.assertFalse(internal["routing"]["auto_submit_allowed"])
+        self.assertEqual(
+            (internal["routing"]["owner"], internal["routing"]["reviewer"], internal["routing"]["observer"]),
+            ("未定", "未定", "未定"),
+        )
+        internal_codes = codes(internal)
+        self.assertIn(("CLOCK_PATHOLOGY", "EPISODE_ACOUSTIC_BLACKOUT"), internal_codes)
+        self.assertIn(("CLOCK_PATHOLOGY", "EPISODE_TIMESTAMPS_BACKWARDS"), internal_codes)
+        self.assertIn(("CLOCK_PATHOLOGY", "EPISODE_GAP_EXCEEDS_1_5X_MEDIAN"), internal_codes)
+        self.assertIn(("FRAMING_OR_CRC_ANOMALY", "EPISODE_TRANSPONDER_SLOT_COLLISION"), internal_codes)
+        self.assertIn(("CLOCK_PATHOLOGY", "SIDECAR_CLOCK_SKEW"), internal_codes)
+        self.assertIn(("PHYSICAL_OR_DRC_FINDING", "SIDECAR_SENSOR_QUALITY"), internal_codes)
+        self.assertIn(("UNMAPPED_VENDOR_FIELDS", "SIDECAR_VENDOR_EXTENSION"), internal_codes)
+        dumped_internal = json.dumps(internal, ensure_ascii=False)
+        self.assertIn("88.25", dumped_internal)
+        self.assertIn("ep_blackout_01", dumped_internal)
+        self.assertNotIn("SidecarSecretToken987654", dumped_internal)
+        self.assertNotIn("SidecarSecretToken987654", internal["issue_markdown"])
+
+        # 3. Redacted mode strips values, IPs, emails, paths, episode IDs, and round-trips synthetic reproducers.
+        redacted = triage_field_input(payload, privacy_mode="redacted")
+        self.assertEqual((redacted["detected_format"], redacted["inferred_domain"]), ("ndjson", "subsurface"))
+        self.assertTrue(redacted["zero_leak_clean"])
+        self.assertFalse(redacted["routing"]["auto_submit_allowed"])
+        self.assertEqual(
+            (redacted["routing"]["owner"], redacted["routing"]["reviewer"], redacted["routing"]["observer"]),
+            ("未定", "未定", "未定"),
+        )
+        self.assertEqual(codes(redacted), internal_codes)
+        vendor_disc = next(d for d in redacted["discoveries"] if d["subtype"] == "SIDECAR_VENDOR_EXTENSION")
+        unmapped_names = {f["name"] for f in vendor_disc["evidence_stats"]["fields"]}
+        self.assertEqual(unmapped_names, {"vendor.sonar/ping_echo_intensity", "subsurface.uuv/x_custom_turbidity"})
+        self.assertFalse(vendor_disc["evidence_stats"]["values_included"])
+        self.assert_clean(
+            redacted,
+            "SidecarSecretToken987654",
+            secret_ip,
+            secret_email,
+            secret_path,
+            "88.25",
+            "14.125",
+            "246.25",
+            "312.75",
+            "ep_blackout_01",
+            "1700000123000000000",
+        )
+        self.assert_reproduces(redacted)
+
 
 class TriageBinaryLogs(unittest.TestCase):
     def test_builtin_samples(self):

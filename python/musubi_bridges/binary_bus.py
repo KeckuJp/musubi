@@ -32,6 +32,19 @@ import struct
 from typing import TypedDict
 import zlib
 
+from .sidecar import (
+    NAMESPACE_BY_DOMAIN,
+    SidecarBuffer,
+    canonical_json_bytes,
+    is_command_identifier,
+    make_artifact_ref,
+    make_episode_annotation,
+    make_observation_extension,
+    make_transformer_ref,
+    sha256_digest,
+    validate_digest,
+)
+
 SCHEMA = "musubi.binary-frame-profile/1"
 CATALOG_SCHEMA = "musubi.binary-catalog/1"
 CAN_DB_SCHEMA = "musubi.can-database/1"
@@ -1614,8 +1627,370 @@ def index_binary_sidecar(data, *, media_type, chunk_magic=None, timestamps_ns=No
         if chunk_magic is not None and len(timestamps_ns) != chunk_count:
             drop = True
             reasons.append("chunk_timestamp_count_mismatch")
+    win_start = min(timestamps_ns) if timestamps_ns else None
+    win_end = max(timestamps_ns) if timestamps_ns else None
     return dict(schema=SIDECAR_SCHEMA, sha256=digest, byte_length=len(data), media_type=media_type,
                 chunk_count=chunk_count, chunk_offsets_head=chunk_offsets[:16], duration_ns=duration,
+                window_start_ns=win_start, window_end_ns=win_end,
                 max_gap_ns=max_gap, median_gap_ns=median, timestamps_backwards=backwards, drop_detected=drop,
                 drop_reasons=reasons, artifact_ref=dict(digest=digest, media_type=media_type, role="raw_input"),
                 embedded_payload_bytes=0)
+
+
+# ----------------------------------------------------------------------- detached sidecar NDJSON export
+
+_UNIT_SCALE_TRANSFORMER = make_transformer_ref(
+    "binary_bus_unit_normalization",
+    "1.0.0",
+    configuration={"conversions": ["km_h_to_mps", "kelvin_to_deg_c", "rad_to_deg"]},
+)
+
+# (slug, raw_unit) -> (semantic_id, out_unit, scale, offset, domain_filter_or_none)
+_CANONICAL_SIGNAL_RULES = {
+    ("static_pressure", "Pa"): ("fluid_pressure_pa", "Pa", 1.0, 0.0, None),
+    ("atmospheric_pressure", "Pa"): ("fluid_pressure_pa", "Pa", 1.0, 0.0, None),
+    ("fluid_pressure", "Pa"): ("fluid_pressure_pa", "Pa", 1.0, 0.0, None),
+    ("pressure_pa", "Pa"): ("fluid_pressure_pa", "Pa", 1.0, 0.0, None),
+    ("pressure", "Pa"): ("fluid_pressure_pa", "Pa", 1.0, 0.0, None),
+    ("pressure", "dbar"): ("sea_pressure_dbar", "dbar", 1.0, 0.0, None),
+    ("sea_pressure", "dbar"): ("sea_pressure_dbar", "dbar", 1.0, 0.0, None),
+    ("barometric_pressure", "hPa"): ("reference_atmosphere_hpa", "hPa", 1.0, 0.0, None),
+    ("water_temperature", "degC"): ("water_temp_deg_c", "degC", 1.0, 0.0, None),
+    ("water_temp", "degC"): ("water_temp_deg_c", "degC", 1.0, 0.0, None),
+    ("water_temperature", "K"): ("water_temp_deg_c", "degC", 1.0, -273.15, None),
+    ("air_temperature", "degC"): ("air_temp_deg_c", "degC", 1.0, 0.0, None),
+    ("temp", "degC"): ("air_temp_deg_c", "degC", 1.0, 0.0, None),
+    ("outside_ambient_air_temperature", "K"): ("air_temp_deg_c", "degC", 1.0, -273.15, None),
+    ("static_temperature", "K"): ("air_temp_deg_c", "degC", 1.0, -273.15, None),
+    ("transducer_depth", "m"): ("depth_positive_down_m", "m", 1.0, 0.0, None),
+    ("depth_below_transducer", "m"): ("depth_positive_down_m", "m", 1.0, 0.0, None),
+    ("depth_m", "m"): ("depth_positive_down_m", "m", 1.0, 0.0, None),
+    ("depth", "m"): ("depth_positive_down_m", "m", 1.0, 0.0, None),
+    ("speed_of_sound", "m/s"): ("sound_speed_applied_mps", "m/s", 1.0, 0.0, ("subsurface.uuv",)),
+    ("sound_velocity", "m/s"): ("sound_speed_applied_mps", "m/s", 1.0, 0.0, ("subsurface.uuv",)),
+    ("heading", "deg"): ("heading_true_deg", "deg", 1.0, 0.0, None),
+    ("heading", "rad"): ("heading_true_deg", "deg", 180.0 / math.pi, 0.0, None),
+    ("roll", "deg"): ("attitude_roll_deg", "deg", 1.0, 0.0, None),
+    ("roll_cdeg", "deg"): ("attitude_roll_deg", "deg", 1.0, 0.0, None),
+    ("roll", "rad"): ("attitude_roll_deg", "deg", 180.0 / math.pi, 0.0, None),
+    ("pitch", "deg"): ("attitude_pitch_deg", "deg", 1.0, 0.0, None),
+    ("pitch_cdeg", "deg"): ("attitude_pitch_deg", "deg", 1.0, 0.0, None),
+    ("pitch", "rad"): ("attitude_pitch_deg", "deg", 180.0 / math.pi, 0.0, None),
+    ("yaw", "deg"): ("attitude_yaw_deg", "deg", 1.0, 0.0, None),
+    ("yaw_cdeg", "deg"): ("attitude_yaw_deg", "deg", 1.0, 0.0, None),
+    ("yaw", "rad"): ("attitude_yaw_deg", "deg", 180.0 / math.pi, 0.0, None),
+    ("speed_over_ground", "m/s"): ("ground_speed_mps", "m/s", 1.0, 0.0, None),
+    ("ground_speed", "m/s"): ("ground_speed_mps", "m/s", 1.0, 0.0, None),
+    ("course_over_ground", "deg"): ("course_over_ground_deg", "deg", 1.0, 0.0, None),
+    ("course_over_ground", "rad"): ("course_over_ground_deg", "deg", 180.0 / math.pi, 0.0, None),
+    ("wind_speed", "m/s"): ("wind_speed_mps", "m/s", 1.0, 0.0, None),
+    ("wind_direction", "deg"): ("wind_angle_deg", "deg", 1.0, 0.0, None),
+    ("wind_angle", "rad"): ("wind_angle_deg", "deg", 180.0 / math.pi, 0.0, None),
+    ("relative_humidity", "%"): ("relative_humidity_pct", "%", 1.0, 0.0, None),
+    ("voltage", "V"): ("battery_voltage_v", "V", 1.0, 0.0, None),
+    ("battery_potential_power_input_1", "V"): ("battery_voltage_v", "V", 1.0, 0.0, None),
+    ("charging_system_potential", "V"): ("battery_voltage_v", "V", 1.0, 0.0, None),
+    ("battery_voltage", "V"): ("battery_voltage_v", "V", 1.0, 0.0, None),
+    ("current", "A"): ("battery_current_a", "A", 1.0, 0.0, None),
+    ("net_battery_current", "A"): ("battery_current_a", "A", 1.0, 0.0, None),
+    ("battery_current", "A"): ("battery_current_a", "A", 1.0, 0.0, None),
+    ("battery_remaining", "%"): ("battery_remaining_pct", "%", 1.0, 0.0, None),
+    ("rpm", "rpm"): ("esc_rpm_mean", "rpm", 1.0, 0.0, ("air.uav",)),
+    ("wheel_based_vehicle_speed", "km/h"): ("odom_speed_mps", "m/s", 1.0 / 3.6, 0.0, None),
+}
+
+
+def _resolve_bus_namespace(domain: str = "ground", namespace: str | None = None) -> str:
+    if namespace is not None:
+        return namespace
+    if domain == "multi":
+        return "ground.ugv"
+    if domain in NAMESPACE_BY_DOMAIN:
+        return NAMESPACE_BY_DOMAIN[domain]
+    if domain in NAMESPACE_BY_DOMAIN.values():
+        return domain
+    raise ValueError(f"unsupported domain {domain!r}")
+
+
+def _map_bus_measurement(raw_name, raw_unit, prefix, namespace, field_map):
+    slug = "_".join(name_tokens(raw_name)) or "signal"
+    unit_clean = raw_unit if (isinstance(raw_unit, str) and raw_unit.strip()) else None
+    if field_map and (raw_name in field_map or slug in field_map):
+        spec = field_map[raw_name] if raw_name in field_map else field_map[slug]
+        if isinstance(spec, tuple):
+            sem_id, unit_override = spec[0], spec[1]
+            scale = float(spec[2]) if len(spec) > 2 else 1.0
+            offset = float(spec[3]) if len(spec) > 3 else 0.0
+            return sem_id, unit_override, scale, offset, (scale != 1.0 or offset != 0.0)
+        return str(spec), unit_clean, 1.0, 0.0, False
+    if slug == "temperature" and unit_clean == "degC":
+        sem_id = "water_temp_deg_c" if namespace in ("subsurface.uuv", "surface.usv") else "air_temp_deg_c"
+        return sem_id, "degC", 1.0, 0.0, False
+    rule = _CANONICAL_SIGNAL_RULES.get((slug, unit_clean))
+    if rule is not None:
+        sem_id, out_unit, scale, offset, allowed_ns = rule
+        if allowed_ns is None or namespace in allowed_ns:
+            derived = scale != 1.0 or offset != 0.0
+            return sem_id, out_unit, scale, offset, derived
+    return f"{prefix}.{slug}", unit_clean, 1.0, 0.0, False
+
+
+def frames_to_sidecar_ndjson(
+    decoded_or_frames,
+    *,
+    domain: str = "ground",
+    namespace: str | None = None,
+    source_id: str = "binary-bus",
+    sensor_location: str | None = None,
+    raw_bytes: bytes | str | None = None,
+    raw_digest: str | None = None,
+    media_type: str = "application/octet-stream",
+    clock_basis: str | None = None,
+    field_map: dict | None = None,
+    sidecar: SidecarBuffer | None = None,
+) -> list[str]:
+    """Convert decoded CAN (``.dbc`` / J1939 / NMEA 2000 / DroneCAN) or binary frames to sidecar NDJSON.
+
+    Quarantined, rejected, fragment, and unknown frames never emit observations. Command-shaped
+    message or signal names are filtered out fail-closed.
+    """
+    ns = _resolve_bus_namespace(domain, namespace)
+    profile_label = "frame"
+    if isinstance(decoded_or_frames, dict):
+        schema = decoded_or_frames.get("schema")
+        if schema in (CAN_DECODE_SCHEMA, DECODE_SCHEMA):
+            if decoded_or_frames.get("status") == "REFUSED":
+                return []
+            frames = decoded_or_frames.get("frames", [])
+            profile_label = str(decoded_or_frames.get("profile") or decoded_or_frames.get("protocol") or "bus")
+        else:
+            frames = [decoded_or_frames]
+    elif isinstance(decoded_or_frames, (list, tuple)):
+        frames = list(decoded_or_frames)
+    else:
+        raise TypeError("expected a decode report dict, a single frame dict, or a list of frame dicts")
+
+    fixed_artifacts = None
+    if raw_digest is not None:
+        fixed_artifacts = [make_artifact_ref(validate_digest(raw_digest), media_type, "raw_input")]
+    elif raw_bytes is not None:
+        fixed_artifacts = [make_artifact_ref(sha256_digest(_as_bytes(raw_bytes)), media_type, "raw_input")]
+
+    lines: list[str] = []
+    for frame in frames:
+        if not isinstance(frame, dict) or frame.get("status") not in ("VALID", "DEGRADED"):
+            continue
+        is_can = "signals" in frame
+        if is_can:
+            msg_name = frame.get("message") or "can_frame"
+            if is_command_shaped(msg_name) or is_command_identifier(msg_name):
+                continue
+            msg_slug = "_".join(name_tokens(msg_name)) or "can_frame"
+            prefix = f"can.{msg_slug}"
+            loc = sensor_location or f"can_{msg_slug}"
+            cells = frame["signals"]
+            ts = frame.get("timestamp_s")
+            if ts is not None and isinstance(ts, (int, float)) and not isinstance(ts, bool) and math.isfinite(ts):
+                event_time_ns = int(round(ts * 1_000_000_000))
+                basis = clock_basis or "host_received"
+            else:
+                event_time_ns = 0
+                basis = clock_basis or "unknown"
+        else:
+            prof_slug = "_".join(name_tokens(profile_label)) or "binary"
+            if is_command_shaped(prof_slug) or is_command_identifier(prof_slug):
+                continue
+            prefix = f"bin.{prof_slug}"
+            loc = sensor_location or f"binary_{prof_slug}"
+            cells = frame.get("fields", {})
+            if type(frame.get("event_time_ns")) is int:
+                event_time_ns = frame["event_time_ns"]
+                basis = clock_basis or "host_received"
+            else:
+                event_time_ns = int(frame.get("offset", 0))
+                basis = clock_basis or "unknown"
+
+        artifacts = fixed_artifacts or [
+            make_artifact_ref(sha256_digest(canonical_json_bytes(frame)), "application/json", "raw_input")
+        ]
+        frame_flags = set(frame.get("flags", ()))
+
+        for raw_name, cell in cells.items():
+            if is_command_shaped(raw_name) or is_command_identifier(raw_name):
+                continue
+            sem_id, out_unit, scale, offset, derived = _map_bus_measurement(
+                raw_name, cell.get("unit"), prefix, ns, field_map
+            )
+            if is_command_identifier(sem_id):
+                continue
+            cell_flags = set(cell.get("flags", ()))
+            q_flags: list[str] = []
+            q_status = "good"
+            if "out_of_declared_range" in cell_flags or "out_of_valid_range" in cell_flags:
+                q_flags.append("out_of_declared_range")
+                q_status = "suspect"
+            if "transfer_crc_unverified" in frame_flags:
+                q_flags.append("calibration_unknown")
+                q_status = "suspect"
+
+            raw_val = cell.get("value")
+            missing = None
+            out_val = None
+            if raw_val is None or isinstance(raw_val, bool):
+                if "not_available" in cell_flags and cell.get("raw") is not None:
+                    missing = {"reason": "sentinel", "encoded_value": str(cell["raw"])}
+                elif "non_finite" in cell_flags:
+                    missing = {"reason": "unknown", "detail": "non_finite_wire_value"}
+                    q_status = "bad"
+                else:
+                    missing = {"reason": "not_observed"}
+            else:
+                scaled = float(raw_val) * scale + offset
+                if sem_id == "heading_true_deg":
+                    scaled = scaled % 360.0
+                out_val = scaled
+
+            line = make_observation_extension(
+                namespace=ns,
+                semantic_id=sem_id,
+                value_kind="f64",
+                value=out_val,
+                missing=missing,
+                unit=out_unit,
+                event_time_ns=event_time_ns,
+                clock_basis=basis,
+                source_id=source_id,
+                sensor_location=loc,
+                raw_artifacts=artifacts,
+                observation_kind="derived" if derived else "raw",
+                transformer=_UNIT_SCALE_TRANSFORMER if derived else None,
+                quality_status=q_status,
+                quality_flags=q_flags,
+            )
+            lines.append(line)
+            if sidecar is not None:
+                sidecar.emit_line(line)
+    return lines
+
+
+def sidecar_index_to_episode_ndjson(
+    index_report: dict,
+    *,
+    domain: str = "ground",
+    namespace: str | None = None,
+    episode_prefix: str = "binary_sidecar",
+    annotator_id: str = "musubi_bridges.binary_bus",
+    timestamps_ns: list[int] | tuple[int, ...] | None = None,
+    sidecar: SidecarBuffer | None = None,
+) -> list[str]:
+    """Emit ``EpisodeAnnotationV1`` NDJSON lines for ``index_binary_sidecar`` drop anomalies."""
+    if not isinstance(index_report, dict) or index_report.get("schema") != SIDECAR_SCHEMA:
+        raise ValueError(f"expected a {SIDECAR_SCHEMA} dictionary")
+    if not index_report.get("drop_detected"):
+        return []
+    ns = _resolve_bus_namespace(domain, namespace)
+    if timestamps_ns:
+        win_start = min(int(t) for t in timestamps_ns)
+        win_end = max(int(t) for t in timestamps_ns)
+    elif index_report.get("window_start_ns") is not None and index_report.get("window_end_ns") is not None:
+        win_start = int(index_report["window_start_ns"])
+        win_end = int(index_report["window_end_ns"])
+    elif index_report.get("duration_ns") is not None:
+        dur = int(index_report["duration_ns"])
+        win_start = min(0, dur)
+        win_end = max(0, dur)
+    else:
+        win_start = 0
+        win_end = 0
+
+    digest = validate_digest(index_report["sha256"])
+    short_hash = digest.split(":", 1)[1][:12]
+    artifact = make_artifact_ref(
+        index_report["artifact_ref"]["digest"],
+        index_report["artifact_ref"]["media_type"],
+        index_report["artifact_ref"]["role"],
+    )
+    lines: list[str] = []
+    for reason in index_report.get("drop_reasons", ()):
+        reason_slug = reason.replace(".", "_")
+        episode_id = f"{episode_prefix}_{reason_slug}_{short_hash}"
+        line = make_episode_annotation(
+            episode_id=episode_id,
+            window_start_ns=win_start,
+            window_end_ns=win_end,
+            taxonomy_namespace=ns,
+            label=reason,
+            annotation_kind="observation",
+            certainty="suspected",
+            label_source={"kind": "post_run_inspection"},
+            annotator_id=annotator_id,
+            evidence=[artifact],
+        )
+        lines.append(line)
+        if sidecar is not None:
+            sidecar.emit_line(line)
+    return lines
+
+
+class BinaryBusSidecarBridge:
+    """Stateful read-only wrapper accumulating binary/CAN observations and sidecar drop episodes."""
+
+    def __init__(self, *, domain: str = "ground", source_id: str = "binary-bus",
+                 sidecar_sink: object | None = None) -> None:
+        self.domain = domain
+        self.namespace = _resolve_bus_namespace(domain)
+        self.source_id = source_id
+        self.sidecar = SidecarBuffer(sink=sidecar_sink)
+        self.latest: dict[str, object] = {}
+
+    @property
+    def sidecar_lines(self) -> list[str]:
+        return self.sidecar.lines
+
+    def drain_sidecar_ndjson(self) -> str:
+        return self.sidecar.drain_ndjson()
+
+    def ingest_candump(self, dbc_or_profile, text_or_bytes, *, field_map: dict | None = None) -> dict:
+        raw = _as_bytes(text_or_bytes, "capture")
+        report = decode_candump(dbc_or_profile, text_or_bytes)
+        self.latest["candump"] = report
+        frames_to_sidecar_ndjson(
+            report,
+            namespace=self.namespace,
+            source_id=self.source_id,
+            raw_bytes=raw,
+            field_map=field_map,
+            sidecar=self.sidecar,
+        )
+        return report
+
+    def ingest_binary_stream(self, profile, data, *, field_map: dict | None = None) -> dict:
+        raw = _as_bytes(data, "stream")
+        report = decode_binary_stream(profile, raw)
+        self.latest["binary_stream"] = report
+        frames_to_sidecar_ndjson(
+            report,
+            namespace=self.namespace,
+            source_id=self.source_id,
+            raw_bytes=raw,
+            field_map=field_map,
+            sidecar=self.sidecar,
+        )
+        return report
+
+    def ingest_sidecar_blob(self, data, *, media_type: str, chunk_magic: bytes | None = None,
+                            timestamps_ns: list[int] | None = None) -> dict:
+        report = index_binary_sidecar(
+            data,
+            media_type=media_type,
+            chunk_magic=chunk_magic,
+            timestamps_ns=timestamps_ns,
+        )
+        self.latest["sidecar_index"] = report
+        sidecar_index_to_episode_ndjson(
+            report,
+            namespace=self.namespace,
+            timestamps_ns=timestamps_ns,
+            sidecar=self.sidecar,
+        )
+        return report

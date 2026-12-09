@@ -10,8 +10,19 @@ import struct
 from urllib.parse import urlsplit
 
 from .common import Bridge, Refusal, loopback, number, position
+from .sidecar import (
+    LASERSCAN_NEAREST_TRANSFORMER,
+    NAMESPACE_BY_DOMAIN,
+    QUATERNION_EULER_TRANSFORMER,
+    HydrostaticDepthConfig,
+    canonical_json_bytes,
+    make_artifact_ref,
+    quaternion_to_euler_deg,
+    sha256_digest,
+)
 
 ALLOWED_WS_OPS = frozenset({"subscribe"})
+PLATFORM_DOMAINS = ("air", "ground", "surface", "subsurface")
 LIMIT = 1 << 20
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 FIX = "sensor_msgs/msg/NavSatFix"
@@ -105,13 +116,22 @@ def _battery(msg):
                 battery_remaining_pct=None if percentage is None else percentage * 100)
 
 
-def _fluid_pressure(msg):
+def _fluid_pressure(msg, hydrostatic=None):
     pressure = number(msg["fluid_pressure"])
     if pressure < 0:
         raise Refusal("invalid_pressure_message")
-    sea = max(0.0, (pressure - STANDARD_ATMOSPHERE_PA) / 10000.0)
-    return dict(fluid_pressure_pa=pressure, variance=_maybe(msg, "variance"),
-                sea_pressure_dbar=sea)
+    hydro = hydrostatic if hydrostatic is not None else HydrostaticDepthConfig()
+    conv = hydro.convert_pressure_pa(pressure)
+    return dict(
+        fluid_pressure_pa=pressure,
+        variance=_maybe(msg, "variance"),
+        sea_pressure_dbar=conv.sea_pressure_dbar,
+        depth_positive_down_m=conv.depth_positive_down_m,
+        depth_conversion_basis=conv.depth_conversion_basis,
+        reference_atmosphere_hpa=conv.reference_atmosphere_hpa,
+        water_density_kg_m3=conv.water_density_kg_m3,
+        hydrostatic_approx=conv.is_approximation,
+    )
 
 
 def _reject_constant(value):
@@ -144,7 +164,20 @@ def _odometry(msg, origin):
                     None if base["alt_m"] is None else base["alt_m"] + up)
 
 
-def parse_ros2_message(message, *, topic_types=None, geo_origin=None):
+def _header_time(msg):
+    header = msg.get("header") if isinstance(msg, dict) else None
+    stamp = header.get("stamp") if isinstance(header, dict) else None
+    if isinstance(stamp, dict):
+        sec = stamp.get("sec", stamp.get("secs"))
+        nsec = stamp.get("nanosec", stamp.get("nsecs", 0))
+        if type(sec) is int and type(nsec) is int and 0 <= nsec < 1_000_000_000:
+            return sec * 1_000_000_000 + nsec, "rtc_set_once"
+    return 0, "host_received"
+
+
+def parse_ros2_message(message, *, topic_types=None, geo_origin=None, hydrostatic=None):
+    if hydrostatic is not None and not isinstance(hydrostatic, HydrostaticDepthConfig):
+        raise TypeError("hydrostatic must be a HydrostaticDepthConfig or None")
     try:
         if isinstance(message, (str, bytes)):
             message = json.loads(message, parse_constant=_reject_constant)
@@ -184,7 +217,7 @@ def parse_ros2_message(message, *, topic_types=None, geo_origin=None):
         elif kind == ODOM:
             result.update(_odometry(msg, msg.get("geo_origin", geo_origin)))
         elif kind == FLUID_PRESSURE:
-            result.update(_fluid_pressure(msg))
+            result.update(_fluid_pressure(msg, hydrostatic))
         elif kind == RANGE:
             result.update(_range(msg))
         elif kind == LASER_SCAN:
@@ -270,14 +303,24 @@ def _upgrade(sock, reader, target, authority):
 
 
 class Ros2WsBridge(Bridge):
-    def __init__(self, client, platform_id="robot-1", geo_origin=None):
-        super().__init__(client)
+    def __init__(self, client, platform_id="robot-1", geo_origin=None, platform_domain="ground", *,
+                 hydrostatic=None, sidecar_sink=None):
+        super().__init__(client, sidecar_sink=sidecar_sink)
+        if platform_domain not in PLATFORM_DOMAINS:
+            raise ValueError(f"platform_domain must be one of {PLATFORM_DOMAINS}")
+        if hydrostatic is not None and not isinstance(hydrostatic, HydrostaticDepthConfig):
+            raise TypeError("hydrostatic must be a HydrostaticDepthConfig or None")
         self.platform_id = platform_id
         self.geo_origin = geo_origin
+        self.platform_domain = platform_domain
+        self.hydrostatic = hydrostatic
         self.latest_imu = {}
         # Latest sensor-only message per topic (IMU, pressure, range, scan, battery).
         self.latest_sensors = {}
         self._socket = None
+
+    def _effective_hydrostatic(self) -> HydrostaticDepthConfig:
+        return self.hydrostatic if self.hydrostatic is not None else HydrostaticDepthConfig()
 
     def _send_control_op(self, op, payload):
         if op not in ALLOWED_WS_OPS or set(payload) != {"topic", "type"}:
@@ -290,7 +333,12 @@ class Ros2WsBridge(Bridge):
     def _ingest(self, message, mapping=None):
         self.stats.frames_seen += 1
         try:
-            data = parse_ros2_message(message, topic_types=mapping, geo_origin=self.geo_origin)
+            data = parse_ros2_message(
+                message,
+                topic_types=mapping,
+                geo_origin=self.geo_origin,
+                hydrostatic=self.hydrostatic,
+            )
             topic = data.pop("topic")
             if mapping is not None and topic not in mapping:
                 raise Refusal("unsubscribed_topic")
@@ -299,11 +347,122 @@ class Ros2WsBridge(Bridge):
                 if kind == IMU:
                     self.latest_imu[topic] = data
                 self.latest_sensors[topic] = dict(data, type=kind)
+                self._emit_sensor_sidecar(message, topic, kind, data)
             else:
-                self.submit(self.client.ingest, platform_id=self.platform_id, adapter="ros2-ws",
-                            source=f"{self.platform_id}{topic}", **data)
+                self.submit(
+                    self.client.ingest,
+                    platform_id=self.platform_id,
+                    platform_domain=self.platform_domain,
+                    adapter="ros2-ws",
+                    source=f"{self.platform_id}{topic}",
+                    **data,
+                )
         except Refusal as exc:
             self.stats.refuse(str(exc))
+
+    def _emit_sensor_sidecar(self, raw_message, topic, kind, data):
+        if isinstance(raw_message, bytes):
+            raw_bytes = raw_message
+            parsed_msg = json.loads(raw_message).get("msg", {})
+        elif isinstance(raw_message, str):
+            raw_bytes = raw_message.encode("utf-8")
+            parsed_msg = json.loads(raw_message).get("msg", {})
+        else:
+            raw_bytes = canonical_json_bytes(raw_message)
+            parsed_msg = raw_message.get("msg", {}) if isinstance(raw_message, dict) else {}
+        event_time_ns, clock_basis = _header_time(parsed_msg)
+        namespace = NAMESPACE_BY_DOMAIN[self.platform_domain]
+        source_id = f"{self.platform_id}{topic}"
+        sensor_location = topic.strip("/") or "ros2_sensor"
+        artifacts = [make_artifact_ref(sha256_digest(raw_bytes), "application/json", "raw_input")]
+
+        def emit(semantic_id, value_kind, value, unit, *, derived=False, transformer=None,
+                 missing=None, valid_range=None, quality_status="good", quality_flags=()):
+            self.sidecar.emit_observation(
+                namespace=namespace,
+                semantic_id=semantic_id,
+                value_kind=value_kind,
+                value=value,
+                missing=missing,
+                unit=unit,
+                event_time_ns=event_time_ns,
+                clock_basis=clock_basis,
+                source_id=source_id,
+                sensor_location=sensor_location,
+                raw_artifacts=artifacts,
+                observation_kind="derived" if derived else "raw",
+                transformer=transformer,
+                quality_status=quality_status,
+                quality_flags=quality_flags,
+                valid_range=valid_range,
+            )
+
+        if kind == IMU:
+            qx, qy, qz, qw = data["quaternion"]
+            euler = quaternion_to_euler_deg(qw, qx, qy, qz)
+            for idx, sem_id in enumerate(("attitude_roll_deg", "attitude_pitch_deg", "attitude_yaw_deg")):
+                val = None if euler is None else euler[idx]
+                emit(
+                    sem_id, "f64", val, "deg",
+                    derived=True,
+                    transformer=QUATERNION_EULER_TRANSFORMER,
+                    missing=None if val is not None else {"reason": "not_observed"},
+                )
+            emit("angular_rate_z_rad_s", "f64", data["angular_velocity"][2], "rad/s")
+        elif kind == FLUID_PRESSURE:
+            hydro = self._effective_hydrostatic()
+            tx = hydro.transformer_reference()
+            q_status = hydro.quality_status()
+            q_flags = hydro.quality_flags()
+            emit("fluid_pressure_pa", "f64", data["fluid_pressure_pa"], "Pa")
+            emit("sea_pressure_dbar", "f64", data["sea_pressure_dbar"], "dbar",
+                 derived=True, transformer=tx, quality_status=q_status, quality_flags=q_flags)
+            emit("depth_positive_down_m", "f64", data["depth_positive_down_m"], "m",
+                 derived=True, transformer=tx, quality_status=q_status, quality_flags=q_flags)
+            if self.platform_domain == "subsurface":
+                emit("depth_conversion_basis", "text", data["depth_conversion_basis"], None,
+                     derived=True, transformer=tx, quality_status=q_status, quality_flags=q_flags)
+                emit("reference_atmosphere_hpa", "f64", data["reference_atmosphere_hpa"], "hPa",
+                     derived=True, transformer=tx, quality_status=q_status, quality_flags=q_flags)
+                emit("water_density_kg_m3", "f64", data["water_density_kg_m3"], "kg/m3",
+                     derived=True, transformer=tx, quality_status=q_status, quality_flags=q_flags)
+        elif kind == RANGE:
+            val = data["range_m"]
+            in_bounds = data["in_bounds"]
+            emit(
+                "rangefinder_distance_m", "f64", val, "m",
+                valid_range=(data["min_range_m"], data["max_range_m"]),
+                missing=None if val is not None else {"reason": "not_observed"},
+                quality_status="good" if (val is None or in_bounds) else "suspect",
+                quality_flags=() if (val is None or in_bounds) else ("out_of_declared_range",),
+            )
+        elif kind == LASER_SCAN:
+            nearest_m = data["nearest_obstacle_m"]
+            bearing_rad = data["nearest_bearing_rad"]
+            emit(
+                "lidar_nearest_obstacle_m", "f64", nearest_m, "m",
+                derived=True,
+                transformer=LASERSCAN_NEAREST_TRANSFORMER,
+                valid_range=(data["range_min_m"], data["range_max_m"]),
+                missing=None if nearest_m is not None else {"reason": "not_observed"},
+            )
+            emit(
+                "lidar_nearest_bearing_rad", "f64", bearing_rad, "rad",
+                derived=True,
+                transformer=LASERSCAN_NEAREST_TRANSFORMER,
+                missing=None if bearing_rad is not None else {"reason": "not_observed"},
+            )
+        elif kind == BATTERY:
+            for key, sem_id, unit in (
+                ("voltage_v", "battery_voltage_v", "V"),
+                ("current_a", "battery_current_a", "A"),
+                ("battery_remaining_pct", "battery_remaining_pct", "%"),
+            ):
+                val = data[key]
+                emit(
+                    sem_id, "f64", val, unit,
+                    missing=None if val is not None else {"reason": "not_observed"},
+                )
 
     def ingest_ndjson(self, iterable):
         for line in iterable:

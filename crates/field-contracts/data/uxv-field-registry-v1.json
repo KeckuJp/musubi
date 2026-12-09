@@ -632,6 +632,3474 @@
         "role": "candidate"
       },
       "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "heading_true_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True heading clockwise from geographic north in [0, 360).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "heading_true_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True heading clockwise from geographic north in [0, 360).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "heading_true_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True heading clockwise from geographic north in [0, 360).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "heading_true_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True heading clockwise from geographic north in [0, 360).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "angular_rate_z_rad_s",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad/s",
+      "description": "Body-frame yaw angular velocity around the z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "angular_rate_z_rad_s",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad/s",
+      "description": "Body-frame yaw angular velocity around the z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "angular_rate_z_rad_s",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad/s",
+      "description": "Body-frame yaw angular velocity around the z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "angular_rate_z_rad_s",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad/s",
+      "description": "Body-frame yaw angular velocity around the z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "odom_vx_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame x axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "odom_vx_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame x axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "odom_vx_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame x axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "odom_vx_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame x axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "odom_vy_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "odom_vy_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "odom_vy_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "odom_vy_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "odom_vz_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "odom_vz_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "odom_vz_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "odom_vz_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "ground_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Horizontal speed over ground.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "ground_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Horizontal speed over ground.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "ground_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Horizontal speed over ground.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "ground_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Horizontal speed over ground.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "course_over_ground_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True course over ground clockwise from geographic north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "course_over_ground_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True course over ground clockwise from geographic north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "course_over_ground_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True course over ground clockwise from geographic north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "course_over_ground_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True course over ground clockwise from geographic north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "battery_voltage_v",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "V",
+      "description": "Measured battery terminal potential.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "battery_voltage_v",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "V",
+      "description": "Measured battery terminal potential.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "battery_voltage_v",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "V",
+      "description": "Measured battery terminal potential.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "battery_voltage_v",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "V",
+      "description": "Measured battery terminal potential.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "battery_current_a",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "A",
+      "description": "Measured signed battery current.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "battery_current_a",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "A",
+      "description": "Measured signed battery current.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "battery_current_a",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "A",
+      "description": "Measured signed battery current.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "battery_current_a",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "A",
+      "description": "Measured signed battery current.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "battery_remaining_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Reported remaining battery state of charge.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "battery_remaining_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Reported remaining battery state of charge.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "battery_remaining_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Reported remaining battery state of charge.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "battery_remaining_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Reported remaining battery state of charge.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "rangefinder_distance_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Measured single-beam rangefinder or sonar distance.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "rangefinder_distance_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Measured single-beam rangefinder or sonar distance.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "rangefinder_distance_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Measured single-beam rangefinder or sonar distance.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "rangefinder_distance_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Measured single-beam rangefinder or sonar distance.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "fluid_pressure_pa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "Pa",
+      "description": "Absolute ambient fluid or barometric pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "fluid_pressure_pa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "Pa",
+      "description": "Absolute ambient fluid or barometric pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "fluid_pressure_pa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "Pa",
+      "description": "Absolute ambient fluid or barometric pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "fluid_pressure_pa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "Pa",
+      "description": "Absolute ambient fluid or barometric pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "ground.ugv",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "air.uav",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "surface.usv",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "water_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "In-situ water temperature at the vehicle sensor.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "water_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "In-situ water temperature at the vehicle sensor.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "water_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "In-situ water temperature at the vehicle sensor.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "air_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "Ambient air temperature measured at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "air_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "Ambient air temperature measured at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "air_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "Ambient air temperature measured at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "air_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "Ambient air temperature measured at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "wind_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Measured wind speed at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "wind_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Measured wind speed at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "wind_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Measured wind speed at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "wind_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Measured wind speed at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "wind_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Measured wind angle relative to the declared reference.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "wind_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Measured wind angle relative to the declared reference.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "wind_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Measured wind angle relative to the declared reference.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "wind_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Measured wind angle relative to the declared reference.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "relative_humidity_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Ambient relative humidity.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "relative_humidity_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Ambient relative humidity.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "relative_humidity_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Ambient relative humidity.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "relative_humidity_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Ambient relative humidity.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "transducer_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Angular displacement reported by an NMEA XDR transducer.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "transducer_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Angular displacement reported by an NMEA XDR transducer.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "transducer_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Angular displacement reported by an NMEA XDR transducer.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "transducer_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Angular displacement reported by an NMEA XDR transducer.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_rms_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "RMS value of the standard deviation of GNSS range inputs.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_rms_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "RMS value of the standard deviation of GNSS range inputs.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_rms_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "RMS value of the standard deviation of GNSS range inputs.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_rms_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "RMS value of the standard deviation of GNSS range inputs.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_error_major_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-major axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_error_major_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-major axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_error_major_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-major axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_error_major_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-major axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_error_minor_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-minor axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_error_minor_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-minor axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_error_minor_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-minor axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_error_minor_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-minor axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the GNSS error ellipse semi-major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the GNSS error ellipse semi-major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the GNSS error ellipse semi-major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the GNSS error ellipse semi-major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_sigma_lat_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS latitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_sigma_lat_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS latitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_sigma_lat_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS latitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_sigma_lat_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS latitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_sigma_lon_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS longitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_sigma_lon_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS longitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_sigma_lon_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS longitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_sigma_lon_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS longitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gnss_sigma_alt_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS altitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "ground.ugv",
+        "semantic_id": "gnss_sigma_alt_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS altitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "air.uav",
+        "semantic_id": "gnss_sigma_alt_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS altitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "surface.usv",
+        "semantic_id": "gnss_sigma_alt_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS altitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_bearing_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Acoustic bearing from the transceiver clockwise from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_elevation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Acoustic elevation angle from the horizontal plane, negative down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the acoustic position error ellipse major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "usbl_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the acoustic position error ellipse major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "acoustic_blackout",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Episode window where expected USBL acoustic fixes were absent beyond the gap threshold.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "transponder_slot_collision",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Episode window where multiple motherships observed an unbound shared transponder slot.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "sound_speed_basis_uncalibrated",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Episode window where acoustic range used an unmeasured or assumed constant sound speed.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "gap_exceeds_1.5x_median",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with inter-chunk gap exceeding 1.5x median.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "ground.ugv",
+        "semantic_id": "gap_exceeds_1.5x_median",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with inter-chunk gap exceeding 1.5x median.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "air.uav",
+        "semantic_id": "gap_exceeds_1.5x_median",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with inter-chunk gap exceeding 1.5x median.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "surface.usv",
+        "semantic_id": "gap_exceeds_1.5x_median",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with inter-chunk gap exceeding 1.5x median.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "timestamps_backwards",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with non-monotonic chunk timestamps.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "ground.ugv",
+        "semantic_id": "timestamps_backwards",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with non-monotonic chunk timestamps.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "air.uav",
+        "semantic_id": "timestamps_backwards",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with non-monotonic chunk timestamps.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "surface.usv",
+        "semantic_id": "timestamps_backwards",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with non-monotonic chunk timestamps.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "subsurface.uuv",
+        "semantic_id": "chunk_timestamp_count_mismatch",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture whose chunk count disagrees with timestamp count.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "ground.ugv",
+        "semantic_id": "chunk_timestamp_count_mismatch",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture whose chunk count disagrees with timestamp count.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "air.uav",
+        "semantic_id": "chunk_timestamp_count_mismatch",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture whose chunk count disagrees with timestamp count.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "surface.usv",
+        "semantic_id": "chunk_timestamp_count_mismatch",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture whose chunk count disagrees with timestamp count.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
     }
   ]
 }

@@ -94,12 +94,54 @@ fn observation_for(
     }
 }
 
+fn annotation_for(entry: &RegistryEntryV1, episode_id: &str, time_ns: i64) -> EpisodeAnnotationV1 {
+    EpisodeAnnotationV1 {
+        schema_version: SCHEMA_VERSION_V1.to_owned(),
+        episode_id: episode_id.to_owned(),
+        window_start_ns: time_ns,
+        window_end_ns: time_ns + 500,
+        taxonomy_namespace: entry.key.namespace.clone(),
+        taxonomy_version: entry.key.semantic_version.clone(),
+        label: entry.key.semantic_id.clone(),
+        annotation_kind: AnnotationKindV1::Observation,
+        certainty: AnnotationCertaintyV1::Suspected,
+        label_source: AnnotationSourceV1::PostRunInspection,
+        annotator_id: "synthetic_verifier".to_owned(),
+        evidence: vec![ArtifactReferenceV1 {
+            digest: digest('e'),
+            media_type: "application/x-ndjson".to_owned(),
+            role: ArtifactRoleV1::RawInput,
+        }],
+    }
+}
+
 fn entry<'a>(registry: &'a RegistryV1, namespace: &str, semantic_id: &str) -> &'a RegistryEntryV1 {
     registry
         .entries
         .iter()
-        .find(|entry| entry.key.namespace == namespace && entry.key.semantic_id == semantic_id)
+        .find(|entry| {
+            entry.key.namespace == namespace
+                && entry.key.semantic_id == semantic_id
+                && entry.key.kind != RegistryKindV1::AnnotationLabel
+        })
         .unwrap_or_else(|| panic!("registry entry {namespace}/{semantic_id}"))
+}
+
+fn entry_with_kind<'a>(
+    registry: &'a RegistryV1,
+    kind: RegistryKindV1,
+    namespace: &str,
+    semantic_id: &str,
+) -> &'a RegistryEntryV1 {
+    registry
+        .entries
+        .iter()
+        .find(|entry| {
+            entry.key.kind == kind
+                && entry.key.namespace == namespace
+                && entry.key.semantic_id == semantic_id
+        })
+        .unwrap_or_else(|| panic!("registry entry {kind}|{namespace}|{semantic_id}"))
 }
 
 fn known(registry: &RegistryV1, observation: &ObservationExtensionV1) -> bool {
@@ -217,12 +259,25 @@ fn every_domain_admits_known_records_and_preserves_unseen_vendor_keys() {
         );
     }
     // Every entry in the file is admissible as-is.
-    for entry in &registry.entries {
-        assert!(
-            known(&registry, &observation_for(entry, "unit_1", 1)),
-            "{}",
-            entry.key
-        );
+    for (idx, entry) in registry.entries.iter().enumerate() {
+        if entry.key.kind == RegistryKindV1::AnnotationLabel {
+            let episode_id = format!("episode_{idx}");
+            let annotation = annotation_for(entry, &episode_id, 1);
+            assert!(
+                matches!(
+                    registry.validate_annotation(&annotation),
+                    Ok(AnnotationRegistryOutcomeV1::KnownValidated { .. })
+                ),
+                "{}",
+                entry.key
+            );
+        } else {
+            assert!(
+                known(&registry, &observation_for(entry, "unit_1", 1)),
+                "{}",
+                entry.key
+            );
+        }
     }
 
     // A known key with a mismatched unit is an error, never a silent coercion.
@@ -259,9 +314,18 @@ fn multi_domain_ndjson_stream_round_trips() {
     let mut records = vec![RecordV1::Registry(registry.clone())];
     for (index, entry) in registry.entries.iter().enumerate() {
         let time = i64::try_from(index).expect("small index") * 1_000;
-        records.push(RecordV1::ObservationExtension(observation_for(
-            entry, "unit_1", time,
-        )));
+        if entry.key.kind == RegistryKindV1::AnnotationLabel {
+            let episode_id = format!("episode_{index}");
+            records.push(RecordV1::EpisodeAnnotation(annotation_for(
+                entry,
+                &episode_id,
+                time,
+            )));
+        } else {
+            records.push(RecordV1::ObservationExtension(observation_for(
+                entry, "unit_1", time,
+            )));
+        }
     }
     let mut missing = observation_for(entry(&registry, "subsurface.uuv", "dvl_altitude_m"), "u", 9);
     missing.value = None;
@@ -501,4 +565,167 @@ fn oss_differentiation_provenance_and_ddil_case() {
         })]
     );
     assert_eq!(unknown_preserved, vec!["receiver_gain_db".to_owned()]);
+}
+
+#[test]
+fn symmetric_four_domain_sensor_hydrostatic_and_episode_coverage() {
+    let registry = registry();
+    let domains = ["air.uav", "ground.ugv", "surface.usv", "subsurface.uuv"];
+    let shared_observations = [
+        ("attitude_roll_deg", PrimitiveValueKindV1::F64, Some("deg")),
+        ("attitude_pitch_deg", PrimitiveValueKindV1::F64, Some("deg")),
+        ("attitude_yaw_deg", PrimitiveValueKindV1::F64, Some("deg")),
+        ("heading_true_deg", PrimitiveValueKindV1::F64, Some("deg")),
+        (
+            "angular_rate_z_rad_s",
+            PrimitiveValueKindV1::F64,
+            Some("rad/s"),
+        ),
+        ("odom_speed_mps", PrimitiveValueKindV1::F64, Some("m/s")),
+        ("odom_vx_mps", PrimitiveValueKindV1::F64, Some("m/s")),
+        ("odom_vy_mps", PrimitiveValueKindV1::F64, Some("m/s")),
+        ("odom_vz_mps", PrimitiveValueKindV1::F64, Some("m/s")),
+        ("ground_speed_mps", PrimitiveValueKindV1::F64, Some("m/s")),
+        (
+            "course_over_ground_deg",
+            PrimitiveValueKindV1::F64,
+            Some("deg"),
+        ),
+        ("battery_voltage_v", PrimitiveValueKindV1::F64, Some("V")),
+        ("battery_current_a", PrimitiveValueKindV1::F64, Some("A")),
+        (
+            "battery_remaining_pct",
+            PrimitiveValueKindV1::F64,
+            Some("%"),
+        ),
+        (
+            "rangefinder_distance_m",
+            PrimitiveValueKindV1::F64,
+            Some("m"),
+        ),
+        (
+            "lidar_nearest_obstacle_m",
+            PrimitiveValueKindV1::F64,
+            Some("m"),
+        ),
+        (
+            "lidar_nearest_bearing_rad",
+            PrimitiveValueKindV1::F64,
+            Some("rad"),
+        ),
+        ("fluid_pressure_pa", PrimitiveValueKindV1::F64, Some("Pa")),
+        ("sea_pressure_dbar", PrimitiveValueKindV1::F64, Some("dbar")),
+        (
+            "depth_positive_down_m",
+            PrimitiveValueKindV1::F64,
+            Some("m"),
+        ),
+        (
+            "reference_atmosphere_hpa",
+            PrimitiveValueKindV1::F64,
+            Some("hPa"),
+        ),
+        (
+            "water_density_kg_m3",
+            PrimitiveValueKindV1::F64,
+            Some("kg/m3"),
+        ),
+        ("depth_conversion_basis", PrimitiveValueKindV1::Text, None),
+        ("water_temp_deg_c", PrimitiveValueKindV1::F64, Some("degC")),
+        ("air_temp_deg_c", PrimitiveValueKindV1::F64, Some("degC")),
+        ("wind_speed_mps", PrimitiveValueKindV1::F64, Some("m/s")),
+        ("wind_angle_deg", PrimitiveValueKindV1::F64, Some("deg")),
+        (
+            "relative_humidity_pct",
+            PrimitiveValueKindV1::F64,
+            Some("%"),
+        ),
+        (
+            "transducer_angle_deg",
+            PrimitiveValueKindV1::F64,
+            Some("deg"),
+        ),
+        ("gnss_rms_m", PrimitiveValueKindV1::F64, Some("m")),
+        ("gnss_error_major_m", PrimitiveValueKindV1::F64, Some("m")),
+        ("gnss_error_minor_m", PrimitiveValueKindV1::F64, Some("m")),
+        (
+            "gnss_error_orientation_deg",
+            PrimitiveValueKindV1::F64,
+            Some("deg"),
+        ),
+    ];
+    let shared_derived = [
+        "attitude_roll_deg",
+        "attitude_pitch_deg",
+        "attitude_yaw_deg",
+        "odom_speed_mps",
+        "lidar_nearest_obstacle_m",
+        "lidar_nearest_bearing_rad",
+        "sea_pressure_dbar",
+        "depth_positive_down_m",
+        "reference_atmosphere_hpa",
+        "water_density_kg_m3",
+        "depth_conversion_basis",
+    ];
+    let shared_labels = [
+        "gap_exceeds_1.5x_median",
+        "timestamps_backwards",
+        "chunk_timestamp_count_mismatch",
+    ];
+
+    for domain in domains {
+        for (semantic_id, expected_kind, expected_unit) in shared_observations {
+            let found =
+                entry_with_kind(&registry, RegistryKindV1::Observation, domain, semantic_id);
+            assert_eq!(found.value_kind, expected_kind, "{domain}/{semantic_id}");
+            assert_eq!(
+                found.unit.as_deref(),
+                expected_unit,
+                "{domain}/{semantic_id}"
+            );
+        }
+        for semantic_id in shared_derived {
+            let found = entry_with_kind(
+                &registry,
+                RegistryKindV1::DerivedFeature,
+                domain,
+                semantic_id,
+            );
+            assert!(!found.deprecated, "{domain}/{semantic_id}");
+        }
+        for label in shared_labels {
+            let found = entry_with_kind(&registry, RegistryKindV1::AnnotationLabel, domain, label);
+            assert_eq!(found.value_kind, PrimitiveValueKindV1::Text);
+            assert_eq!(found.unit, None);
+        }
+    }
+
+    for usbl_id in [
+        "usbl_bearing_deg",
+        "usbl_elevation_deg",
+        "usbl_error_orientation_deg",
+    ] {
+        let found = entry_with_kind(
+            &registry,
+            RegistryKindV1::Observation,
+            "subsurface.uuv",
+            usbl_id,
+        );
+        assert_eq!(found.value_kind, PrimitiveValueKindV1::F64);
+        assert_eq!(found.unit.as_deref(), Some("deg"));
+    }
+    for usbl_label in [
+        "acoustic_blackout",
+        "transponder_slot_collision",
+        "sound_speed_basis_uncalibrated",
+    ] {
+        let found = entry_with_kind(
+            &registry,
+            RegistryKindV1::AnnotationLabel,
+            "subsurface.uuv",
+            usbl_label,
+        );
+        assert_eq!(found.value_kind, PrimitiveValueKindV1::Text);
+        assert_eq!(found.unit, None);
+    }
 }

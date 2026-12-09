@@ -21,9 +21,13 @@ if str(ROOT / "python") not in sys.path:
     sys.path.insert(0, str(ROOT / "python"))
 
 from musubi_bridges import (
+    BinaryBusSidecarBridge,
+    HydrostaticDepthConfig,
     MavlinkUdpBridge,
+    NAMESPACE_BY_DOMAIN,
     Nmea0183Bridge,
     Ros2WsBridge,
+    binary_bus as bb,
     decode_mavlink_frame,
     parse_nmea_sentence,
     parse_ros2_message,
@@ -57,10 +61,13 @@ NODE_FIELDS = {
 PUBLIC_FILES = [
     "crates/field-contracts/data/uxv-field-registry-v1.json",
     "crates/field-contracts/tests/uxv_multidomain_registry.rs",
+    "crates/field-contracts/tests/python_five_bridges_sidecar_roundtrip.rs",
+    "python/musubi_bridges/sidecar.py",
     "python/musubi_bridges/mavlink_udp.py",
     "python/musubi_bridges/nmea0183.py",
     "python/musubi_bridges/ros2_ws.py",
     "python/musubi_bridges/usbl_replay.py",
+    "tests/bridges/test_sidecar_five_bridges.py",
     "tests/test_phase10_multidomain_bridges.py",
 ]
 _U8, _U16, _I16, _U32, _I32, _U64, _F32, _I8 = (
@@ -598,11 +605,18 @@ class MavlinkMultiDomainTests(unittest.TestCase):
 
     def test_live_loopback_udp_batch_with_signed_mavlink2_frames(self):
         try:
+            with (
+                socket.socket(type=socket.SOCK_DGRAM) as rx_probe,
+                socket.socket(type=socket.SOCK_DGRAM) as tx_probe,
+            ):
+                rx_probe.bind(("127.0.0.1", 0))
+                tx_probe.sendto(b"p", rx_probe.getsockname())
+                rx_probe.recvfrom(1)
             with socket.socket(type=socket.SOCK_DGRAM) as probe:
                 probe.bind(("127.0.0.1", 0))
                 endpoint = probe.getsockname()
         except PermissionError as exc:
-            self.skipTest(f"loopback UDP bind unavailable: {exc}")
+            self.skipTest(f"loopback UDP bind/send unavailable: {exc}")
 
         bound = threading.Event()
         stop = threading.Event()
@@ -1248,7 +1262,7 @@ class LiveNodeAndReadOnlySurfaceTests(unittest.TestCase):
         self.assertEqual(platforms, ["rov-7", "auv-1", "rov-2"])
 
     def test_bridges_ast_has_zero_outbound_transmit_calls(self):
-        for module in ("mavlink_udp", "nmea0183", "usbl_replay"):
+        for module in ("mavlink_udp", "nmea0183", "usbl_replay", "sidecar", "binary_bus"):
             tree = ast.parse((ROOT / f"python/musubi_bridges/{module}.py").read_text())
             calls = {
                 n.func.attr
@@ -1259,14 +1273,133 @@ class LiveNodeAndReadOnlySurfaceTests(unittest.TestCase):
             if module != "nmea0183":
                 forbidden.update({"connect", "create_connection"})
             self.assertFalse(forbidden & calls, module)
-        tree = ast.parse((ROOT / "python/musubi_bridges/usbl_replay.py").read_text())
-        imported = {
-            a.name
-            for n in ast.walk(tree)
-            if isinstance(n, ast.Import)
-            for a in n.names
+        for pure_module in ("usbl_replay", "sidecar", "binary_bus"):
+            tree = ast.parse((ROOT / f"python/musubi_bridges/{pure_module}.py").read_text())
+            imported = {
+                a.name
+                for n in ast.walk(tree)
+                if isinstance(n, ast.Import)
+                for a in n.names
+            }
+            self.assertFalse({"socket", "urllib", "http"} & imported, pure_module)
+
+    def test_five_bridges_emit_sidecar_without_dead_sensor_caches(self):
+        registry = json.loads(REGISTRY.read_text())
+        reg_keys = {
+            (
+                e["key"]["kind"],
+                e["key"]["namespace"],
+                e["key"]["semantic_id"],
+                e["key"]["semantic_version"],
+            )
+            for e in registry["entries"]
         }
-        self.assertFalse({"socket", "urllib", "http"} & imported)
+
+        for domain, ns in NAMESPACE_BY_DOMAIN.items():
+            # 1. MAVLink GNSS-less submerged / indoor / tunnel run
+            hydro = HydrostaticDepthConfig(
+                atmosphere_hpa=1015.0,
+                water_type="seawater" if domain != "ground" else "freshwater",
+                latitude_deg=35.0,
+                atmosphere_measured=True,
+                density_measured=True,
+            )
+            mav_bridge = MavlinkUdpBridge(
+                RecordingNodeClient(),
+                platform_domain=domain,
+                hydrostatic=hydro,
+            )
+            mav_bridge.ingest_frame(mav(1, SYS_STATUS))
+            mav_bridge.ingest_frame(mav(137, BAR30))
+            mav_bridge.ingest_frame(mav(132, struct.pack("<IHHHBBBB", 5, 20, 4000, 250, 1, 0, 25, 0)))
+            mav_bridge.ingest_frame(mav(331, odometry()))
+            self.assertGreater(len(mav_bridge.sidecar_lines), 0)
+            for line in mav_bridge.sidecar_lines:
+                rec = json.loads(line)["record"]
+                kind = "derived_feature" if rec["observation_kind"] == "derived" else "observation"
+                self.assertIn((kind, ns, rec["semantic_id"], rec["semantic_version"]), reg_keys)
+
+            # 2. ROS 2 5-sensor GNSS-less run
+            ros_bridge = Ros2WsBridge(
+                RecordingNodeClient(),
+                platform_domain=domain,
+                hydrostatic=hydro,
+            )
+            ros_bridge.ingest_ndjson(
+                map(
+                    json.dumps,
+                    [
+                        publish(
+                            "/imu/data",
+                            dict(
+                                orientation=dict(x=0, y=0, z=0, w=1),
+                                angular_velocity=dict(x=0.1, y=0.2, z=0.3),
+                            ),
+                        ),
+                        publish("/pressure", dict(fluid_pressure=201325.0, variance=0)),
+                        publish(
+                            "/range",
+                            dict(range=1.2, min_range=0.1, max_range=5.0, radiation_type=0),
+                        ),
+                        publish("/scan", dict(range_min=0.1, range_max=10.0, ranges=[3.0, 1.5])),
+                        publish(
+                            "/battery_state",
+                            dict(voltage=24.0, current=-1.5, percentage=0.8),
+                        ),
+                    ],
+                )
+            )
+            self.assertGreaterEqual(len(ros_bridge.sidecar_lines), 13)
+            for line in ros_bridge.sidecar_lines:
+                rec = json.loads(line)["record"]
+                kind = "derived_feature" if rec["observation_kind"] == "derived" else "observation"
+                self.assertIn((kind, ns, rec["semantic_id"], rec["semantic_version"]), reg_keys)
+
+        # 3. NMEA-0183 non-position sentences emit sidecar observations
+        nmea_bridge = Nmea0183Bridge(RecordingNodeClient(), platform_domain="subsurface")
+        nmea_bridge.ingest_lines([
+            sentence("HEHDT,120.0,T"),
+            sentence("YXMTW,8.5,C"),
+            sentence("GPGST,172814.0,0.01,0.02,0.02,45.0,0.03,0.04,0.05"),
+            sentence("IIXDR,P,1.5,B,PRESS,A,-3.0,D,PITCH,D,14.0,M,DEPTH"),
+            sentence("SDDPT,14.0,0.0"),
+        ])
+        self.assertGreaterEqual(len(nmea_bridge.sidecar_lines), 10)
+
+        # 4. USBL episode annotations + optional error_orientation_deg
+        usbl_res = UsblReplayEngine(gap_threshold_ms=1000).replay([
+            fix_record(
+                "ship-a",
+                "beacon_1",
+                1000,
+                error_orientation_deg=85.0,
+                sound_speed_basis="assumed_constant",
+            ),
+            fix_record("ship-b", "beacon_1", 1200),
+            fix_record("ship-a", "beacon_1", 4000),
+        ])
+        self.assertEqual(len(usbl_res["episode_lines"]), 3)
+
+        # 5. Binary bus sidecar observations + drop episodes
+        bus = BinaryBusSidecarBridge(domain="air")
+        profiles = {p["name"]: p for p in bb.load_builtin_binary_profiles()}
+        drone = profiles["dronecan_esc_gnss_baro"]
+        msg_p = next(m for m in drone["can"]["messages"] if m["name"] == "air_data_static_pressure")
+        pay_p = bb.build_synthetic_can_payload(
+            msg_p, {"static_pressure": 101325.0, "static_pressure_variance": 1.0}
+        )
+        dump = "\n".join(
+            bb.candump_line(cid, data)
+            for cid, data in bb.dronecan_transfer_frames(msg_p, pay_p)
+        )
+        bus.ingest_candump(drone, dump)
+        bus.ingest_sidecar_blob(
+            b"C1xxC1yyC1zz",
+            media_type="application/octet-stream",
+            chunk_magic=b"C1",
+            timestamps_ns=[0, 10, 100],
+        )
+        self.assertEqual(len(bus.sidecar_lines), 3)
 
     def test_registry_has_37_entries_across_four_domains_with_zero_command_identifiers(self):
         banned = {

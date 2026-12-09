@@ -114,6 +114,31 @@ TIME_SENTENCES = ("GGA", "RMC", "GST")
 EXTENSION_HINTS = {".ulg": "px4_ulog", ".bin": "binary", ".tlog": "mavlink", ".params": "fc_params",
                    ".param": "fc_params", ".parm": "fc_params", ".csv": "csv", ".tsv": "tsv", ".jsonl": "ndjson",
                    ".ndjson": "ndjson", ".nmea": "nmea0183", ".candump": "candump", ".kv": "key_value"}
+SIDECAR_RECORD_TYPES = frozenset({
+    "observation_extension", "episode_annotation", "cable_interaction_profile", "integration_case_manifest",
+    "verification_report", "human_seal", "registry", "saved_report_observation", "saved_report_candidates",
+    "timed_cause_claim", "saved_report_identity_relation",
+})
+_BUILTIN_SIDECAR_SEMANTICS = {
+    "subsurface.uuv": (
+        "depth_positive_down_m", "sea_pressure_dbar", "vertical_datum", "water_temp_deg_c",
+        "dvl_vel_x_mps", "dvl_vel_y_mps", "dvl_vel_z_mps", "dvl_altitude_m", "dvl_bottom_lock",
+        "usbl_slant_range_m", "usbl_error_major_m", "usbl_error_minor_m", "sigma_statistic_kind",
+        "sound_speed_applied_mps", "sound_speed_basis", "mothership_id", "transponder_beacon_id",
+        "acoustic_one_way_delay_ms",
+    ),
+    "ground.ugv": (
+        "wheel_odom_vx_mps", "wheel_odom_wz_radps", "wheel_slip_ratio", "steering_angle_rad",
+        "track_left_rpm", "track_right_rpm", "bumper_range_min_m", "terrain_pitch_deg", "terrain_roll_deg",
+    ),
+    "air.uav": (
+        "baro_altitude_m", "agl_laser_m", "airspeed_indicated_mps", "vibration_clip_total",
+        "esc_rpm_mean", "gnss_dual_yaw_deg",
+    ),
+    "surface.usv": (
+        "hull_draft_depth_m", "water_speed_knots", "true_heading_deg", "wind_apparent_mps",
+    ),
+}
 
 # --------------------------------------------------------------------------------------------- sanitizer
 
@@ -1300,8 +1325,399 @@ def _analyze_records(rows, malformed, fmt, item, ctx, header=None):
                              clock=clock_stats))
 
 
+@lru_cache(maxsize=1)
+def _known_sidecar_registry():
+    pairs = {(ns, sem) for ns, sems in _BUILTIN_SIDECAR_SEMANTICS.items() for sem in sems}
+    reg_path = Path(__file__).resolve().parents[2] / "crates/field-contracts/data/uxv-field-registry-v1.json"
+    if not reg_path.is_file():
+        return frozenset(pairs)
+    try:
+        doc = json.loads(reg_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset(pairs)
+    for entry in doc.get("entries", []) if isinstance(doc, dict) else []:
+        key = entry.get("key") if isinstance(entry, dict) else None
+        if isinstance(key, dict) and isinstance(key.get("namespace"), str) and isinstance(key.get("semantic_id"), str):
+            pairs.add((key["namespace"], key["semantic_id"]))
+    return frozenset(pairs)
+
+
+def _vote_sidecar_namespace(namespace, votes):
+    lowered = str(namespace).strip().lower()
+    head = lowered.split(".", 1)[0]
+    if head in ("air", "ground", "surface", "subsurface"):
+        votes[head] = votes.get(head, 0) + 1
+
+
+def _is_vendor_sidecar_token(namespace, semantic_id, known_pairs):
+    ns_low = str(namespace).strip().lower()
+    sem_low = str(semantic_id).strip().lower()
+    if any(seg.startswith(("x_", "x-", "vendor")) for seg in ns_low.split(".") if seg):
+        return True
+    if sem_low.startswith(("x_", "x-", "vendor_", "vendor.")):
+        return True
+    return (str(namespace), str(semantic_id)) not in known_pairs
+
+
+def _classify_episode_label(label, taxonomy_ns):
+    low = str(label).strip().lower()
+    ns_low = str(taxonomy_ns).strip().lower()
+    if any(tok in low for tok in ("non_finite", "nonfinite", "infinity")) or low.startswith("nan_") or low.endswith("_nan"):
+        return ("NON_FINITE_NUMERIC", "medium", "numeric_quality",
+                "Map non-finite values to an explicit missing marker (DEGRADED / INVALID) at the producer.")
+    if any(tok in low for tok in ("crc", "checksum", "truncat", "malformed", "framing", "collision",
+                                  "ambiguous_transponder", "count_mismatch", "corrupt", "quarantine",
+                                  "sequence_gap")):
+        sev = "high" if any(tok in low for tok in ("crc", "truncat", "collision", "corrupt")) else "medium"
+        return ("FRAMING_OR_CRC_ANOMALY", sev, "integrity",
+                "Check channel framing, transponder slot bindings and integrity checks; never merge collided "
+                "or corrupted streams.")
+    if any(tok in low for tok in ("timestamp", "clock", "skew", "backwards", "gap", "blackout", "dropout",
+                                  "silence", "late_")):
+        sev = "high" if any(tok in low for tok in ("backwards", "skew", "jump", "untrusted")) else "medium"
+        return ("CLOCK_PATHOLOGY", sev, "timing",
+                "Inspect the producer clock basis, monotonic ordering and link or acoustic gap windows.")
+    if any(tok in low for tok in ("compass", "vibration", "snag", "occlusion", "keepout", "keep_out", "drc_",
+                                  "interference", "tether", "clip")):
+        sev = "high" if any(tok in low for tok in ("confirmed", "clip", "interference")) else "medium"
+        return ("PHYSICAL_OR_DRC_FINDING", sev, "physical_configuration",
+                "Inspect physical sensor mounting, tether clearance and DRC rules in Studio.")
+    if (low.startswith(("x_", "x-", "vendor_", "vendor."))
+            or any(seg.startswith(("x_", "x-", "vendor")) for seg in ns_low.split(".") if seg)):
+        return ("UNMAPPED_VENDOR_FIELDS", "medium", "schema_coverage",
+                "Register the vendor episode label and taxonomy namespace in a field-contracts overlay.")
+    return ("UNKNOWN_MESSAGE_OR_FRAME_ID", "medium", "parser_coverage",
+            "Document the episode label in the taxonomy registry or map the underlying frame identifier.")
+
+
+def _synth_sidecar_ident(candidate, fallback):
+    text = str(candidate)
+    if text.startswith("<REDACTED") or not re.fullmatch(r"[A-Za-z0-9_.\-:]{1,48}", text):
+        return fallback
+    return text
+
+
+def _synth_obs_line(namespace, semantic_id, *, status="good", flags=None, nonfinite=False):
+    rec = dict(
+        schema_version="1",
+        namespace=_synth_sidecar_ident(namespace, "subsurface.uuv"),
+        semantic_id=_synth_sidecar_ident(semantic_id, "usbl_slant_range_m"),
+        semantic_version="1.0.0",
+        event_time_ns=1_000_000_000,
+        clock_basis="host_received",
+        source=dict(source_id="synth_source", sensor_location="synth_mount"),
+        observation_kind="raw",
+        value_kind="f64",
+        value=dict(type="f64", value="NaN" if nonfinite else 12.5),
+        missing=None,
+        unit="m",
+        resolution=None,
+        valid_range=None,
+        quality=dict(status=status, score=None, flags=list(flags or [])),
+        raw_artifacts=[dict(digest="sha256:" + "0" * 64, media_type="application/x-ndjson", role="raw_input")],
+        transformer=None,
+    )
+    dumped = json.dumps(dict(record_type="observation_extension", record=rec), separators=(",", ":"))
+    return dumped.replace('"NaN"', "NaN") if nonfinite else dumped
+
+
+def _synth_episode_line(taxonomy_ns, label):
+    rec = dict(
+        schema_version="1",
+        episode_id="episode_synth_1",
+        window_start_ns=1_000_000_000,
+        window_end_ns=2_000_000_000,
+        taxonomy_namespace=_synth_sidecar_ident(taxonomy_ns, "subsurface.uuv"),
+        taxonomy_version="1.0.0",
+        label=_synth_sidecar_ident(label, "acoustic_blackout"),
+        annotation_kind="observation",
+        certainty="suspected",
+        label_source=dict(kind="deterministic_injection"),
+        annotator_id="synth_fixture",
+        evidence=[],
+    )
+    return json.dumps(dict(record_type="episode_annotation", record=rec), separators=(",", ":"))
+
+
+def _analyze_sidecar_ndjson(obs_rows, ep_rows, other_types, malformed, item, ctx, *, emit_stats=True):
+    is_internal = ctx["is_internal"]
+    counts = ctx["sanitizer_counts"]
+    name_fn = _internal_name if is_internal else _safe_name
+    known_pairs = _known_sidecar_registry()
+    found = ctx["discoveries"]
+    repro_by_code = {}
+
+    # 1. EpisodeAnnotationV1 findings
+    ep_groups = {}
+    for idx, rec in enumerate(ep_rows, 1):
+        raw_ns = str(rec.get("taxonomy_namespace") or "unknown")
+        raw_label = str(rec.get("label") or "unknown_episode")
+        _vote_sidecar_namespace(raw_ns, ctx["votes"])
+        _domain_votes_from_names([raw_ns, raw_label], ctx["votes"])
+        code, sev, category, action = _classify_episode_label(raw_label, raw_ns)
+        safe_label = name_fn(raw_label, idx, counts)
+        safe_ns = name_fn(raw_ns, idx + 1000, counts)
+        slug = re.sub(r"[^A-Z0-9]+", "_", safe_label.upper()).strip("_")[:40] or "UNKNOWN"
+        subtype = f"EPISODE_{slug}"
+        group = ep_groups.setdefault((code, subtype), dict(
+            code=code, subtype=subtype, severity=sev, category=category, action=action,
+            label=safe_label, taxonomy_namespace=safe_ns, count=0,
+            certainties=Counter(), annotation_kinds=Counter(), samples=[],
+        ))
+        if SEVERITY_RANK[sev] < SEVERITY_RANK[group["severity"]]:
+            group["severity"] = sev
+        group["count"] += 1
+        cert = str(rec.get("certainty") or "unknown")
+        akind = str(rec.get("annotation_kind") or "observation")
+        group["certainties"][name_fn(cert, idx + 2000, counts)] += 1
+        group["annotation_kinds"][name_fn(akind, idx + 3000, counts)] += 1
+        if is_internal and len(group["samples"]) < 5:
+            start_ns = rec.get("window_start_ns")
+            end_ns = rec.get("window_end_ns")
+            group["samples"].append(dict(
+                episode_id=mask_credentials(str(rec.get("episode_id", "")), counts=counts)[:80],
+                window_start_ns=start_ns if isinstance(start_ns, int) else None,
+                window_end_ns=end_ns if isinstance(end_ns, int) else None,
+                certainty=mask_credentials(cert, counts=counts)[:32],
+                annotation_kind=mask_credentials(akind, counts=counts)[:32],
+            ))
+        fallback_label = {
+            "CLOCK_PATHOLOGY": "acoustic_blackout",
+            "FRAMING_OR_CRC_ANOMALY": "transponder_slot_collision",
+            "PHYSICAL_OR_DRC_FINDING": "vibration_clipping",
+            "UNMAPPED_VENDOR_FIELDS": "x_vendor_episode",
+            "NON_FINITE_NUMERIC": "non_finite_episode",
+            "UNKNOWN_MESSAGE_OR_FRAME_ID": "unrecognized_frame_episode",
+        }[code]
+        repro_by_code.setdefault(code, _synth_episode_line(
+            safe_ns, safe_label if not safe_label.startswith("<REDACTED") else fallback_label))
+
+    for (_, _), g in sorted(ep_groups.items()):
+        ev = dict(
+            detected_format="ndjson",
+            sidecar_record_type="episode_annotation",
+            label=g["label"],
+            taxonomy_namespace=g["taxonomy_namespace"],
+            occurrences=g["count"],
+            certainties=dict(sorted(g["certainties"].items())),
+            annotation_kinds=dict(sorted(g["annotation_kinds"].items())),
+        )
+        if is_internal:
+            ev["sample_episodes"] = g["samples"]
+        found.append(_disc(
+            g["code"], g["severity"], g["category"],
+            f"{g['count']} sidecar episode annotation(s) flagged '{g['label']}' ({g['taxonomy_namespace']})",
+            ev, g["action"], item, g["subtype"],
+        ))
+
+    # 2. ObservationExtensionV1 findings
+    unmapped = {}
+    nonfinite = Counter()
+    clock_bad = dict(count=0, statuses=Counter(), flags=Counter(), semantics=Counter(), samples=[])
+    phys_bad = dict(count=0, statuses=Counter(), flags=Counter(), semantics=Counter(), samples=[])
+    integ_bad = dict(count=0, statuses=Counter(), flags=Counter(), semantics=Counter(), samples=[])
+
+    for idx, rec in enumerate(obs_rows, 1):
+        raw_ns = str(rec.get("namespace") or "unknown")
+        raw_sem = str(rec.get("semantic_id") or "unknown")
+        _vote_sidecar_namespace(raw_ns, ctx["votes"])
+        _domain_votes_from_names([raw_ns, raw_sem], ctx["votes"])
+        safe_ns = name_fn(raw_ns, idx + 4000, counts)
+        safe_sem = name_fn(raw_sem, idx + 5000, counts)
+        qualified = f"{safe_ns}/{safe_sem}"
+        val_obj = rec.get("value") if isinstance(rec.get("value"), dict) else None
+        raw_val = val_obj.get("value") if val_obj is not None else None
+        vkind_raw = str(rec.get("value_kind") or (val_obj.get("type") if val_obj else "unknown"))
+        vkind = name_fn(vkind_raw, idx + 6000, counts)
+        _, num_val, is_bad_num = _classify(raw_val)
+        if is_bad_num:
+            nonfinite[qualified] += 1
+            repro_by_code.setdefault("NON_FINITE_NUMERIC",
+                                     _synth_obs_line("subsurface.uuv", "usbl_slant_range_m", nonfinite=True))
+
+        if _is_vendor_sidecar_token(raw_ns, raw_sem, known_pairs):
+            secret_sem = _is_secret_key_name(raw_sem) or _is_secret_key_name(raw_ns)
+            entry = unmapped.setdefault(qualified, dict(
+                namespace=safe_ns, semantic_id=safe_sem, name=qualified, value_kind=vkind,
+                count=0, lo=None, hi=None, samples=[], secret=secret_sem,
+            ))
+            entry["count"] += 1
+            if num_val is not None:
+                entry["lo"] = num_val if entry["lo"] is None else min(entry["lo"], num_val)
+                entry["hi"] = num_val if entry["hi"] is None else max(entry["hi"], num_val)
+            if is_internal and raw_val is not None and raw_val != "" and len(entry["samples"]) < 3:
+                rendered = "<REDACTED_TOKEN>" if secret_sem else _sample_scalar(raw_sem, raw_val, counts)
+                if secret_sem:
+                    counts["token"] = counts.get("token", 0) + 1
+                if rendered not in entry["samples"]:
+                    entry["samples"].append(rendered)
+            repro_by_code.setdefault("UNMAPPED_VENDOR_FIELDS", _synth_obs_line(
+                safe_ns if not safe_ns.startswith("<REDACTED") else "vendor.sensor",
+                safe_sem if not safe_sem.startswith("<REDACTED") else "x_vendor_metric",
+            ))
+
+        quality = rec.get("quality") if isinstance(rec.get("quality"), dict) else {}
+        q_status = str(quality.get("status") or "").strip().lower()
+        raw_flags = quality.get("flags") if isinstance(quality.get("flags"), list) else []
+        q_flags = [str(f).strip().lower() for f in raw_flags if isinstance(f, (str, int, float))]
+        missing = rec.get("missing") if isinstance(rec.get("missing"), dict) else {}
+        m_reason = str(missing.get("reason") or "").strip().lower()
+        m_detail = str(missing.get("detail") or "").strip()
+
+        is_clock_flag = ("clock_skew" in q_flags or m_reason == "clock_untrusted"
+                         or any(tok in f for f in q_flags for tok in ("clock", "skew", "time")))
+        is_gap_missing = any(tok in m_detail.lower() for tok in ("blackout", "gap_ms=", "clock_skew",
+                                                                 "timestamps_backwards"))
+        is_phys_flag = any(f in ("saturated", "out_of_declared_range", "calibration_unknown") for f in q_flags)
+
+        target_bucket = None
+        if q_status in ("bad", "suspect"):
+            if is_clock_flag:
+                target_bucket = clock_bad
+                repro_by_code.setdefault(
+                    "CLOCK_PATHOLOGY",
+                    _synth_obs_line("subsurface.uuv", "usbl_slant_range_m", status=q_status, flags=["clock_skew"]),
+                )
+            elif is_phys_flag:
+                target_bucket = phys_bad
+                repro_by_code.setdefault(
+                    "PHYSICAL_OR_DRC_FINDING",
+                    _synth_obs_line("subsurface.uuv", "usbl_slant_range_m", status=q_status, flags=["saturated"]),
+                )
+            else:
+                target_bucket = integ_bad
+                repro_by_code.setdefault(
+                    "FRAMING_OR_CRC_ANOMALY",
+                    _synth_obs_line("subsurface.uuv", "usbl_slant_range_m", status=q_status,
+                                    flags=["observer_degraded"]),
+                )
+        elif is_clock_flag or is_gap_missing:
+            target_bucket = clock_bad
+            repro_by_code.setdefault(
+                "CLOCK_PATHOLOGY",
+                _synth_obs_line("subsurface.uuv", "usbl_slant_range_m", status="suspect", flags=["clock_skew"]),
+            )
+
+        if target_bucket is not None:
+            target_bucket["count"] += 1
+            target_bucket["statuses"][q_status or "unknown"] += 1
+            for fl in q_flags:
+                target_bucket["flags"][name_fn(fl, idx + 7000, counts)] += 1
+            if m_reason:
+                target_bucket["flags"][f"missing:{name_fn(m_reason, idx + 8000, counts)}"] += 1
+            target_bucket["semantics"][qualified] += 1
+            if is_internal and len(target_bucket["samples"]) < 5:
+                src = rec.get("source") if isinstance(rec.get("source"), dict) else {}
+                ev_time = rec.get("event_time_ns")
+                sample_rec = dict(
+                    semantic=qualified,
+                    event_time_ns=ev_time if isinstance(ev_time, int) else None,
+                    clock_basis=mask_credentials(str(rec.get("clock_basis", "")), counts=counts)[:40],
+                    source_id=mask_credentials(str(src.get("source_id", "")), counts=counts)[:80],
+                    quality_status=q_status,
+                    quality_flags=q_flags[:8],
+                )
+                if raw_val is not None and not (_is_secret_key_name(raw_sem) or _is_secret_key_name(raw_ns)):
+                    sample_rec["value"] = _sample_scalar(raw_sem, raw_val, counts)
+                target_bucket["samples"].append(sample_rec)
+
+    if unmapped:
+        listed = []
+        for key in sorted(unmapped)[:MAX_LISTED]:
+            e = unmapped[key]
+            secret = e["secret"]
+            info = dict(
+                name=e["name"], namespace=e["namespace"], semantic_id=e["semantic_id"],
+                inferred_type=e["value_kind"], occurrences=e["count"],
+                magnitude_min=None if (e["lo"] is None or secret) else _magnitude(e["lo"]),
+                magnitude_max=None if (e["hi"] is None or secret) else _magnitude(e["hi"]),
+            )
+            if is_internal:
+                info["min_value"] = None if (e["lo"] is None or secret) else round(e["lo"], 6)
+                info["max_value"] = None if (e["hi"] is None or secret) else round(e["hi"], 6)
+                info["sample_values"] = list(e["samples"])
+            listed.append(info)
+        found.append(_disc(
+            "UNMAPPED_VENDOR_FIELDS", "medium", "schema_coverage",
+            f"{len(unmapped)} sidecar observation semantic(s) are unmapped or in a vendor/x_* namespace",
+            dict(detected_format="ndjson", sidecar_record_type="observation_extension",
+                 unmapped_count=len(unmapped), fields=listed, preservation="SidecarPreserved",
+                 values_included=is_internal),
+            "Register the namespace and semantic_id in uxv-field-registry-v1.json (or a client overlay) with an "
+            "explicit primitive value_kind and unit.",
+            item, "SIDECAR_VENDOR_EXTENSION",
+        ))
+
+    if nonfinite:
+        found.append(_disc(
+            "NON_FINITE_NUMERIC", "medium", "numeric_quality",
+            f"{sum(nonfinite.values())} non-finite value(s) in sidecar observation_extension records",
+            dict(detected_format="ndjson", sidecar_record_type="observation_extension",
+                 by_field=dict(nonfinite.most_common(MAX_LISTED))),
+            "Encode missing or saturated readings via ObservationExtensionV1.missing / quality.flags, never NaN/Inf.",
+            item, "NON_FINITE_VALUES",
+        ))
+
+    for bucket, code, subtype, category, label_desc, action in (
+        (clock_bad, "CLOCK_PATHOLOGY", "SIDECAR_CLOCK_SKEW", "timing",
+         "clock skew or timing/blackout degradation",
+         "Verify clock synchronization, acoustic travel-time compensation and clock_basis tagging at the bridge."),
+        (phys_bad, "PHYSICAL_OR_DRC_FINDING", "SIDECAR_SENSOR_QUALITY", "physical_configuration",
+         "sensor saturation, range violation or unknown calibration",
+         "Check sensor calibration, physical mounting range limits and sound-speed / barometric reference basis."),
+        (integ_bad, "FRAMING_OR_CRC_ANOMALY", "SIDECAR_QUALITY_DEGRADED", "integrity",
+         "bad or suspect observation quality",
+         "Inspect upstream sensor health, observer degradation flags and transport framing."),
+    ):
+        if not bucket["count"]:
+            continue
+        sev = "high" if bucket["statuses"].get("bad", 0) > 0 else "medium"
+        ev = dict(
+            detected_format="ndjson",
+            sidecar_record_type="observation_extension",
+            occurrences=bucket["count"],
+            quality_statuses=dict(sorted(bucket["statuses"].items())),
+            quality_flags=dict(bucket["flags"].most_common(MAX_LISTED)),
+            affected_semantics=dict(bucket["semantics"].most_common(MAX_LISTED)),
+        )
+        if is_internal:
+            ev["sample_records"] = bucket["samples"]
+        found.append(_disc(
+            code, sev, category,
+            f"{bucket['count']} sidecar observation_extension record(s) with {label_desc}",
+            ev, action, item, subtype,
+        ))
+
+    if malformed:
+        found.append(_disc(
+            "FRAMING_OR_CRC_ANOMALY", "medium", "integrity",
+            f"{sum(malformed.values())} malformed line(s)",
+            dict(detected_format="ndjson", by_reason=dict(sorted(malformed.items())),
+                 sidecar_records_parsed=len(obs_rows) + len(ep_rows) + sum(other_types.values())),
+            "Check the writer for partial NDJSON flushes or interleaved text.",
+            item, "MALFORMED_LINES",
+        ))
+        repro_by_code.setdefault("FRAMING_OR_CRC_ANOMALY",
+                                 _synth_obs_line("subsurface.uuv", "usbl_slant_range_m") + "\n{\"truncated\": ")
+
+    for code, line in repro_by_code.items():
+        ctx["reproducer"].append(_snippet(
+            code, "ndjson", "text", line + "\n",
+            "synthetic field-contracts sidecar NDJSON structure; dummy identifiers and values only",
+        ))
+
+    if emit_stats:
+        ctx["stats"].append(dict(
+            input_item=item, detected_format="ndjson",
+            sidecar_observation_extensions=len(obs_rows),
+            sidecar_episode_annotations=len(ep_rows),
+            sidecar_other_records=dict(sorted(other_types.items())),
+        ))
+
+
 def _analyze_ndjson(text, item, ctx):
-    rows, malformed, kept_rows = [], Counter(), 0
+    rows, obs_rows, ep_rows = [], [], []
+    other_sidecar, malformed, kept_rows = Counter(), Counter(), 0
     for number, line in enumerate(text.splitlines(), 1):
         if number > MAX_LINES:
             break
@@ -1317,12 +1733,30 @@ def _analyze_ndjson(text, item, ctx):
             malformed["not_an_object"] += 1
             _add_sample(ctx, item, "ndjson", "NOT_AN_OBJECT", line)
             continue
+        rtype = obj.get("record_type")
+        rec = obj.get("record")
+        if isinstance(rtype, str) and rtype in SIDECAR_RECORD_TYPES and isinstance(rec, dict):
+            if rtype == "observation_extension":
+                obs_rows.append(rec)
+            elif rtype == "episode_annotation":
+                ep_rows.append(rec)
+            else:
+                other_sidecar[rtype] += 1
+            if ctx["is_internal"] and kept_rows < 6:
+                kept_rows += 1
+                _add_sample(ctx, item, "ndjson", f"SIDECAR_{rtype.upper()}_{kept_rows}", line)
+            continue
         flat = _flatten(obj)
         rows.append(flat)
         if ctx["is_internal"] and kept_rows < 6:
             kept_rows += 1
             _add_sample(ctx, item, "ndjson", f"SAMPLE_ROW_{kept_rows}", line)
-    _analyze_records(rows, malformed, "ndjson", item, ctx)
+    has_sidecar = bool(obs_rows or ep_rows or other_sidecar)
+    if rows or not has_sidecar:
+        _analyze_records(rows, malformed, "ndjson", item, ctx)
+    if has_sidecar:
+        _analyze_sidecar_ndjson(obs_rows, ep_rows, other_sidecar,
+                                Counter() if rows else malformed, item, ctx, emit_stats=not rows)
 
 
 def _analyze_delimited(text, fmt, item, ctx):
