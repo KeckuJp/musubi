@@ -4100,6 +4100,1077 @@
         "role": "candidate"
       },
       "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "baro_altitude_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Barometric altitude relative to the declared reference pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "agl_laser_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Laser rangefinder height above ground level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "airspeed_indicated_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Indicated airspeed.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "vibration_clip_total",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "u64",
+      "unit": "count",
+      "description": "Cumulative accelerometer clipping events reported by the flight controller.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "esc_rpm_mean",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rpm",
+      "description": "Mean motor speed reported by electronic speed controllers.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_dual_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Heading from a dual-antenna GNSS receiver.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "attitude_roll_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle roll angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "attitude_pitch_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle pitch angle relative to local level.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "attitude_yaw_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Vehicle yaw angle in the declared reference frame.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "heading_true_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True heading clockwise from geographic north in [0, 360).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "angular_rate_z_rad_s",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad/s",
+      "description": "Body-frame yaw angular velocity around the z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "odom_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Three-dimensional speed magnitude from onboard odometry.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "odom_vx_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame x axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "odom_vy_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "odom_vz_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Odometry linear velocity along the child frame z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "ground_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Horizontal speed over ground.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "course_over_ground_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "True course over ground clockwise from geographic north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "battery_voltage_v",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "V",
+      "description": "Measured battery terminal potential.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "battery_current_a",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "A",
+      "description": "Measured signed battery current.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "battery_remaining_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Reported remaining battery state of charge.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "rangefinder_distance_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Measured single-beam rangefinder or sonar distance.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "lidar_nearest_obstacle_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Smallest in-bounds obstacle distance in a planar laser scan.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "lidar_nearest_bearing_rad",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "rad",
+      "description": "Scan-frame bearing of the nearest valid laser-scan return.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "fluid_pressure_pa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "Pa",
+      "description": "Absolute ambient fluid or barometric pressure.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "sea_pressure_dbar",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "dbar",
+      "description": "Gauge pressure above the reference atmosphere in decibars.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "depth_positive_down_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Depth below the declared vertical datum, positive down.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "reference_atmosphere_hpa",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "hPa",
+      "description": "Reference atmospheric pressure applied during hydrostatic conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "water_density_kg_m3",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "kg/m3",
+      "description": "Water column density applied during hydrostatic depth conversion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "derived_feature",
+        "namespace": "space.sat",
+        "semantic_id": "depth_conversion_basis",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Declared hydrostatic formula and calibration basis for derived depth.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "water_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "In-situ water temperature at the vehicle sensor.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "air_temp_deg_c",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "degC",
+      "description": "Ambient air temperature measured at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "wind_speed_mps",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m/s",
+      "description": "Measured wind speed at the platform.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "wind_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Measured wind angle relative to the declared reference.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "relative_humidity_pct",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "%",
+      "description": "Ambient relative humidity.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "transducer_angle_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Angular displacement reported by an NMEA XDR transducer.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_rms_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "RMS value of the standard deviation of GNSS range inputs.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_error_major_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-major axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_error_minor_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Semi-minor axis 1-sigma error of the GNSS position error ellipse.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_error_orientation_deg",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "deg",
+      "description": "Orientation of the GNSS error ellipse semi-major axis from true north.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_sigma_lat_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS latitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_sigma_lon_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS longitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "gnss_sigma_alt_m",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "m",
+      "description": "Standard deviation of GNSS altitude error.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "space.sat",
+        "semantic_id": "gap_exceeds_1.5x_median",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with inter-chunk gap exceeding 1.5x median.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "space.sat",
+        "semantic_id": "timestamps_backwards",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture window with non-monotonic chunk timestamps.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "space.sat",
+        "semantic_id": "chunk_timestamp_count_mismatch",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "High-bandwidth binary sidecar capture whose chunk count disagrees with timestamp count.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "rw_momentum_x_nms",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "N*m*s",
+      "description": "Reaction wheel stored angular momentum along spacecraft body X axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "rw_momentum_y_nms",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "N*m*s",
+      "description": "Reaction wheel stored angular momentum along spacecraft body Y axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "rw_momentum_z_nms",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "N*m*s",
+      "description": "Reaction wheel stored angular momentum along spacecraft body Z axis.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "solar_array_power_w",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "f64",
+      "unit": "W",
+      "description": "Total generated electrical power from spacecraft solar arrays.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "star_tracker_attitude_valid",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "bool",
+      "unit": null,
+      "description": "True when baffled star tracker quaternion solution passes stray-light exclusion.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "observation",
+        "namespace": "space.sat",
+        "semantic_id": "eclipse_state",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Orbital illumination state (sunlit, penumbra, or umbra).",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
+    },
+    {
+      "key": {
+        "kind": "annotation_label",
+        "namespace": "space.sat",
+        "semantic_id": "rw_momentum_saturation",
+        "semantic_version": "1.0.0"
+      },
+      "value_kind": "text",
+      "unit": null,
+      "description": "Episode where reaction wheel angular momentum approached or reached saturation limit.",
+      "provenance": {
+        "digest": "sha256:18669291c08fc4b69adf906c8c2dfa7fd35c36060241d8ac99a83915cfcb3262",
+        "media_type": "application/json",
+        "role": "candidate"
+      },
+      "deprecated": false
     }
   ]
 }

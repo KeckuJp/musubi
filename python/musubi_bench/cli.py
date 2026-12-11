@@ -2,21 +2,25 @@
 from saved controller parameters or a flight log's embedded parameters."""
 
 import argparse
+import base64
+import inspect
 import json
 import os
 from pathlib import Path
 import webbrowser
 
 from .bench_sheet import build_bench_sheet
-from .catalog_loader import catalog
+from .catalog_loader import DOMAINS, catalog
 from .drc import run_drc
 from .fc_params import audit_fc_params, build_qgc_diff
 from .field_triage import render_field_issue_markdown, triage_field_input
+from .iteration_report import generate_iteration_report
 from .log_xray import MAX_LOG, inspect_log
 from .mesh_import import analyze_mesh, mesh_to_part_asset
 from .rig_reconstruct import reconstruct_rig
 from .server import make_server, validate_bind
 from .sitl_harness import compare_sitl_revisions, run_sitl_verification
+from .snapshot_renderer import VIEWS as SNAPSHOT_VIEWS, render_snapshot
 from .spatial import normalize_rig
 from .studio import Studio
 from .urdf_import import import_urdf
@@ -60,14 +64,15 @@ def drc_text(report):
 
 def headless(args):
     rig, run, definitions = load_rig(args)
-    if run is not None and args.params is None:
+    inc8 = bool(getattr(args, "include_8axis", False))
+    if run is not None and args.params is None and not inc8:
         # The saved run already carries the same report and sheet the Studio shows.
         report, sheet = run["drc_report"], run["bench_sheet"]
     else:
         audit = run.get("param_audit") if run else None
         if args.params is not None:
             audit = audit_fc_params(rig, read_text(args.params), asset_catalog=definitions)
-        report = run_drc(rig, asset_catalog=definitions, param_audit=audit)
+        report = run_drc(rig, asset_catalog=definitions, param_audit=audit, include_8axis=inc8)
         stack = (audit or {}).get("detected_stack", "px4")
         sheet = None if args.drc else build_bench_sheet(
             rig, asset_catalog=definitions, drc_report=report,
@@ -230,9 +235,12 @@ def sitl_verify_cmd(args):
     definitions = catalog(args.studio_dir)
     primary = _sitl_target(args.sitl_verify, args.studio_dir)
     duration = args.duration if args.duration is not None else 60.0
+    pmode_kw = {}
+    if getattr(args, "physics_mode", None) is not None and "physics_mode" in inspect.signature(run_sitl_verification).parameters:
+        pmode_kw["physics_mode"] = args.physics_mode
     if args.compare_rig is not None:
         secondary = _sitl_target(args.compare_rig, args.studio_dir)
-        result = compare_sitl_revisions(primary, secondary, duration_s=duration, asset_catalog=definitions)
+        result = compare_sitl_revisions(primary, secondary, duration_s=duration, asset_catalog=definitions, **pmode_kw)
         passed = bool(result["after"]["passed"])
         if args.json or args.format == "json":
             text = json.dumps(result) + "\n"
@@ -241,7 +249,7 @@ def sitl_verify_cmd(args):
                     f"score {result['before']['score_0_100']} -> {result['after']['score_0_100']} "
                     f"(delta {result['score_delta']:+g}), RMS error reduction {result['rms_error_reduction_pct']}%\n")
     else:
-        result = run_sitl_verification(primary, duration_s=duration, asset_catalog=definitions)
+        result = run_sitl_verification(primary, duration_s=duration, asset_catalog=definitions, **pmode_kw)
         passed = bool(result["passed"])
         if args.json or args.format == "json":
             text = json.dumps(result) + "\n"
@@ -252,6 +260,51 @@ def sitl_verify_cmd(args):
                     f"closed_loop={'PASS' if result['closed_loop_passed'] else 'FAIL'}\n")
     _write_or_print(text, args.out)
     return 0 if passed else 1
+
+
+def snapshot_cmd(args):
+    definitions = catalog(args.studio_dir)
+    target = _sitl_target(args.snapshot, args.studio_dir)
+    if isinstance(target, str):
+        target = reconstruct_rig(target, source_name=Path(args.snapshot).name, asset_catalog=definitions)["rig"]
+    duration = args.duration if args.duration is not None else None
+    sitl_card = None
+    if duration is not None or getattr(args, "physics_mode", None) is not None:
+        pmode_kw = {}
+        if getattr(args, "physics_mode", None) is not None and "physics_mode" in inspect.signature(run_sitl_verification).parameters:
+            pmode_kw["physics_mode"] = args.physics_mode
+        sitl_card = run_sitl_verification(target, duration_s=duration or 60.0, asset_catalog=definitions, **pmode_kw)
+        target = sitl_card
+    res = render_snapshot(target, view=args.snapshot_view or "quad_panel", sitl_card=sitl_card,
+                          asset_catalog=definitions, out_path=args.out if not (args.json or args.format == "json") else None)
+    if args.json or args.format == "json" or args.out is None:
+        out_obj = res if (args.json or args.format == "json") else {k: v for k, v in res.items() if k != "png_base64"}
+        _write_or_print(json.dumps(out_obj) + "\n", args.out if (args.json or args.format == "json") else None)
+    return 0
+
+
+def iteration_report_cmd(args):
+    if args.compare_rig is None:
+        raise ValueError("--iteration-report requires --compare-rig PATH for the After revision")
+    definitions = catalog(args.studio_dir)
+    before = _sitl_target(args.iteration_report, args.studio_dir)
+    after = _sitl_target(args.compare_rig, args.studio_dir)
+    if isinstance(before, str):
+        before = reconstruct_rig(before, source_name=Path(args.iteration_report).name, asset_catalog=definitions)["rig"]
+    if isinstance(after, str):
+        after = reconstruct_rig(after, source_name=Path(args.compare_rig).name, asset_catalog=definitions)["rig"]
+    duration = args.duration if args.duration is not None else 60.0
+    out_dir = args.out if (args.out and not Path(args.out).suffix) else None
+    rep = generate_iteration_report(before, after, duration_s=duration,
+                                    physics_mode=args.physics_mode or "auto",
+                                    asset_catalog=definitions, output_dir=out_dir)
+    if out_dir is None:
+        fmt = "json" if args.json else (args.format or ("html" if (args.out or "").endswith(".html") else "md"))
+        text = {"json": json.dumps(rep) + "\n", "html": rep["html"], "md": rep["markdown"]}[fmt]
+        _write_or_print(text, args.out)
+    else:
+        print(f"Iteration report ({rep['verdict']}, {rep['score_before']} -> {rep['score_after']}) written to {out_dir}")
+    return 0
 
 
 def main(argv=None):
@@ -283,8 +336,10 @@ def main(argv=None):
                         help="--field-triage: enable full public OSS zero-leak redaction")
     parser.add_argument("--bench-context", metavar="NAME",
                         help="--field-triage: execution context (e.g. field_log, onboard_bench, jetson, sitl_replay)")
-    parser.add_argument("--domain", choices=("air", "ground", "surface", "subsurface"),
+    parser.add_argument("--domain", choices=DOMAINS,
                         help="--field-triage: optional domain hint")
+    parser.add_argument("--include-8axis", action="store_true",
+                        help="--drc: attach the universal 8-axis DomainRegime screening audit")
     parser.add_argument("--import-urdf", metavar="PATH",
                         help="import a ROS 2 URDF into a 3D rig and run the DRC; with --drc, exit 1 when DRC fails")
     parser.add_argument("--mesh-root", metavar="DIR", help="--import-urdf: root folder for STL/OBJ/glTF meshes")
@@ -294,11 +349,19 @@ def main(argv=None):
     parser.add_argument("--mesh-slug", metavar="SLUG",
                         help="--import-mesh: emit a musubi.uxv.part/1 JSON manifest with this slug")
     parser.add_argument("--sitl-verify", metavar="PATH",
-                        help="run the 4-domain headless SITL closed-loop fault-injection verification on a rig JSON or .params")
+                        help="run the 5-domain headless SITL closed-loop fault-injection verification on a rig JSON or .params")
     parser.add_argument("--compare-rig", metavar="PATH",
-                        help="--sitl-verify: compare before (--sitl-verify) vs after (--compare-rig) rig revisions")
+                        help="--sitl-verify / --iteration-report: after-revision rig JSON or .params")
     parser.add_argument("--duration", type=float, metavar="SECONDS",
-                        help="--sitl-verify: closed-loop simulation duration in seconds (default: 60)")
+                        help="--sitl-verify / --snapshot / --iteration-report: simulation duration in seconds (default: 60)")
+    parser.add_argument("--physics-mode", choices=("auto", "rigid_body_6dof", "point_mass_legacy"),
+                        help="--sitl-verify / --snapshot / --iteration-report: physics screening fidelity mode")
+    parser.add_argument("--snapshot", metavar="PATH",
+                        help="render a headless engineering PNG snapshot of a rig JSON or .params to --out")
+    parser.add_argument("--snapshot-view", choices=SNAPSHOT_VIEWS,
+                        help="--snapshot: viewport layout (default: quad_panel)")
+    parser.add_argument("--iteration-report", metavar="PATH",
+                        help="generate a self-contained Before (--iteration-report) vs After (--compare-rig) visual human report")
     args = parser.parse_args(argv)
     p11_actions = [flag for flag, val in (
         ("--reconstruct", args.reconstruct),
@@ -306,9 +369,21 @@ def main(argv=None):
         ("--import-urdf", args.import_urdf),
         ("--import-mesh", args.import_mesh),
         ("--sitl-verify", args.sitl_verify),
+        ("--snapshot", args.snapshot),
+        ("--iteration-report", args.iteration_report),
     ) if val is not None]
     if len(p11_actions) > 1:
         parser.error(f"choose only one of {', '.join(p11_actions)}")
+    if args.snapshot is not None:
+        try:
+            return snapshot_cmd(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+    if args.iteration_report is not None:
+        try:
+            return iteration_report_cmd(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     if args.field_triage is not None:
         if args.format not in (None, "json", "md"):
             parser.error("--field-triage prints Markdown or JSON")

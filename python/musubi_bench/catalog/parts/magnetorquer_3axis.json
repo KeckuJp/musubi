@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "magnetorquer_3axis",
+  "label": "3-Axis Magnetic Torque Rod Assembly",
+  "category": "avionics",
+  "mass_g": 240.0,
+  "power_w": 1.8,
+  "capacity_wh": 0.0,
+  "bus_kind": "i2c",
+  "max_torque_nm": 0.0006,
+  "launch_grms_rating": 18.0,
+  "ports_provided": {},
+  "description": "Orthogonal X/Y permalloy-core copper torque rods paired with a Z-axis air-core coil for B-dot detumble and continuous reaction-wheel momentum desaturation against the geomagnetic field.",
+  "half_extents_m": [0.045, 0.045, 0.022],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0, 0.0, -0.012], "material": "pcb", "size_m": [0.084, 0.084, 0.006]},
+    {"op": "rod", "from_m": [-0.038, -0.028, 0.002], "to_m": [0.038, -0.028, 0.002], "radius_m": 0.006, "material": "copper"},
+    {"op": "rod", "from_m": [-0.028, -0.038, 0.002], "to_m": [-0.028, 0.038, 0.002], "radius_m": 0.006, "material": "copper"},
+    {"op": "cyl", "pos_m": [0.008, 0.008, 0.004], "material": "anod", "radius_m": 0.026, "height_m": 0.014}
+  ]
+}

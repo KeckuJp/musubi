@@ -268,7 +268,8 @@ THRUSTER, WING, STEER = {"thruster", "thrusters"}, {"wing", "aileron", "elevator
     {"steer", "steering", "knuckle"}
 ACTUATOR = ROTOR | WHEEL | TRACK | LEG | THRUSTER | {"motor", "rudder", "flap", "fin", "fins", "servo", "arm"}
 # Catalog parts whose names legitimately mention a moving member (they ride on it, they do not drive it).
-ACTUATOR_PARTS = ("ugv_wheel_encoder_pair", "esc_4in1_60a", "pwm_servo_rail", "ugv_motor_driver_can")
+ACTUATOR_PARTS = ("ugv_wheel_encoder_pair", "esc_4in1_60a", "pwm_servo_rail", "ugv_motor_driver_can",
+                  "reaction_wheel_3axis")
 NAME_HINTS = (
     ("quadrotor", {"quad", "quadrotor", "quadcopter", "x4", "iris", "multirotor", "drone"}),
     ("hexacopter", {"hex", "hexa", "hexacopter", "hexarotor", "octo", "octocopter", "x6", "x8"}),
@@ -460,6 +461,16 @@ def classify(words, domain, chassis):
         return "turbidity_fluorometer_probe"
     if "optode" in w or {"dissolved", "oxygen"} <= w:
         return "do_dissolved_oxygen_optode"
+    if {"reaction", "wheel"} <= w:
+        return "reaction_wheel_3axis"
+    if "magnetorquer" in w or "mtq" in w:
+        return "magnetorquer_3axis"
+    if {"star", "tracker"} <= w:
+        return "star_tracker_baffled"
+    if {"solar", "panel"} <= w:
+        return "solar_panel_deployable_6u"
+    if "sband" in w:
+        return "sband_patch_transceiver"
     return None
 
 

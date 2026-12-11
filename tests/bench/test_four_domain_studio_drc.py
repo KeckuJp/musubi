@@ -320,7 +320,7 @@ let raw = '';
 for await (const chunk of process.stdin) raw += chunk;
 const req = JSON.parse(raw);
 const out = {{}};
-for (const d of ['all', 'air', 'ground', 'surface', 'subsurface', 'bogus']) {{
+for (const d of ['all', 'air', 'ground', 'surface', 'subsurface', 'space', 'bogus']) {{
   const v = U.catalogView(req.catalog, d);
   out[d] = {{ domain: v.domain, chassis: v.chassis.map((r) => r.slug), parts: v.parts.map((r) => r.slug), pills: v.pills }};
 }}
@@ -375,7 +375,7 @@ class CatalogExplorerUi(unittest.TestCase):
         self.assertNotIn("sonar", o["air"]["parts"])
         self.assertEqual(o["bogus"]["domain"], "all")
         pills = {x["id"]: (x["chassis"], x["parts"]) for x in o["all"]["pills"]}
-        self.assertEqual(list(pills), ["all", "air", "ground", "surface", "subsurface"])
+        self.assertEqual(list(pills), ["all", "air", "ground", "surface", "subsurface", "space"])
         self.assertEqual(pills["subsurface"], (len(o["subsurface"]["chassis"]), len(o["subsurface"]["parts"])))
         grown = {x["id"]: (x["chassis"], x["parts"]) for x in o["grown"]}
         self.assertEqual(grown["subsurface"],
@@ -395,7 +395,7 @@ class CatalogExplorerUi(unittest.TestCase):
         self.assertIn("UxV Catalog Explorer", closed)
         self.assertIn('aria-expanded="false"', closed)
         self.assertNotIn("data-cat-domain", closed)
-        for label in ("All", "Air UAV", "Ground UGV", "Surface USV", "Subsurface UUV"):
+        for label in ("All", "Air UAV", "Ground UGV", "Surface USV", "Subsurface UUV", "Space SAT"):
             self.assertIn(f">{label}<i>", opened)
         self.assertIn('data-cat-domain="subsurface" aria-pressed="true"', opened)
         self.assertIn('data-cat-item="part:sonar" aria-expanded="true"', opened)

@@ -583,6 +583,7 @@ class MavlinkMultiDomainTests(unittest.TestCase):
             ("air", "air"),
             ("ground", "ground"),
             ("surface", "surface"),
+            ("space", "unknown"),
         ):
             client = RecordingNodeClient()
             bridge = MavlinkUdpBridge(client, platform_domain=domain)
@@ -601,7 +602,7 @@ class MavlinkMultiDomainTests(unittest.TestCase):
             self.assertEqual(bridge.latest_subsurface, {})
             self.assertIn(331, bridge.latest[(7, 1)])
         with self.assertRaises(ValueError):
-            MavlinkUdpBridge(RecordingNodeClient(), platform_domain="space")
+            MavlinkUdpBridge(RecordingNodeClient(), platform_domain="subterranean_magma")
 
     def test_live_loopback_udp_batch_with_signed_mavlink2_frames(self):
         try:

@@ -889,9 +889,10 @@ export function drcPanelHtml(drc, o = {}) {
 export const VEHICLE_DOMAINS = [
   { id: 'air', badge: 'UAV', label: 'Air UAV' }, { id: 'ground', badge: 'UGV', label: 'Ground UGV' },
   { id: 'surface', badge: 'USV', label: 'Surface USV' }, { id: 'subsurface', badge: 'UUV', label: 'Subsurface UUV' },
+  { id: 'space', badge: 'SAT', label: 'Space SAT' },
 ];
 const DOMAIN_IDS = VEHICLE_DOMAINS.map((d) => d.id);
-// A crisp UAV / UGV / USV / UUV badge (unknown badges render nothing).
+// A crisp UAV / UGV / USV / UUV / SAT badge (unknown badges render nothing).
 export function domainBadge(badge) {
   const d = VEHICLE_DOMAINS.find((x) => x.badge === badge || x.id === badge);
   return d ? `<span class="dbadge ${d.id}" title="${esc(d.label)}">${d.badge}</span>` : '';
@@ -905,6 +906,7 @@ export function partDomains(slug, def = null) {
     if (count(kept)) return kept;
   }
   const k = String(slug || '');
+  if (/(^|_)(reaction_wheel|star_tracker|solar_panel|sband|magnetorquer|cubesat)(_|$)/.test(k)) return ['space'];
   if (/(^|_)(subsea|rov|auv|tether|depth_pressure)(_|$)/.test(k)) return ['subsurface'];
   if (/^(sonar|dvl|usbl|echosounder|hydrophone|thruster|ctd_|svp_|do_dissolved|turbidity_|acoustic_modem)/.test(k)) return ['surface', 'subsurface'];
   if (/(^|_)(ais|usv)(_|$)/.test(k)) return ['surface'];
@@ -963,7 +965,7 @@ export function catalogSpecs(row) {
 export function catalogExplorerHtml(catalog, o = {}) {
   const v = catalogView(catalog, o.domain);
   const all = v.pills[0];
-  const head = `<button type="button" class="cxh" data-cat-open="1" aria-expanded="${o.open ? 'true' : 'false'}">${ICON.chev}<span><b>UxV Catalog Explorer</b><em>${all.chassis} chassis · ${all.parts} parts · 4 domains</em></span></button>`;
+  const head = `<button type="button" class="cxh" data-cat-open="1" aria-expanded="${o.open ? 'true' : 'false'}">${ICON.chev}<span><b>UxV Catalog Explorer</b><em>${all.chassis} chassis · ${all.parts} parts · ${VEHICLE_DOMAINS.length} domains</em></span></button>`;
   if (!o.open) return `<section class="rpanel cx" aria-label="UxV Catalog Explorer">${head}</section>`;
   const pills = `<div class="cxpills" role="group" aria-label="Filter catalog by domain">${v.pills.map((x) =>
     `<button type="button" class="cxpill" data-cat-domain="${esc(x.id)}" aria-pressed="${v.domain === x.id ? 'true' : 'false'}" title="${x.chassis} chassis · ${x.parts} parts">${esc(x.label)}<i>${x.chassis}/${x.parts}</i></button>`).join('')}</div>`;

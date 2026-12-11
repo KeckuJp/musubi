@@ -1,0 +1,229 @@
+{
+ "schema": "musubi.profile_pack/1",
+ "pack": "space_orbital_systems",
+ "description": "Open spacecraft and CubeSat telemetry: CCSDS attitude/ADCS/EPS housekeeping frames and CCSDS Orbit Data Messages (OEM/OMM) LEO ephemeris state vectors.",
+ "evidence_tier": "declarative_conformance",
+ "profiles": [
+  {
+   "profile_id": "space.ccsds.cubesat_adcs_eps",
+   "title": "CCSDS CubeSat ADCS & EPS Housekeeping Telemetry",
+   "specification": "CCSDS 133.0-B-2 Space Packet housekeeping telemetry: body attitude quaternion, reaction-wheel momentum norm and solar-battery EPS bus",
+   "domain": "space",
+   "wire_family": "jsonl_telemetry",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "met_ms",
+   "clock_unit": "ms",
+   "fields": [
+    {
+     "source_field": "q_w",
+     "canonical_meaning": "attitude_quat_w",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q_x",
+     "canonical_meaning": "attitude_quat_x",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q_y",
+     "canonical_meaning": "attitude_quat_y",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "q_z",
+     "canonical_meaning": "attitude_quat_z",
+     "source_unit": "1",
+     "canonical_unit": "1",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [],
+     "min_valid": -1.0,
+     "max_valid": 1.0
+    },
+    {
+     "source_field": "rw_momentum_norm_mnms",
+     "canonical_meaning": "rw_momentum_norm",
+     "source_unit": "mNms",
+     "canonical_unit": "Nms",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -1
+     ],
+     "min_valid": 0.0,
+     "max_valid": 50.0
+    },
+    {
+     "source_field": "bus_voltage_mv",
+     "canonical_meaning": "battery_voltage",
+     "source_unit": "mV",
+     "canonical_unit": "V",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      65535
+     ],
+     "min_valid": 0.0,
+     "max_valid": 120.0
+    },
+    {
+     "source_field": "solar_array_power_mw",
+     "canonical_meaning": "solar_generation_power",
+     "source_unit": "mW",
+     "canonical_unit": "W",
+     "scale": 0.001,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [],
+     "min_valid": 0.0,
+     "max_valid": 5000.0
+    },
+    {
+     "source_field": "battery_soc_pct",
+     "canonical_meaning": "battery_remaining",
+     "source_unit": "percent",
+     "canonical_unit": "percent",
+     "scale": 1.0,
+     "offset": 0.0,
+     "basis": "reported",
+     "sentinel_values": [
+      -1
+     ],
+     "min_valid": 0.0,
+     "max_valid": 100.0
+    }
+   ],
+   "golden_sample": {
+    "met_ms": 482500,
+    "q_w": 0.996195,
+    "q_x": 0.0,
+    "q_y": 0.087156,
+    "q_z": 0.0,
+    "rw_momentum_norm_mnms": 12,
+    "bus_voltage_mv": 28400,
+    "solar_array_power_mw": 48500,
+    "battery_soc_pct": 84.5
+   }
+  },
+  {
+   "profile_id": "space.omm.leo_ephemeris_state",
+   "title": "CCSDS OEM/OMM LEO Orbital Ephemeris State Vector",
+   "specification": "CCSDS 502.0-B-3 Orbit Data Messages (OEM/OMM) Earth-centered inertial state vector and orbital altitude export",
+   "domain": "space",
+   "wire_family": "csv_delimited",
+   "evidence_tier": "declarative_conformance",
+   "clock_field": "epoch_utc",
+   "clock_unit": "iso8601",
+   "fields": [
+    {
+     "source_field": "eci_x_km",
+     "canonical_meaning": "position_eci_x",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eci_y_km",
+     "canonical_meaning": "position_eci_y",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eci_z_km",
+     "canonical_meaning": "position_eci_z",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eci_vx_kms",
+     "canonical_meaning": "velocity_eci_x",
+     "source_unit": "km/s",
+     "canonical_unit": "m/s",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eci_vy_kms",
+     "canonical_meaning": "velocity_eci_y",
+     "source_unit": "km/s",
+     "canonical_unit": "m/s",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "eci_vz_kms",
+     "canonical_meaning": "velocity_eci_z",
+     "source_unit": "km/s",
+     "canonical_unit": "m/s",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": []
+    },
+    {
+     "source_field": "altitude_wgs84_km",
+     "canonical_meaning": "orbital_altitude",
+     "source_unit": "km",
+     "canonical_unit": "m",
+     "scale": 1000.0,
+     "offset": 0.0,
+     "basis": "calculated",
+     "sentinel_values": [
+      -9999
+     ],
+     "min_valid": 80000.0,
+     "max_valid": 2000000000.0
+    }
+   ],
+   "golden_sample": {
+    "epoch_utc": "2026-06-15T12:00:00Z",
+    "eci_x_km": 6928.137,
+    "eci_y_km": 0.0,
+    "eci_z_km": 0.0,
+    "eci_vx_kms": 0.0,
+    "eci_vy_kms": 4.922,
+    "eci_vz_kms": 5.805,
+    "altitude_wgs84_km": 550.0
+   }
+  }
+ ]
+}

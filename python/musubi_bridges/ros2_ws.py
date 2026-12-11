@@ -22,7 +22,7 @@ from .sidecar import (
 )
 
 ALLOWED_WS_OPS = frozenset({"subscribe"})
-PLATFORM_DOMAINS = ("air", "ground", "surface", "subsurface")
+PLATFORM_DOMAINS = ("air", "ground", "surface", "subsurface", "space")
 LIMIT = 1 << 20
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 FIX = "sensor_msgs/msg/NavSatFix"
@@ -352,7 +352,7 @@ class Ros2WsBridge(Bridge):
                 self.submit(
                     self.client.ingest,
                     platform_id=self.platform_id,
-                    platform_domain=self.platform_domain,
+                    platform_domain="unknown" if self.platform_domain == "space" else self.platform_domain,
                     adapter="ros2-ws",
                     source=f"{self.platform_id}{topic}",
                     **data,

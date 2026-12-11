@@ -62,7 +62,7 @@ MAX_DBC_BYTES = 8 * 1024 * 1024
 MAX_OPEN_TRANSFERS = 64
 MAX_TRANSFER_BYTES = 1024
 
-DOMAINS = ("air", "ground", "surface", "subsurface", "multi")
+DOMAINS = ("air", "ground", "surface", "subsurface", "space", "multi")
 BUSES = ("uart_binary", "rs485_modbus", "udp_binary", "can_raw", "dronecan")
 CAN_BUSES = ("can_raw", "dronecan")
 ENDIANS = ("little", "big")

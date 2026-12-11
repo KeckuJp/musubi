@@ -15,8 +15,8 @@ from .atlas import (CLOCK_UNITS, MAX_TEXT, _iso_seconds, check_profile, decode_w
                     profile_sha256)
 
 MAX_ROWS = 200
-SYNTH_DOMAINS = ("air", "ground", "surface", "subsurface", "multi_domain", "unknown")
-RECORDED_DOMAINS = ("air", "ground", "surface", "subsurface", "unknown")
+SYNTH_DOMAINS = ("air", "ground", "surface", "subsurface", "space", "multi_domain", "unknown")
+RECORDED_DOMAINS = ("air", "ground", "surface", "subsurface", "space", "unknown")
 WIRE_FOR_FORMAT = {"delimited": "csv_delimited", "key_value": "csv_delimited", "jsonl": "jsonl_telemetry"}
 ISO = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?")
 CLOCK_NAMES = {

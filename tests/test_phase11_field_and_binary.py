@@ -486,7 +486,7 @@ class BinaryStreams(unittest.TestCase):
     def test_profile_validation_rejects_malformed_documents(self):
         bad = [dict(stream_profile(), schema="x"), dict(stream_profile(), extra=1), stream_profile(sync_hex="AZ"),
                stream_profile(frame_len={"length_field": {"offset": 2, "type": "u16"}, "max_frame_len": 5000}),
-               stream_profile(checksum={"kind": "md5"}), stream_profile(domain="space"), stream_profile(bus="spi"),
+               stream_profile(checksum={"kind": "md5"}), stream_profile(domain="subterranean_magma"), stream_profile(bus="spi"),
                stream_profile(fields=[dict(name="Bad Name", offset=0, type="u8")]),
                stream_profile(fields=[dict(name="a", offset=0, type="u8"), dict(name="a", offset=1, type="u8")]),
                stream_profile(fields=[dict(name="a", offset=0, type="u128")])]
@@ -789,7 +789,7 @@ class Synthesizer(unittest.TestCase):
         refused = run_binary_conformance_self_test(dict(stream_profile(), writable=True))
         self.assertEqual((refused["passed"], refused["refused"]), (False, "forbidden_command_frame"))
         for kwargs in ({}, dict(spec={"fields": []}, dbc_text=DBC), dict(spec={"fields": [{"name": "a"}]}, name="Bad"),
-                       dict(spec={"fields": [{"name": "a"}]}, domain="space")):
+                       dict(spec={"fields": [{"name": "a"}]}, domain="subterranean_magma")):
             with self.subTest(kwargs=str(kwargs)[:40]), self.assertRaises(ValueError):
                 synthesize_binary_profile(**kwargs)
 
@@ -1236,13 +1236,14 @@ class RoutingAndIssue(unittest.TestCase):
 
     def test_domain_hint_aliases(self):
         for hint, expected in (("UUV", "subsurface"), ("usv", "surface"), ("UAV", "air"), ("UGV", "ground"),
+                               ("CubeSat", "space"), ("space", "space"),
                                ("Cross-Domain", "unknown"), ("ground", "ground")):
             with self.subTest(hint=hint):
                 report = triage_field_input(CANDUMP, domain_hint=hint)
                 self.assertEqual(report["inferred_domain"], expected)
                 self.assertEqual(report["domain_basis"][0]["source"], "domain_hint")
         with self.assertRaises(ValueError):
-            triage_field_input(CANDUMP, domain_hint="space")
+            triage_field_input(CANDUMP, domain_hint="subterranean_magma")
 
     def test_issue_markdown_sections_match_the_issue_form(self):
         for mode in ("internal", "redacted"):

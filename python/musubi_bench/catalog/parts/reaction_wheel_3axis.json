@@ -1,0 +1,25 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "reaction_wheel_3axis",
+  "label": "3-Axis Nanosatellite Reaction Wheel Cluster",
+  "category": "avionics",
+  "mass_g": 680.0,
+  "power_w": 4.5,
+  "capacity_wh": 0.0,
+  "bus_kind": "can",
+  "max_momentum_nms": 0.050,
+  "max_torque_nm": 0.015,
+  "launch_grms_rating": 16.0,
+  "ports_provided": {},
+  "description": "Orthogonal 3-axis vacuum-lubricated flywheel cluster storing 50 mNms angular momentum with 15 mNm peak control torque over a redundant CAN telemetry interface.",
+  "half_extents_m": [0.048, 0.048, 0.042],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0, 0.0, -0.008], "material": "anod", "size_m": [0.088, 0.088, 0.060]},
+    {"op": "cyl", "pos_m": [0.0, 0.0, 0.025], "material": "alu", "radius_m": 0.032, "height_m": 0.016},
+    {"op": "cyl", "pos_m": [0.028, 0.0, -0.004], "material": "alu", "radius_m": 0.026, "height_m": 0.016, "rpy_deg": [0.0, -90.0, 0.0]},
+    {"op": "cyl", "pos_m": [-0.008, 0.028, -0.004], "material": "graphite", "radius_m": 0.026, "height_m": 0.016, "rpy_deg": [90.0, 0.0, 0.0]}
+  ]
+}

@@ -31,7 +31,7 @@ MESSAGES = {
     137: (195, "<Iffh", 16),
     331: (91, "<Qfff4fffffff21f21fBB", 233),
 }
-PLATFORM_DOMAINS = ("air", "ground", "surface", "subsurface")
+PLATFORM_DOMAINS = ("air", "ground", "surface", "subsurface", "space")
 INCOMPAT_SIGNED = 0x01
 SIGNATURE_LENGTH = 13
 STANDARD_ATMOSPHERE_HPA = 1013.25
@@ -243,7 +243,7 @@ class MavlinkUdpBridge(Bridge):
             if 0 in cache:
                 fields["mode"] = f"base={cache[0]['base_mode']} custom={cache[0]['custom_mode']}"
             if self.platform_domain is not None:
-                fields["platform_domain"] = self.platform_domain
+                fields["platform_domain"] = "unknown" if self.platform_domain == "space" else self.platform_domain
             if self.platform_domain == "subsurface":
                 self._attach_depth(key, msg, data, fields)
             platform = f"{self.platform_prefix}-{key[0]}"

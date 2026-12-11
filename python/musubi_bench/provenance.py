@@ -63,6 +63,10 @@ def sample_comparison(n):
         return comparison("sim_ground_truth", "SITL Physics Truth", "Estimator (+90° IMU)", "SITL↔Est Δ",
                           "This deterministic fixture models a SITL comparison. Its prescribed physics path "
                           "supplies the reference for an estimator with a sideways IMU.")
-    return comparison("command_vs_estimate", "Post-Fix GNSS Track", "Dead-Reckoned Hold", "Hold Drift Δ",
-                      "This synthetic survey compares the post-fix reference track with a dead-reckoned hold. "
-                      "The reference through the 4.8 s outage is reconstructed for replay.")
+    if n == 4:
+        return comparison("command_vs_estimate", "Post-Fix GNSS Track", "Dead-Reckoned Hold", "Hold Drift Δ",
+                          "This synthetic survey compares the post-fix reference track with a dead-reckoned hold. "
+                          "The reference through the 4.8 s outage is reconstructed for replay.")
+    return comparison("sim_ground_truth", "LVLH Target Slew Ref", "ADCS Star-Tracker + RW", "Pointing Δ",
+                      "This deterministic LEO fixture models a 6U CubeSat attitude slew in the LVLH orbital frame "
+                      "with 3-axis reaction wheel tracking and continuous magnetorquer momentum desaturation.")

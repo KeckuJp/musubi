@@ -113,7 +113,7 @@ odom = struct.pack(
     8,
 )
 
-for idx, domain in enumerate(("air", "ground", "surface", "subsurface")):
+for idx, domain in enumerate(("air", "ground", "surface", "subsurface", "space")):
     hydro = HydrostaticDepthConfig(
         atmosphere_hpa=1018.0,
         water_type="seawater" if idx % 2 == 0 else "freshwater",
@@ -195,7 +195,7 @@ ros_msgs = [
     },
 ]
 
-for domain in ("air", "ground", "surface", "subsurface"):
+for domain in ("air", "ground", "surface", "subsurface", "space"):
     ros_bridge = Ros2WsBridge(
         NullNodeClient(),
         platform_id=f"ros-{domain}",
@@ -483,8 +483,14 @@ fn python_five_bridges_across_four_domains_round_trip_and_validate_in_rust() {
         }
     }
 
-    // All 4 UXV domains received KnownValidated observations across the GNSS-less and multi-sensor bridges.
-    for domain in ["air.uav", "ground.ugv", "surface.usv", "subsurface.uuv"] {
+    // All 5 autonomous/space domains received KnownValidated observations across the GNSS-less and multi-sensor bridges.
+    for domain in [
+        "air.uav",
+        "ground.ugv",
+        "surface.usv",
+        "subsurface.uuv",
+        "space.sat",
+    ] {
         let semantics = known_by_namespace
             .get(domain)
             .unwrap_or_else(|| panic!("missing KnownValidated observations for {domain}"));

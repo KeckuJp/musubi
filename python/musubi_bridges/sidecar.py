@@ -23,6 +23,7 @@ NAMESPACE_BY_DOMAIN = {
     "ground": "ground.ugv",
     "surface": "surface.usv",
     "subsurface": "subsurface.uuv",
+    "space": "space.sat",
 }
 
 CLOCK_BASES = frozenset({

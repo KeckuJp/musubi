@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "star_tracker_baffled",
+  "label": "Baffled Arcsecond Optical Star Tracker",
+  "category": "navigation",
+  "mass_g": 310.0,
+  "power_w": 2.2,
+  "capacity_wh": 0.0,
+  "bus_kind": "uart",
+  "sun_exclusion_deg": 35.0,
+  "launch_grms_rating": 15.0,
+  "ports_provided": {},
+  "description": "Autonomous lost-in-space CMOS star tracker with a multi-vane black-anodized stray-light baffle enforcing a 35-degree solar exclusion half-angle and sub-10-arcsecond inertial quaternion output.",
+  "half_extents_m": [0.046, 0.032, 0.032],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "cone", "default_fov_deg": 20.0, "default_range_m": 0.40},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.022, 0.0, 0.0], "material": "anod", "size_m": [0.042, 0.056, 0.056]},
+    {"op": "cone", "pos_m": [0.021, 0.0, 0.0], "material": "graphite", "r0_m": 0.028, "r1_m": 0.018, "height_m": 0.044, "rpy_deg": [0.0, -90.0, 0.0]},
+    {"op": "cyl", "pos_m": [0.002, 0.0, 0.0], "material": "glass", "radius_m": 0.016, "height_m": 0.006, "rpy_deg": [0.0, -90.0, 0.0]},
+    {"op": "box", "pos_m": [-0.043, 0.0, -0.016], "material": "alu", "size_m": [0.004, 0.040, 0.016]}
+  ]
+}

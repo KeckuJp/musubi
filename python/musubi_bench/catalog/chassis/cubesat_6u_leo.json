@@ -1,0 +1,40 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "cubesat_6u_leo",
+  "label": "6U LEO Nanosatellite Bus",
+  "domain": "space",
+  "empty_mass_g": 4200.0,
+  "max_thrust_g": null,
+  "hover_power_w_per_kg": 3.0,
+  "cog_limit_m": 0.02,
+  "description": "6U Low-Earth-Orbit nanosatellite structure: hard-anodized aluminum 2x3U frame with four dispenser guide rails, forward and aft bulkheads, zenith thermal radiator panel, nadir optical payload aperture and solar wing hinge interfaces.",
+  "default_span_m": 0.34,
+  "bounds_m": [[-0.20, -0.35, -0.12], [0.20, 0.35, 0.12]],
+  "rotors": [],
+  "supports": [
+    {"box_m": [[-0.15, -0.10, -0.05], [0.15, 0.10, 0.05]]}
+  ],
+  "default_safety_cage": {
+    "bounds_m": {"x": [-500.0, 500.0], "y": [-500.0, 500.0], "z": [-500.0, 500.0]},
+    "enabled": true,
+    "max_speed_mps": 8000.0,
+    "max_tilt_deg": 180.0,
+    "max_divergence_m": 50.0
+  },
+  "primitives": [
+    {"op": "box", "pos_m": [0.0, 0.0, 0.0], "material": "anod", "size_m": [0.34, 0.20, 0.10]},
+    {"op": "rod", "from_m": [-0.18, 0.105, 0.055], "to_m": [0.18, 0.105, 0.055], "radius_m": 0.006, "material": "alu"},
+    {"op": "rod", "from_m": [-0.18, -0.105, 0.055], "to_m": [0.18, -0.105, 0.055], "radius_m": 0.006, "material": "alu"},
+    {"op": "rod", "from_m": [-0.18, 0.105, -0.055], "to_m": [0.18, 0.105, -0.055], "radius_m": 0.006, "material": "alu"},
+    {"op": "rod", "from_m": [-0.18, -0.105, -0.055], "to_m": [0.18, -0.105, -0.055], "radius_m": 0.006, "material": "alu"},
+    {"op": "box", "pos_m": [0.173, 0.0, 0.0], "material": "alu", "size_m": [0.006, 0.21, 0.11]},
+    {"op": "box", "pos_m": [-0.173, 0.0, 0.0], "material": "alu", "size_m": [0.006, 0.21, 0.11]},
+    {"op": "box", "pos_m": [-0.02, 0.0, 0.053], "material": "copper", "size_m": [0.26, 0.17, 0.004]},
+    {"op": "box", "pos_m": [0.0, 0.103, 0.0], "material": "graphite", "size_m": [0.30, 0.004, 0.088]},
+    {"op": "box", "pos_m": [0.0, -0.103, 0.0], "material": "graphite", "size_m": [0.30, 0.004, 0.088]},
+    {"op": "cyl", "pos_m": [0.09, 0.0, -0.058], "material": "graphite", "radius_m": 0.038, "height_m": 0.016},
+    {"op": "cyl", "pos_m": [0.09, 0.0, -0.065], "material": "glass", "radius_m": 0.030, "height_m": 0.004},
+    {"op": "rod", "from_m": [-0.16, 0.112, 0.052], "to_m": [0.16, 0.112, 0.052], "radius_m": 0.004, "material": "alu"},
+    {"op": "rod", "from_m": [-0.16, -0.112, 0.052], "to_m": [0.16, -0.112, 0.052], "radius_m": 0.004, "material": "alu"}
+  ]
+}

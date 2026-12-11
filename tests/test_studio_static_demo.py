@@ -121,7 +121,7 @@ class StaticDemoExport(unittest.TestCase):
         self.assertTrue(b["meta"]["static_demo"])
         self.assertFalse(b["meta"]["live_connected"])
         self.assertTrue(b["meta"]["read_only_observation"])
-        seeded = [f"run-00{n}" for n in range(1, 5)]
+        seeded = [f"run-00{n}" for n in range(1, 6)]
         self.assertEqual(sorted(b["runs"]), seeded)
         self.assertEqual(sorted(r["run_id"] for r in b["state"]["runs"]), seeded)
         self.assertEqual(b["state"]["active_run_id"], seeded[1])
