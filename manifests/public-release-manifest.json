@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "musubi.publication.public-release-manifest.v1",
+  "releaseClass": "PUBLIC_SOURCE_PREVIEW",
+  "payloadCommit": "d15c9e19fb93eec9eac884ca7a1c576652ff0897",
+  "payloadManifestDigest": "sha256:2eb6cf8c025ec541268228ba0e3b212b889e89aca7e36ae02f859c424b478913",
+  "payloadTreeDigest": "sha256:c247a475243630e59fdf9dec2a1ae3fb40154a2982228b7b02d857b2e5b44efa",
+  "sourceUrl": "https://github.com/KeckuJp/musubi",
+  "targetPackages": [
+    "musubi-adapter-spi",
+    "musubi-civil-reference-pack",
+    "musubi-conformance",
+    "musubi-core",
+    "musubi-decoded-csv",
+    "musubi-field-contracts",
+    "musubi-jsonl-log",
+    "musubi-miniseed2",
+    "musubi-recorded-readers",
+    "musubi-reference-pipeline",
+    "musubi-reference-readers",
+    "musubi-reference-scenario",
+    "musubi-reference-types",
+    "musubi-reference-viewer",
+    "musubi-reference-writers",
+    "musubi-types"
+  ],
+  "copyright": "Copyright 2026 Musubi contributors",
+  "noticePath": "NOTICE",
+  "version": "0.0.0",
+  "buildInstructions": "Use Rust 1.96.0 as pinned in rust-toolchain.toml; run cargo test --workspace --locked. See README.md and docs/alpha-release-quickstart.md for zero-install browser .params/log 3D DRC, zero-clone uvx, and prebuilt Linux/macOS/Windows binary quickstart: 4-domain (UAV/UGV/USV/UUV) 3D Musubi Studio, 1-drop .params/log 3D rig reconstruction, ROS 2 URDF & STL/OBJ/glTF mesh import, field-discovery triage, and 4-domain headless SITL fault-injection verifier (python/musubi_bench, docs/musubi-bench.md, docs/cad-and-sitl-loop.md, docs/field-discovery-harness.md), QGC safe-diff workflow and 1-page bench wiring/caliper sheet (docs/qgc-workflow.md), 6-rule headless UxV ERC/DRC with UUV buoyancy/depth, UGV rollover, and voltage/BEC/CAN-termination ERC plus 23-tool MCP server (python/musubi_mcp, docs/mcp-server.md, docs/domain-physics-and-electrical-erc.md), 115-asset declarative 3D UxV catalog and asset scaffolding (scripts/musubi_uxv_asset.py and docs/build-a-uxv-asset.md), 391-profile Compatibility Atlas, Vector CAN .dbc / binary-frame bridges, and unknown text/binary profile synthesizers (python/musubi_bridges, docs/compatibility-atlas.md, docs/binary-and-can-bridges.md), musubi-node DDIL store-and-forward, read-only live bridges (docs/live-bridges.md), Argo/OceanGliders NetCDF-3 (python/musubi_ocean), and the Agent Adapter Kit (docs/build-an-adapter-with-ai.md). No hardware or device compatibility claim.",
+  "license": {
+    "spdxIdentifier": "Apache-2.0",
+    "version": "2.0",
+    "textPath": "LICENSE",
+    "textDigest": "sha256:7ed699fe9e8b571355e5eabd72a707e15432bd38d61364926181a0b719538435"
+  },
+  "licenseOsiReview": {
+    "reviewerIdentity": "Arai",
+    "confirmationDate": "2026-09-10",
+    "officialReferenceDigest": "sha256:11ad769f2d8ff205ba73515a3430ddcae22eb902ef89e81f4a0aa84c483bcad1",
+    "reviewEvidenceDigest": "sha256:f94fb55f305bd48b1f4246dfe2163a8eff0739cfd78457a1c5a5a09a34998099"
+  },
+  "licenseRestrictionReview": {
+    "deterministicScanResult": "NO_RESTRICTION_FOUND",
+    "humanReviewResult": "NO_RESTRICTION_FOUND",
+    "humanReviewerIdentity": "Arai",
+    "evidenceDigest": "sha256:7afd48c40b335d23a31b03adb9ed9a90d94e084e20e0e48354f1bf5611f18387"
+  },
+  "dependencyLock": {
+    "path": "Cargo.lock",
+    "digest": "sha256:2b5dcb1816fe19cb666e54ce7b6dedac928622bb21b5f2f84bd46c80eca863a2"
+  },
+  "sbom": {
+    "sourceSbomPath": "sbom/source-sbom.json",
+    "sourceSbomDigest": "sha256:0e4a6400a0f6fcfd36d5a73dcbb53c90dc257e61e157d274ad86b70e9deb0d8d",
+    "dependencySbomPath": "sbom/dependency-sbom.json",
+    "dependencySbomDigest": "sha256:28690dd33befb3a288f0404d74270b97d1e0678de563b3622295273ab6b7f26b",
+    "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"
+  },
+  "policies": {
+    "securityContact": "oss@kecku.com -- see SECURITY.md. Please do not open a public issue for something exploitable.",
+    "contributionPolicy": "DCO 1.1 sign-off on every commit; no CLA. Contributions arrive as pull requests against this repository and are reviewed here. See CONTRIBUTING.md.",
+    "trademarkPolicy": "Trademarks: see Section 6 of LICENSE.",
+    "conformancePolicy": "musubi-conformance checks an adapter against the structural invariants of the object model and scans for a write surface the adapter has not declared. A pass is a statement about those invariants only. It is not certification, and it is not a claim of compatibility with any product, platform, protocol implementation or device; nothing here has been tested against one."
+  },
+  "maintainabilityStatement": "No independent-maintenance claim. Whether someone outside the original authors can maintain this has not been demonstrated.",
+  "claimCeiling": "SOURCE_ONLY: no binary, and no compatibility with any product, platform or device is claimed or tested.",
+  "nonClaims": [
+    "NOT_ISOLATED_EXECUTION_VERIFIED",
+    "NOT_BINARY_RELEASE",
+    "NOT_PUBLIC_ALPHA",
+    "NOT_PRODUCTION_READY",
+    "NOT_FIELD_VALIDATED",
+    "NOT_DEVICE_SUPPORT",
+    "NOT_ALL_DEVICE_COMPATIBILITY",
+    "NOT_HUMAN_MAINTAINER_VERIFIED",
+    "NOT_INDEPENDENTLY_MAINTAINABLE",
+    "NOT_COMMUNITY_READY",
+    "INHERITED_LICENSE_POLICY_REVIEW_AND_SCAN_NOT_NEW_SOURCE_RIGHTS_CLEARANCE"
+  ]
+}
