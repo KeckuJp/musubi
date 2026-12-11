@@ -40,7 +40,18 @@ from .fc_params import audit_fc_params
 from .log_xray import inspect_log, project
 from .provenance import recording_comparison
 from .rig_reconstruct import SCHEMA as RECONSTRUCT_SCHEMA, reconstruct_rig
-from .spatial import cage_reasons, event, frame, make_run, normalize_rig
+from .rigid_body_6dof import (
+    DOMAIN_MAX_SPEED_MPS,
+    PHYSICS_FIDELITY_6DOF,
+    PHYSICS_FIDELITY_LEGACY,
+    analyze_control_allocation,
+    battery_electrical_model,
+    compute_inertia_tensor,
+    has_rate_pid_params,
+    model_assumptions_for,
+    simulate_6dof_screening,
+)
+from .spatial import PART_OPTIONAL, RIG_OPTIONAL, cage_reasons, event, frame, make_run, normalize_rig
 
 SCHEMA = "musubi.sitl.verification/1"
 COMPARE_SCHEMA = "musubi.sitl.revision-compare/1"
@@ -53,9 +64,16 @@ FAULT_KINDS = ("compass_emi_spike", "gnss_dropout", "dvl_bottom_lock_loss", "imu
 # Outage faults drop that fraction of fixes; the others scale an effect. Defaults when severity is omitted.
 DEFAULT_SEVERITY = dict(compass_emi_spike=.5, gnss_dropout=1., dvl_bottom_lock_loss=1., imu_vibration_clipping=.5,
                         lidar_sector_occlusion=.5, actuator_degradation=.5)
-EVENT_KINDS = ("COMPASS_INTERFERENCE", "SAFETY_CAGE_BLOCK", "VIBRATION_CLIPPING", "GNSS_GLITCH", "SENSOR_BLIND_ZONE")
+EVENT_KINDS = ("COMPASS_INTERFERENCE", "SAFETY_CAGE_BLOCK", "VIBRATION_CLIPPING", "GNSS_GLITCH", "SENSOR_BLIND_ZONE",
+               "ATTITUDE_OSCILLATION", "MOMENTUM_SATURATION", "POWER_BROWNOUT")
 MISSIONS = dict(air="UAV figure-8 with altitude hold", ground="UGV waypoint corridor with slope traverse",
-                surface="USV hydrographic lawnmower survey", subsurface="UUV dive and constant-depth box transect")
+                surface="USV hydrographic lawnmower survey", subsurface="UUV dive and constant-depth box transect",
+                space="LEO LVLH attitude slew and sunlit-eclipse pass")
+PHYSICS_MODES = ("auto", "rigid_body_6dof", "point_mass_legacy")
+RIG_6DOF_EXT = ("control_gains", "orbital_altitude_km", "eclipse_fraction", "initial_soc_pct",
+                "solar_power_w", "internal_resistance_mohm")
+PART_6DOF_EXT = ("internal_resistance_mohm", "max_torque_nm", "max_momentum_nms", "solar_power_w",
+                 "thrust_n", "thrust_axis_xyz", "axes", "half_extents_m", "enabled")
 # Per-domain vehicle model: mission speed, horizontal / vertical authority (m/s^2), linear drag (1/s), PID gains,
 # actuator lag (s), gust and current strength (m/s^2), vertical sensor noise (m) and lateral obstacle offset (m).
 DOMAIN = dict(
@@ -130,8 +148,30 @@ def check_faults(faults, duration):
     return out
 
 
+def check_control_gains(control_gains):
+    if control_gains is None:
+        return None
+    if not isinstance(control_gains, dict):
+        raise ValueError("control_gains must be a mapping of numeric gain overrides")
+    allowed = {
+        "kp_angle", "kp_angle_roll", "kp_angle_pitch", "kp_angle_yaw",
+        "kp_rate", "kp_rate_roll", "kp_rate_pitch", "kp_rate_yaw",
+        "ki_rate", "ki_rate_roll", "ki_rate_pitch", "ki_rate_yaw",
+        "kd_rate", "kd_rate_roll", "kd_rate_pitch", "kd_rate_yaw",
+        "actuator_tau_s", "gyro_tau_s",
+    }
+    unknown = set(control_gains) - allowed
+    if unknown:
+        raise ValueError("unsupported control_gains key(s): " + ", ".join(sorted(unknown)))
+    out = {}
+    for k, v in control_gains.items():
+        low = 0.001 if k.endswith("_tau_s") else 0.0
+        out[k] = check_number(v, f"control_gains.{k}", low, 1e4)
+    return out
+
+
 def load_rig(rig_or_params, asset_catalog, baseline_params):
-    """(rig, DRC report, parameter audit, catalog, input kind) for a rig, an import result or parameter text."""
+    """(rig, sim_rig, DRC report, parameter audit, catalog, input kind, param_text, has_rig_gains)."""
     definitions = asset_catalog
     if isinstance(rig_or_params, dict) and rig_or_params.get("schema") == URDF_SCHEMA:
         if definitions is None:
@@ -141,20 +181,46 @@ def load_rig(rig_or_params, asset_catalog, baseline_params):
     definitions = definitions if definitions is not None else catalog()
     if isinstance(rig_or_params, str):
         rebuilt = reconstruct_rig(rig_or_params, source_name="sitl-params", asset_catalog=definitions)
-        return rebuilt["rig"], rebuilt["drc_report"], rebuilt["param_audit"], definitions, "params"
+        rig = rebuilt["rig"]
+        return rig, deepcopy(rig), rebuilt["drc_report"], rebuilt["param_audit"], definitions, "params", rig_or_params, False
     if isinstance(rig_or_params, dict) and rig_or_params.get("schema") == RECONSTRUCT_SCHEMA:
-        return rig_or_params["rig"], rig_or_params["drc_report"], rig_or_params.get("param_audit"), definitions, "params"
+        rig = rig_or_params["rig"]
+        return rig, deepcopy(rig), rig_or_params["drc_report"], rig_or_params.get("param_audit"), definitions, "params", baseline_params, False
     if not isinstance(rig_or_params, dict):
         raise ValueError("expected a rig object, a reconstruct / URDF import result or .params / .param text")
     source = deepcopy(rig_or_params)
+    has_rig_gains = "control_gains" in source and source["control_gains"] is not None
+    if has_rig_gains:
+        source["control_gains"] = check_control_gains(source["control_gains"])
     if "rig_id" not in source or "updated_at_ms" not in source:
         # A rig without an identity gets one derived from its content, so the same rig always replays identically.
         basis = json.dumps(source, sort_keys=True, separators=(",", ":"), default=repr).encode()
         source.setdefault("rig_id", "rig-sitl-" + sha256(basis).hexdigest()[:32])
         source.setdefault("updated_at_ms", 0)
+    rig_ext = {k: source.pop(k) for k in RIG_6DOF_EXT if k in source and k not in RIG_OPTIONAL}
+    part_ext = {}
+    if isinstance(source.get("parts"), list):
+        for idx, raw_p in enumerate(source["parts"]):
+            if isinstance(raw_p, dict):
+                key_id = raw_p.get("part_id", idx)
+                ext = {k: raw_p.pop(k) for k in PART_6DOF_EXT if k in raw_p and k not in PART_OPTIONAL}
+                if ext:
+                    part_ext[key_id] = ext
     rig = normalize_rig(source, asset_catalog=definitions)
-    audit = audit_fc_params(rig, baseline_params, asset_catalog=definitions) if baseline_params else None
-    return rig, run_drc(rig, asset_catalog=definitions, param_audit=audit), audit, definitions, "rig"
+    sim_rig = deepcopy(rig)
+    sim_rig.update(rig_ext)
+    for idx, p in enumerate(sim_rig["parts"]):
+        ext = part_ext.get(p["part_id"]) or part_ext.get(idx)
+        if ext:
+            p.update(ext)
+    audit = None
+    if baseline_params:
+        try:
+            audit = audit_fc_params(rig, baseline_params, asset_catalog=definitions)
+        except ValueError as exc:
+            if not (has_rate_pid_params(baseline_params) and "No comparable rig parameters" in str(exc)):
+                raise
+    return rig, sim_rig, run_drc(rig, asset_catalog=definitions, param_audit=audit), audit, definitions, "rig", baseline_params, has_rig_gains
 
 
 # ------------------------------------------------------------------------------------------ missions
@@ -592,9 +658,27 @@ class Episodes:
         return False
 
 
-def simulate(rig, drc, audit, definitions, *, duration_s, dt_s, faults, seed):
+def simulate(rig, drc, audit, definitions, *, duration_s, dt_s, faults, seed, sim_rig=None):
     chassis = definitions["chassis_defs"][rig["chassis"]]
     domain = chassis["domain"]
+    max_speed = DOMAIN_MAX_SPEED_MPS.get(domain, MAX_SPEED)
+    eval_rig = rig if sim_rig is None else sim_rig
+    inertia_info = compute_inertia_tensor(eval_rig, definitions)
+    alloc_info = analyze_control_allocation(eval_rig, definitions, inertia_info=inertia_info)
+    elec = battery_electrical_model(eval_rig, definitions, domain)
+    soc_leg = elec["initial_soc_pct"]
+    v_nom_leg = elec["nominal_voltage_v"]
+    r_ohm_leg = elec["internal_resistance_mohm"] / 1000.0
+    cap_wh_leg = elec["capacity_wh"]
+    nom_prop_w_leg = inertia_info["mass_kg"] * float(chassis.get("hover_power_w_per_kg", 150.0) or 0.0)
+    min_voltage_leg = v_nom_leg
+    max_sag_pct_leg = 0.0
+    min_soc_leg = soc_leg
+    trace = dict(
+        t_s=[], roll_deg=[], pitch_deg=[], yaw_deg=[],
+        roll_ref_deg=[], pitch_ref_deg=[], yaw_ref_deg=[],
+        max_actuator_pct=[], voltage_v=[], soc_pct=[], rw_momentum_pct=[],
+    )
     model = DOMAIN[domain]
     cage = deepcopy(rig["safety_cage"])
     notes = []
@@ -840,7 +924,7 @@ def simulate(rig, drc, audit, definitions, *, duration_s, dt_s, faults, seed):
         if domain == "subsurface":
             a_true[2] += c["buoyancy_accel"]
         for i in range(3):
-            v[i] = max(-MAX_SPEED, min(MAX_SPEED, v[i] + a_true[i] * h))
+            v[i] = max(-max_speed, min(max_speed, v[i] + a_true[i] * h))
             p[i] += v[i] * h
         if domain == "air" and p[2] <= 0:
             # On the ground the skids hold the vehicle until the thrust exceeds its weight.
@@ -1035,15 +1119,41 @@ def simulate(rig, drc, audit, definitions, *, duration_s, dt_s, faults, seed):
             stats["breach_s"] += dt_s
         frames.append(f)
         prev_frame = f
+        p_w_leg = elec["avionics_load_w"] + nom_prop_w_leg * (0.2 + 1.1 * (throttle ** 1.3))
+        v_term_leg = max(0.4 * v_nom_leg, v_nom_leg - (p_w_leg / max(1.0, v_nom_leg)) * r_ohm_leg)
+        if step > 0:
+            soc_leg = max(0.0, soc_leg - (p_w_leg * (dt_s / 3600.0) / max(1.0, cap_wh_leg)) * 100.0)
+        min_voltage_leg = min(min_voltage_leg, v_term_leg)
+        max_sag_pct_leg = max(max_sag_pct_leg, max(0.0, 100.0 * (v_nom_leg - v_term_leg) / max(1e-6, v_nom_leg)))
+        min_soc_leg = min(min_soc_leg, soc_leg)
+        trace["t_s"].append(f["t_s"])
+        trace["roll_deg"].append(f["real_rpy_deg"][0])
+        trace["pitch_deg"].append(f["real_rpy_deg"][1])
+        trace["yaw_deg"].append(f["real_rpy_deg"][2])
+        trace["roll_ref_deg"].append(f["ghost_rpy_deg"][0])
+        trace["pitch_ref_deg"].append(f["ghost_rpy_deg"][1])
+        trace["yaw_ref_deg"].append(f["ghost_rpy_deg"][2])
+        trace["max_actuator_pct"].append(round(min(100.0, 100.0 * throttle), 2))
+        trace["voltage_v"].append(round(v_term_leg, 3))
+        trace["soc_pct"].append(round(soc_leg, 2))
+        trace["rw_momentum_pct"].append(0.0)
         records.append(dict(platform_id=rig["rig_id"], source="sitl_estimator", node_id="sitl",
                             observed_at_us=int(round(t * 1e6)),
                             **dict(zip(("lat_deg", "lon_deg", "alt_m"),
                                        geodetic(p_est[:2] + [armed_height] if step == 0 else p_est)))))
+    att_rms_leg = math.sqrt(sum(e * e for e in attitude_errors) / max(1, len(attitude_errors)))
     return dict(mission=mission, couplings=c, frames=frames, events=events, records=records, stats=stats,
                 errors=errors, est_errors=est_errors, attitude_errors=attitude_errors, vertical_errors=vertical_errors,
                 peaks=peaks, max_heading=max_heading, cage=cage, notes=notes, faults=applicable,
                 tolerance=TOLERANCE_FACTOR * cage["max_divergence_m"], domain=domain, obstacles=world_obstacles,
-                sensors=sensors)
+                sensors=sensors, physics_fidelity=PHYSICS_FIDELITY_LEGACY,
+                model_assumptions=model_assumptions_for(domain, PHYSICS_FIDELITY_LEGACY),
+                inertia=inertia_info, control_allocation=alloc_info, telemetry_trace=trace,
+                extra_metrics=dict(attitude_rms_deg=round(att_rms_leg, 3), attitude_oscillation_hz=0.0,
+                                   min_voltage_v=round(min_voltage_leg, 3),
+                                   max_voltage_sag_pct=round(max_sag_pct_leg, 2),
+                                   min_soc_pct=round(min_soc_leg, 2), final_soc_pct=round(soc_leg, 2),
+                                   max_rw_momentum_pct=0.0))
 
 
 # ------------------------------------------------------------------------------------------- scoring
@@ -1071,17 +1181,44 @@ def score(sim, drc):
         diagnosed_events=min(15., 2.5 * len(diagnosed)),
         drc=min(15., 5. * drc_errors + 1. * drc_warns),
     )
-    value = round(max(0., 100. - sum(penalties.values())), 1)
+    extra = sim.get("extra_metrics") or {}
     closed_loop = (stats["breaches"] == 0 and rms <= tol and worst <= cage["max_divergence_m"]
                    and attitude <= cage["max_tilt_deg"] and saturation <= 10.)
+    if sim.get("physics_fidelity") == PHYSICS_FIDELITY_6DOF:
+        osc_hz = extra.get("attitude_oscillation_hz", 0.0)
+        att_rms = extra.get("attitude_rms_deg", 0.0)
+        rw_pct = extra.get("max_rw_momentum_pct", 0.0)
+        min_soc = extra.get("min_soc_pct", 100.0)
+        sag_pct = extra.get("max_voltage_sag_pct", 0.0)
+        if osc_hz >= 1.5 and att_rms >= 2.5:
+            penalties["attitude"] = min(25., penalties["attitude"] + 15. * min(1., att_rms / 10.))
+            closed_loop = False
+        if rw_pct >= 95.0 or stats.get("rw_sat_events", 0) > 0:
+            penalties["saturation"] = min(20., penalties["saturation"] + 15. * min(1., max(0., rw_pct - 75.) / 25.))
+            closed_loop = False
+        if min_soc < 25.0 or sag_pct >= 28.0 or stats.get("brownout_events", 0) > 0:
+            penalties["saturation"] = min(25., penalties["saturation"] + 12.)
+            closed_loop = False
+        if sim["domain"] == "space":
+            point_lim = min(max(cage["max_tilt_deg"], 1.0), 15.0)
+            if att_rms > 5.0 or attitude > point_lim:
+                penalties["attitude"] = min(25., max(penalties["attitude"], 18. * min(1., attitude / point_lim)))
+                closed_loop = False
+    value = round(max(0., 100. - sum(penalties.values())), 1)
     metrics = dict(rms_position_error_m=round(rms, 4), max_position_error_m=round(worst, 4),
                    max_attitude_error_deg=round(attitude, 3),
+                   attitude_rms_deg=extra.get("attitude_rms_deg", 0.0),
+                   attitude_oscillation_hz=extra.get("attitude_oscillation_hz", 0.0),
                    ekf_innovation_peak=round(max(sim["peaks"].values()), 3),
                    safety_cage_breaches=stats["breaches"], motor_saturation_pct=round(saturation, 2),
                    safety_cage_breach_s=round(stats["breach_s"], 3),
                    rms_estimation_error_m=round(math.sqrt(sum(e * e for e in sim["est_errors"]) / len(errors)), 4),
                    max_vertical_error_m=round(max(sim["vertical_errors"]), 4),
                    max_heading_error_deg=round(sim["max_heading"], 3),
+                   min_voltage_v=extra.get("min_voltage_v", 0.0),
+                   max_voltage_sag_pct=extra.get("max_voltage_sag_pct", 0.0),
+                   min_soc_pct=extra.get("min_soc_pct", 100.0),
+                   max_rw_momentum_pct=extra.get("max_rw_momentum_pct", 0.0),
                    gnss_rejections=stats["rejections"], ekf_resets=stats["resets"],
                    blind_obstacle_encounters=stats["blind_encounters"], events_omitted=stats["events_omitted"],
                    innovation_peaks={k: round(v, 3) for k, v in sim["peaks"].items()})
@@ -1120,18 +1257,23 @@ def observation_check(records, sim, rig, definitions):
     return text, out
 
 
-def run_id(rig, duration_s, dt_s, faults, seed):
-    basis = json.dumps(dict(rig=rig["rig_id"], parts=[(p["part_id"], p["kind"], p["mount_xyz_m"], p["mount_rpy_deg"])
-                                                     for p in rig["parts"]],
-                            chassis=rig["chassis"], duration=duration_s, dt=dt_s,
-                            faults=[{k: f[k] for k in ("kind", "start_s", "end_s", "severity")} for f in faults],
-                            seed=seed), sort_keys=True)
+def run_id(rig, duration_s, dt_s, faults, seed, *, physics_fidelity=PHYSICS_FIDELITY_LEGACY, control_gains=None):
+    payload = dict(rig=rig["rig_id"], parts=[(p["part_id"], p["kind"], p["mount_xyz_m"], p["mount_rpy_deg"])
+                                             for p in rig["parts"]],
+                   chassis=rig["chassis"], duration=duration_s, dt=dt_s,
+                   faults=[{k: f[k] for k in ("kind", "start_s", "end_s", "severity")} for f in faults],
+                   seed=seed)
+    if physics_fidelity != PHYSICS_FIDELITY_LEGACY or control_gains is not None:
+        payload["physics_fidelity"] = physics_fidelity
+        payload["control_gains"] = control_gains
+    basis = json.dumps(payload, sort_keys=True)
     return "sitl-" + sha256(basis.encode()).hexdigest()[:24]
 
 
 def run_sitl_verification(rig_or_params, *, duration_s: float = 60.0, dt_s: float = 0.1,
                           faults: list[dict] | None = None, seed: int = 42, asset_catalog: dict | None = None,
-                          baseline_params: str | None = None) -> dict:
+                          baseline_params: str | None = None, physics_mode: str = "auto",
+                          control_gains: dict | None = None) -> dict:
     """Fly the domain mission closed-loop with DRC-coupled physics and return a deterministic scorecard."""
     duration_s = check_number(duration_s, "duration_s", .5, 3600)
     dt_s = check_number(dt_s, "dt_s", .01, 1.)
@@ -1139,12 +1281,41 @@ def run_sitl_verification(rig_or_params, *, duration_s: float = 60.0, dt_s: floa
         raise ValueError("duration_s / dt_s exceeds 20000 frames")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
+    if physics_mode not in PHYSICS_MODES:
+        raise ValueError("physics_mode must be one of " + ", ".join(PHYSICS_MODES))
+    checked_gains = check_control_gains(control_gains)
     faults = check_faults(faults, duration_s)
-    rig, drc, audit, definitions, input_kind = load_rig(rig_or_params, asset_catalog, baseline_params)
-    sim = simulate(rig, drc, audit, definitions, duration_s=duration_s, dt_s=dt_s, faults=deepcopy(faults), seed=seed)
+    rig, sim_rig, drc, audit, definitions, input_kind, param_text, has_rig_gains = load_rig(
+        rig_or_params, asset_catalog, baseline_params
+    )
+    if checked_gains is not None:
+        sim_rig["control_gains"] = checked_gains
+    domain = definitions["chassis_defs"][rig["chassis"]]["domain"]
+    use_6dof = (
+        physics_mode == "rigid_body_6dof"
+        or (physics_mode == "auto" and (
+            domain == "space"
+            or checked_gains is not None
+            or has_rig_gains
+            or has_rate_pid_params(param_text)
+        ))
+    )
+    if not use_6dof and domain == "space":
+        raise ValueError("point_mass_legacy does not support the space domain; use rigid_body_6dof or auto")
+    if use_6dof:
+        sim = simulate_6dof_screening(
+            sim_rig, drc, audit, definitions,
+            duration_s=duration_s, dt_s=dt_s, faults=deepcopy(faults), seed=seed, param_text=param_text,
+            mission_factory=Mission, couplings_fn=couplings, axis_cls=Axis,
+            obstacles_fn=obstacles, episodes_cls=Episodes, domain_models=DOMAIN,
+        )
+    else:
+        sim = simulate(rig, drc, audit, definitions, duration_s=duration_s, dt_s=dt_s,
+                       faults=deepcopy(faults), seed=seed, sim_rig=sim_rig)
     value, closed_loop, drc_ok, metrics, penalties = score(sim, drc)
     passed = closed_loop and drc_ok and value >= 70.
-    identifier = run_id(rig, duration_s, dt_s, faults, seed)
+    identifier = run_id(rig, duration_s, dt_s, faults, seed,
+                        physics_fidelity=sim["physics_fidelity"], control_gains=sim_rig.get("control_gains"))
     comparison = recording_comparison(
         "command_vs_estimate", reference_label="SITL Physics Truth", secondary_label="Mission Reference",
         basis_note=("Deterministic headless SITL: the primary track is the simulated vehicle, the secondary track is "
@@ -1160,12 +1331,18 @@ def run_sitl_verification(rig_or_params, *, duration_s: float = 60.0, dt_s: floa
                                       "applicable", "remaining_authority_share", "remaining_thrust_to_weight")
                    if k in f} for f in sim["faults"]]
     mission = sim["mission"]
+    mission_info = dict(name=MISSIONS[sim["domain"]], speed_mps=round(mission.speed, 3),
+                        duration_s=duration_s, dt_s=dt_s, seed=seed,
+                        tolerance_m=round(sim["tolerance"], 4),
+                        obstacles_xyz_m=[[round(v, 3) for v in o] for o in sim["obstacles"]])
+    if sim.get("orbital"):
+        mission_info.update(sim["orbital"])
     return dict(schema=SCHEMA, run_id=identifier, passed=passed, score_0_100=value, domain=sim["domain"],
                 chassis=rig["chassis"], rig_id=rig["rig_id"], revision_num=rig.get("revision_num", 1),
-                input_kind=input_kind, mission=dict(name=MISSIONS[sim["domain"]], speed_mps=round(mission.speed, 3),
-                                                    duration_s=duration_s, dt_s=dt_s, seed=seed,
-                                                    tolerance_m=round(sim["tolerance"], 4),
-                                                    obstacles_xyz_m=[[round(v, 3) for v in o] for o in sim["obstacles"]]),
+                input_kind=input_kind, physics_fidelity=sim["physics_fidelity"],
+                model_assumptions=sim["model_assumptions"], inertia=sim["inertia"],
+                control_allocation=sim["control_allocation"], telemetry_trace=sim["telemetry_trace"],
+                mission=mission_info,
                 closed_loop_passed=closed_loop, drc_passed=drc_ok, metrics=metrics, penalties=penalties,
                 drc=dict(passed=drc["passed"], codes=sorted({v["code"] for v in drc["violations"]}),
                          error_count=drc["summary"]["error_count"], warn_count=drc["summary"]["warn_count"]),
@@ -1178,38 +1355,52 @@ def run_sitl_verification(rig_or_params, *, duration_s: float = 60.0, dt_s: floa
 
 def summary(card):
     return {k: card[k] for k in ("run_id", "passed", "score_0_100", "domain", "chassis", "rig_id", "revision_num",
-                                 "metrics", "drc", "couplings", "event_counts", "closed_loop_passed")}
+                                 "physics_fidelity", "metrics", "drc", "couplings", "event_counts",
+                                 "closed_loop_passed")}
 
 
 def compare_sitl_revisions(rig_before, rig_after, *, duration_s: float = 60.0, faults: list[dict] | None = None,
-                           seed: int = 42, dt_s: float = 0.1, asset_catalog: dict | None = None) -> dict:
+                           seed: int = 42, dt_s: float = 0.1, asset_catalog: dict | None = None,
+                           physics_mode: str = "auto", control_gains: dict | None = None) -> dict:
     """Fly the identical mission and fault profile on Rev N and Rev N+1 and report the quantitative change."""
     before = run_sitl_verification(rig_before, duration_s=duration_s, dt_s=dt_s, faults=faults, seed=seed,
-                                   asset_catalog=asset_catalog)
+                                   asset_catalog=asset_catalog, physics_mode=physics_mode,
+                                   control_gains=control_gains)
     after = run_sitl_verification(rig_after, duration_s=duration_s, dt_s=dt_s, faults=faults, seed=seed,
-                                  asset_catalog=asset_catalog)
+                                  asset_catalog=asset_catalog, physics_mode=physics_mode,
+                                  control_gains=control_gains)
     delta = round(after["score_0_100"] - before["score_0_100"], 1)
     rms_before = before["metrics"]["rms_position_error_m"]
     rms_after = after["metrics"]["rms_position_error_m"]
     reduction = round(100. * (rms_before - rms_after) / rms_before, 2) if rms_before > 0 else 0.
+    att_before = before["metrics"]["attitude_rms_deg"]
+    att_after = after["metrics"]["attitude_rms_deg"]
+    att_reduction = round(100. * (att_before - att_after) / att_before, 2) if att_before > 1e-6 else 0.
+    max_att_delta = round(after["metrics"]["max_attitude_error_deg"] - before["metrics"]["max_attitude_error_deg"], 3)
     old, new = set(before["drc"]["codes"]), set(after["drc"]["codes"])
-    # A flip of the pass result decides. Otherwise the score must move by 2 points and the tracking error must
-    # not contradict it (more than 5 % the other way), so a saturated score cannot call a worse flight better.
+    # A flip of the pass result decides. Otherwise the score must move by 2 points and the tracking / attitude error
+    # must not contradict it, so a saturated score cannot call a worse flight better.
+    att_fix_ok = (after["physics_fidelity"] == PHYSICS_FIDELITY_6DOF
+                  and att_reduction >= 15. and rms_after <= after["mission"]["tolerance_m"])
     if after["passed"] and not before["passed"]:
         verdict, basis = "IMPROVED", "Rev N+1 passes and Rev N does not."
     elif before["passed"] and not after["passed"]:
         verdict, basis = "REGRESSED", "Rev N passes and Rev N+1 does not."
-    elif delta >= 2. and reduction >= -5.:
-        verdict, basis = "IMPROVED", "Score up by at least 2 points without a worse RMS tracking error."
-    elif delta <= -2. and reduction <= 5.:
+    elif delta >= 2. and (reduction >= -5. or att_fix_ok):
+        verdict = "IMPROVED"
+        basis = ("Score up by at least 2 points with reduced 6-DoF attitude RMS error."
+                 if reduction < -5. else "Score up by at least 2 points without a worse RMS tracking error.")
+    elif delta <= -2. and (reduction <= 5. or (after["physics_fidelity"] == PHYSICS_FIDELITY_6DOF and att_reduction <= -15.)):
         verdict, basis = "REGRESSED", "Score down by at least 2 points without a better RMS tracking error."
     elif abs(delta) >= 2.:
         verdict, basis = "UNCHANGED", "Score and RMS tracking error disagree; inspect both runs."
     else:
         verdict, basis = "UNCHANGED", "Score within 2 points."
     events = {k: after["event_counts"][k] - before["event_counts"][k] for k in EVENT_KINDS}
-    return dict(schema=COMPARE_SCHEMA, verdict=verdict, verdict_basis=basis, score_delta=delta,
-                rms_error_reduction_pct=reduction,
+    return dict(schema=COMPARE_SCHEMA, verdict=verdict, verdict_basis=basis,
+                physics_fidelity=after["physics_fidelity"], score_delta=delta,
+                rms_error_reduction_pct=reduction, attitude_rms_reduction_pct=att_reduction,
+                max_attitude_error_delta_deg=max_att_delta,
                 resolved_drc_codes=sorted(old - new), introduced_drc_codes=sorted(new - old),
                 event_count_delta=events, before=summary(before), after=summary(after),
                 identical_profile=dict(duration_s=duration_s, dt_s=dt_s, seed=seed, faults=faults or []),

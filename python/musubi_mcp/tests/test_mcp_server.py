@@ -42,7 +42,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 23)
+        self.assertEqual(len(listing["result"]["tools"]), 25)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -512,7 +512,9 @@ class AtlasToolTest(unittest.TestCase):
         self.assertIn("mavlink.common.global_position_int", [e["id"] for e in found["entries"]])
         kits = self.success("query_atlas", evidence_tier="vendor_gated_kit_ready")
         self.assertEqual(kits["matched_count"], 7)
-        for args in (dict(limit=0), dict(limit=1001), dict(limit=True), dict(domain="space"), dict(wire_family="x"),
+        space_q = self.success("query_atlas", domain="space")
+        self.assertGreaterEqual(space_q["matched_count"], 2)
+        for args in (dict(limit=0), dict(limit=1001), dict(limit=True), dict(domain="subterranean_magma"), dict(wire_family="x"),
                      dict(evidence_tier="certified"), dict(filename="a.csv"), dict(sample_text=""),
                      dict(unknown=1)):
             self.rejected("query_atlas", **args)
@@ -557,8 +559,10 @@ class AtlasToolTest(unittest.TestCase):
         self.assertEqual(jsonl["clock"]["unit"], "iso8601")
         flagged = self.success("synthesize_profile", sample_text="t_ms=1 cmd_rate=2\nt_ms=2 cmd_rate=3\n")
         self.assertFalse(flagged["conformance_self_test"]["passed"])
+        space_draft = self.success("synthesize_profile", sample_text="t_s,alt_km\n1,550\n2,551\n", domain="space")
+        self.assertEqual(space_draft["declarative_profile"]["domain"], "space")
         for args in (dict(sample_text="a,b\n"), dict(sample_text=nmea_line("SDDPT,1,0,10")),
-                     dict(sample_text="x\n1\n", name="Bad Name"), dict(sample_text="x\n1\n", domain="space"),
+                     dict(sample_text="x\n1\n", name="Bad Name"), dict(sample_text="x\n1\n", domain="subterranean_magma"),
                      dict(name="ok")):
             self.rejected("synthesize_profile", **args)
 
@@ -703,6 +707,81 @@ class AtlasToolTest(unittest.TestCase):
                                          "--compare-rig", str(self.root / "good_rig.json"),
                                          "--duration", "12", "--json", "--out", str(out_sitl)]), 0)
         self.assertEqual(json.loads(out_sitl.read_text(encoding="utf-8"))["verdict"], "IMPROVED")
+
+    def test_phase13_8axis_space_snapshot_and_iteration_report_tools(self):
+        # 1. Compose 6U LEO CubeSat via MCP with rig_options_json and run 8-axis DRC
+        sat_parts = [
+            dict(part_id="obc", kind="flight_controller", mount_xyz_m=[0.0, 0.0, 0.0]),
+            dict(part_id="bat", kind="battery", mount_xyz_m=[-0.04, 0.0, -0.02],
+                 connected_to="obc", binding="power://bus", capacity_wh=90.0),
+            dict(part_id="sa1", kind="solar_panel_deployable_6u", mount_xyz_m=[0.0, 0.14, 0.0],
+                 connected_to="obc", binding="power://sa1"),
+            dict(part_id="rw", kind="reaction_wheel_3axis", mount_xyz_m=[0.05, 0.0, 0.0],
+                 connected_to="obc", binding="can://adcs"),
+            dict(part_id="mtq", kind="magnetorquer_3axis", mount_xyz_m=[-0.08, 0.0, 0.02],
+                 connected_to="obc", binding="i2c://mtq"),
+            dict(part_id="st", kind="star_tracker_baffled", mount_xyz_m=[0.12, 0.0, 0.04],
+                 mount_rpy_deg=[0.0, -45.0, 0.0], connected_to="obc", binding="uart://st1"),
+            dict(part_id="sband", kind="sband_patch_transceiver", mount_xyz_m=[0.14, 0.0, -0.04],
+                 connected_to="obc", binding="uart://rf1"),
+        ]
+        composed = self.success(
+            "compose_uxv",
+            name="LEO-6U-Rev2",
+            chassis="cubesat_6u_leo",
+            parts_json=json.dumps(sat_parts),
+            rig_options_json=json.dumps({
+                "orbit_altitude_km": 550.0,
+                "failsafe_mode": "sun_pointing_safe_hold",
+                "telemetry_kbps": 64.0,
+                "sun_vector_body_xyz": [-1.0, 0.0, 0.2],
+            }),
+        )
+        sat_run_id = composed["run_id"]
+        drc8 = self.success("run_drc", run_id=sat_run_id, include_8axis=True)
+        self.assertIn("eight_axis_audit", drc8)
+        self.assertEqual(drc8["eight_axis_audit"]["domain"], "space")
+        self.assertEqual(len(drc8["eight_axis_audit"]["axes"]), 8)
+
+        # 2. Render PNG snapshot via MCP and verify written file + security bounds
+        snap = self.success("render_snapshot", run_id=sat_run_id, view="quad_panel",
+                            width=640, height=400, out_path="reports/sat_quad.png")
+        self.assertEqual((snap["schema"], snap["out_path"], snap["egress_bytes"]),
+                         ("musubi.studio.snapshot/1", "reports/sat_quad.png", 0))
+        self.assertTrue((self.root / "reports/sat_quad.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+        for bad in (dict(out_path="../escape.png"), dict(out_path="/tmp/abs.png"),
+                    dict(out_path="reports/not_png.txt"),
+                    dict(run_id=sat_run_id, rig_path="good_rig.json")):
+            self.rejected("render_snapshot", **bad)
+
+        # 3. Generate Before/After Human Review Iteration Report via MCP + CLI
+        bad_rig = self.success("inspect_run", run_id=sample_id(1))["rig"]
+        good_rig = json.loads(json.dumps(bad_rig))
+        next(p for p in bad_rig["parts"] if p["part_id"] == "battery")["mount_xyz_m"] = [-0.11, 0.10, 0.10]
+        (self.root / "iter_bad.json").write_text(json.dumps(bad_rig), encoding="utf-8")
+        (self.root / "iter_good.json").write_text(json.dumps(good_rig), encoding="utf-8")
+
+        rep = self.success("generate_iteration_report", before_rig_path="iter_bad.json",
+                           after_rig_path="iter_good.json", duration_s=15.0, output_dir="reports/uav_iter")
+        self.assertEqual(rep["verdict"], "IMPROVED")
+        self.assertEqual(rep["human_signoff"]["status"], "HUMAN_REVIEW_REQUIRED")
+        self.assertIs(rep["human_signoff"]["agent_auto_pass_allowed"], False)
+        self.assertTrue((self.root / "reports/uav_iter/iteration_report.html").is_file())
+        self.assertTrue((self.root / "reports/uav_iter/before_quad.png").is_file())
+        for bad in (dict(before_rig_path="iter_bad.json"),
+                    dict(before_rig_path="iter_bad.json", after_rig_path="iter_good.json", output_dir="../escape")):
+            self.rejected("generate_iteration_report", **bad)
+
+        from musubi_bench import cli as bench_cli
+        cli_png = self.root / "reports/cli_snap.png"
+        self.assertEqual(bench_cli.main(["--snapshot", str(self.root / "iter_good.json"),
+                                         "--snapshot-view", "iso", "--out", str(cli_png)]), 0)
+        self.assertTrue(cli_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+        cli_rep_dir = self.root / "reports/cli_iter"
+        self.assertEqual(bench_cli.main(["--iteration-report", str(self.root / "iter_bad.json"),
+                                         "--compare-rig", str(self.root / "iter_good.json"),
+                                         "--duration", "12", "--out", str(cli_rep_dir)]), 0)
+        self.assertTrue((cli_rep_dir / "iteration_report.html").is_file())
 
 
 class PublicSurfaceTest(unittest.TestCase):

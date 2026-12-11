@@ -1,0 +1,31 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "solar_panel_deployable_6u",
+  "label": "6U Deployable Triple-Junction Solar Wing",
+  "category": "power",
+  "mass_g": 520.0,
+  "power_w": 0.0,
+  "capacity_wh": 0.0,
+  "solar_power_w": 36.0,
+  "bus_kind": "power",
+  "launch_grms_rating": 14.5,
+  "ports_provided": {"power": 2},
+  "description": "Carbon-honeycomb deployable 6U solar wing populated with 30%-efficient triple-junction GaAs cells delivering 36 W BOL sunlit generation with spring-damper root hinges.",
+  "half_extents_m": [0.155, 0.105, 0.008],
+  "requires_wiring": false,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [0.0, 0.0, -0.002], "material": "alu", "size_m": [0.306, 0.204, 0.005]},
+    {"op": "box", "pos_m": [-0.098, -0.048, 0.002], "material": "pcb", "size_m": [0.090, 0.088, 0.003]},
+    {"op": "box", "pos_m": [0.0, -0.048, 0.002], "material": "pcb", "size_m": [0.090, 0.088, 0.003]},
+    {"op": "box", "pos_m": [0.098, -0.048, 0.002], "material": "pcb", "size_m": [0.090, 0.088, 0.003]},
+    {"op": "box", "pos_m": [-0.098, 0.048, 0.002], "material": "pcb", "size_m": [0.090, 0.088, 0.003]},
+    {"op": "box", "pos_m": [0.0, 0.048, 0.002], "material": "pcb", "size_m": [0.090, 0.088, 0.003]},
+    {"op": "box", "pos_m": [0.098, 0.048, 0.002], "material": "pcb", "size_m": [0.090, 0.088, 0.003]},
+    {"op": "box", "pos_m": [0.0, 0.0, 0.003], "material": "copper", "size_m": [0.292, 0.004, 0.002]},
+    {"op": "box", "pos_m": [-0.049, 0.0, 0.003], "material": "copper", "size_m": [0.004, 0.188, 0.002]},
+    {"op": "box", "pos_m": [0.049, 0.0, 0.003], "material": "copper", "size_m": [0.004, 0.188, 0.002]},
+    {"op": "rod", "from_m": [-0.148, -0.100, 0.0], "to_m": [0.148, -0.100, 0.0], "radius_m": 0.004, "material": "alu"}
+  ]
+}

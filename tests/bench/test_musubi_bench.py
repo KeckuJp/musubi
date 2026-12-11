@@ -668,7 +668,7 @@ class StudioTests(unittest.TestCase):
                 atomic_json(path, data)
             with patch("musubi_bench.studio_store.atomic_json", side_effect=interrupted), self.assertRaises(OSError):
                 StudioStore(tmp)
-            self.assertEqual(len(StudioStore(tmp).state()["runs"]), 4)
+            self.assertEqual(len(StudioStore(tmp).state()["runs"]), 5)
 
     def test_fix_projection_crc_and_source_identity(self):
         rows = [dict(source="same", platform_id=pid, received_at_ms=t, lat_deg=lat, lon_deg=lon, alt_m=z)

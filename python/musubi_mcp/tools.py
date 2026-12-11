@@ -1,5 +1,6 @@
 """Local developer tools operating on a trusted checkout selected at startup."""
 from contextlib import ExitStack
+import inspect
 import io
 import ipaddress
 import json
@@ -19,10 +20,12 @@ from musubi_bench.catalog_loader import DOMAINS, SLUG, catalog, parse_asset
 from musubi_bench.drc import run_drc
 from musubi_bench.fc_params import audit_fc_params
 from musubi_bench.field_triage import PRIVACY_MODES, triage_field_input
+from musubi_bench.iteration_report import generate_iteration_report
 from musubi_bench.log_xray import MAX_LOG, inspect_log
 from musubi_bench.provenance import MODES
 from musubi_bench.rig_reconstruct import reconstruct_rig
 from musubi_bench.sitl_harness import compare_sitl_revisions, run_sitl_verification
+from musubi_bench.snapshot_renderer import VIEWS as SNAPSHOT_VIEWS, render_snapshot
 from musubi_bench.spatial import assets, normalize_rig
 from musubi_bench.studio_store import StudioStore
 from musubi_bench.urdf_import import import_urdf
@@ -57,7 +60,8 @@ TOOLS = {
     "musubi_compose_uxv": tool("Assemble a rig and open its inspection run.", {
         "name": STRING, "chassis": STRING,
         "chassis_span_m": {"type": "number", "minimum": 0.05, "maximum": 100.0}, "parts_json": {"type": "string", MAX_SIZE: LIMIT},
-        "safety_cage_json": {"type": "string", MAX_SIZE: LIMIT}}, ["name", "chassis", "parts_json"]),
+        "safety_cage_json": {"type": "string", MAX_SIZE: LIMIT},
+        "rig_options_json": {"type": "string", MAX_SIZE: LIMIT}}, ["name", "chassis", "parts_json"]),
     "musubi_record_run": tool("Evaluate and save a spatial replay.", {
         "title": STRING, "frames_json": {"type": "string", MAX_SIZE: LIMIT},
         "rig_json": {"type": "string", MAX_SIZE: LIMIT}, "baseline_run_id": STRING,
@@ -92,7 +96,7 @@ TOOLS = {
     "musubi_scaffold_adapter": tool("Create a fresh adapter directory under adapters/.", {
         "name": {"type": "string", "pattern": "^" + SLUG + "$"},
         "kind": choice("rust", "ocean-csv"),
-        "domain": choice("air", "ground", "surface", "subsurface", "unknown"),
+        "domain": choice(*DOMAINS, "unknown"),
         "target_dir": STRING,
     }, ["name"]),
     "musubi_check_adapter_surface": tool("Scan a src/lib.rs. Optionally run the checkout's "
@@ -100,8 +104,10 @@ TOOLS = {
         "path": STRING, "run_conformance": {"type": "boolean"},
     }, ["path"]),
     "musubi_run_drc": tool("Run the headless UxV ERC/DRC on a saved run or a checkout rig JSON file. "
+                           "Set include_8axis to attach the universal 8-axis DomainRegime screening audit. "
                            "Advisory only; a person signs off parameter writes and bench checks.", {
-        "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}}),
+        "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "include_8axis": {"type": "boolean"}}),
     "musubi_reconstruct_rig": tool("Reconstruct a 3D UxV rig from PX4 .params, ArduPilot .param, or an embedded "
                                    "flight log and run headless ERC/DRC.", {
         "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "path": STRING,
@@ -124,7 +130,7 @@ TOOLS = {
                                     "hex/IDs/values preserved); set privacy_mode to redacted for public OSS issues.", {
         "path": STRING, "sample_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
         "source_name": STRING, "privacy_mode": choice(*PRIVACY_MODES),
-        "domain_hint": choice("air", "ground", "surface", "subsurface"),
+        "domain_hint": choice(*DOMAINS),
         "bench_context": STRING}),
     "musubi_synthesize_binary_profile": tool("Draft a read-only declarative binary-frame or CAN .dbc profile "
                                              "(musubi.binary-frame-profile/1) from a Vector .dbc file, a C struct "
@@ -142,15 +148,44 @@ TOOLS = {
                                "the run in Studio.", {
         "urdf_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}, "path": STRING,
         "mesh_root": STRING, "chassis_override": STRING, "save_in_studio": {"type": "boolean"}}),
-    "musubi_run_sitl_check": tool("Run the deterministic 4-domain headless SITL closed-loop trajectory and "
-                                  "fault-injection verification harness (egress=0) on a saved Studio run, a "
-                                  "checkout-relative rig JSON file, or inline controller param_text, or compare "
-                                  "two rig revisions quantitatively.", {
+    "musubi_run_sitl_check": tool("Run the deterministic 5-domain headless SITL closed-loop trajectory, "
+                                  "6-DoF rigid-body attitude/control-allocation screening, and fault-injection "
+                                  "verification harness (egress=0) on a saved Studio run, a checkout-relative "
+                                  "rig JSON file, or inline controller param_text, or compare two rig revisions "
+                                  "quantitatively.", {
         "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
         "compare_run_id": STRING, "compare_rig_path": STRING,
         "duration_s": {"type": "number", "minimum": 1.0, "maximum": 300.0},
         "faults_json": {"type": "string", MIN_SIZE: 2, MAX_SIZE: 65536},
-        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647}}),
+        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "physics_mode": choice("auto", "rigid_body_6dof", "point_mass_legacy")}),
+    "musubi_render_snapshot": tool("Render a deterministic pure-stdlib headless engineering PNG snapshot "
+                                   "(3D isometric/top/side rig geometry, FOV/keep-out/CoG/sun overlays, and "
+                                   "closed-loop trajectory/attitude/energy waveforms, egress=0) for a saved "
+                                   "Studio run, a checkout-relative rig JSON file, or inline param_text.", {
+        "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "view": choice(*SNAPSHOT_VIEWS),
+        "width": {"type": "integer", "minimum": 128, "maximum": 2560},
+        "height": {"type": "integer", "minimum": 128, "maximum": 1920},
+        "run_sitl": {"type": "boolean"},
+        "physics_mode": choice("auto", "rigid_body_6dof", "point_mass_legacy"),
+        "duration_s": {"type": "number", "minimum": 1.0, "maximum": 300.0},
+        "out_path": STRING}),
+    "musubi_generate_iteration_report": tool("Generate a self-contained offline Before/After Human Review "
+                                             "Iteration Report (HTML with embedded multi-angle & waveform PNG "
+                                             "snapshots + Markdown + universal 8-axis scorecard + safe QGC "
+                                             "parameter patch + locked HUMAN_REVIEW_REQUIRED sign-off with "
+                                             "agent_auto_pass_allowed=false and owners set to 未定, egress=0).", {
+        "before_run_id": STRING, "before_rig_path": STRING,
+        "before_param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "after_run_id": STRING, "after_rig_path": STRING,
+        "after_param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
+        "title": STRING,
+        "duration_s": {"type": "number", "minimum": 1.0, "maximum": 300.0},
+        "faults_json": {"type": "string", MIN_SIZE: 2, MAX_SIZE: 65536},
+        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "physics_mode": choice("auto", "rigid_body_6dof", "point_mass_legacy"),
+        "output_dir": STRING}),
 }
 CAPTURES = (".bin", ".ulg", ".tlog", ".jsonl", ".csv", ".nc")
 TRIAGE_FILES = (".bin", ".ulg", ".tlog", ".mavlink", ".param", ".params", ".parm", ".jsonl", ".ndjson",
@@ -245,7 +280,10 @@ def capabilities():
             "binary_synthesizer": "python/musubi_bridges/binary_synthesizer.py",
             "field_triage": "python/musubi_bench/field_triage.py",
             "urdf_import": "python/musubi_bench/urdf_import.py",
-            "sitl_harness": "python/musubi_bench/sitl_harness.py"}
+            "sitl_harness": "python/musubi_bench/sitl_harness.py",
+            "domain_regime": "python/musubi_bench/domain_regime.py",
+            "snapshot_renderer": "python/musubi_bench/snapshot_renderer.py",
+            "iteration_report": "python/musubi_bench/iteration_report.py"}
 
 
 class LocalClient(MusubiNodeClient):
@@ -440,6 +478,43 @@ def _checked_checkout_dir(root, value):
     return resolved
 
 
+def _checked_checkout_output_file(root, value, suffix=".png"):
+    if Path(value).is_absolute():
+        raise ValueError("expected a checkout-relative output path")
+    rel = relative(root, value)
+    if rel.suffix.lower() != suffix:
+        raise ValueError(f"expected a {suffix} output path")
+    base = root.resolve(strict=True)
+    target = base / rel
+    cur = base
+    for part in rel.parts[:-1]:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError("refusing symlink parent directory")
+    if target.is_symlink():
+        raise ValueError("refusing symlink output file")
+    return target
+
+
+def _checked_checkout_output_dir(root, value):
+    if Path(value).is_absolute():
+        raise ValueError("expected a checkout-relative output directory")
+    rel = relative(root, value)
+    base = root.resolve(strict=True)
+    cur = base
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError("refusing symlink output directory")
+    return base / rel
+
+
+def _sitl_kwargs(fn, physics_mode):
+    if physics_mode is not None and "physics_mode" in inspect.signature(fn).parameters:
+        return {"physics_mode": physics_mode}
+    return {}
+
+
 def _load_checkout_rig(root, rel_value, definitions):
     if Path(rel_value).is_absolute():
         raise ValueError("expected a checkout-relative JSON rig file")
@@ -553,6 +628,7 @@ def call(root, name, args, studio_dir=None):
                 raise ValueError("faults_json must be a JSON array of fault objects")
         duration = args.get("duration_s", 60.0)
         seed = args.get("seed", 42)
+        pmode = args.get("physics_mode")
         definitions = catalog(studio_dir)
         store = None
         if "rig_path" in args:
@@ -564,14 +640,77 @@ def call(root, name, args, studio_dir=None):
             primary = store.get(args.get("run_id"))["rig"]
         if not compare_flags:
             return run_sitl_verification(primary, duration_s=duration, faults=faults, seed=seed,
-                                         asset_catalog=definitions)
+                                         asset_catalog=definitions, **_sitl_kwargs(run_sitl_verification, pmode))
         if "compare_rig_path" in args:
             secondary = _load_checkout_rig(root, args["compare_rig_path"], definitions)
         else:
             store = store or StudioStore(studio_dir)
             secondary = store.get(args["compare_run_id"])["rig"]
         return compare_sitl_revisions(primary, secondary, duration_s=duration, faults=faults, seed=seed,
-                                      asset_catalog=definitions)
+                                      asset_catalog=definitions, **_sitl_kwargs(compare_sitl_revisions, pmode))
+    if name == "musubi_render_snapshot":
+        primary_flags = [k for k in ("run_id", "rig_path", "param_text") if k in args]
+        if len(primary_flags) > 1:
+            raise ValueError("choose at most one of run_id, rig_path or param_text")
+        definitions = catalog(studio_dir)
+        sitl_card = None
+        if "rig_path" in args:
+            target = _load_checkout_rig(root, args["rig_path"], definitions)
+        elif "param_text" in args:
+            rebuilt = reconstruct_rig(args["param_text"], source_name="snapshot.params", asset_catalog=definitions)
+            target = rebuilt["rig"]
+        else:
+            store = StudioStore(studio_dir)
+            target = store.get(args.get("run_id"))
+        if args.get("run_sitl", False):
+            rig_for_sitl = target["rig"] if isinstance(target, dict) and "frames" in target and "rig" in target else target
+            pmode = args.get("physics_mode")
+            sitl_card = run_sitl_verification(rig_for_sitl, duration_s=args.get("duration_s", 60.0),
+                                              asset_catalog=definitions, **_sitl_kwargs(run_sitl_verification, pmode))
+            target = sitl_card
+        out_file = _checked_checkout_output_file(root, args["out_path"]) if "out_path" in args else None
+        res = render_snapshot(target, view=args.get("view", "quad_panel"), width=args.get("width", 1280),
+                              height=args.get("height", 800), sitl_card=sitl_card, asset_catalog=definitions,
+                              out_path=out_file)
+        if out_file is not None:
+            res["out_path"] = relative(root, args["out_path"]).as_posix()
+        return res
+    if name == "musubi_generate_iteration_report":
+        b_flags = [k for k in ("before_run_id", "before_rig_path", "before_param_text") if k in args]
+        a_flags = [k for k in ("after_run_id", "after_rig_path", "after_param_text") if k in args]
+        if len(b_flags) != 1 or len(a_flags) != 1:
+            raise ValueError("provide exactly one before_* and one after_* source")
+        faults = None
+        if "faults_json" in args:
+            faults = _strict_json(args["faults_json"], "faults_json")
+            if not isinstance(faults, list) or not all(isinstance(f, dict) for f in faults):
+                raise ValueError("faults_json must be a JSON array of fault objects")
+        definitions = catalog(studio_dir)
+        store = None
+
+        def _resolve_side(prefix):
+            nonlocal store
+            if f"{prefix}_rig_path" in args:
+                return _load_checkout_rig(root, args[f"{prefix}_rig_path"], definitions)
+            if f"{prefix}_param_text" in args:
+                return reconstruct_rig(args[f"{prefix}_param_text"], source_name=f"{prefix}.params",
+                                       asset_catalog=definitions)["rig"]
+            store = store or StudioStore(studio_dir)
+            run_obj = store.get(args[f"{prefix}_run_id"])
+            return run_obj if len(run_obj.get("frames") or ()) > 1 else run_obj["rig"]
+
+        before_in = _resolve_side("before")
+        after_in = _resolve_side("after")
+        out_dir = _checked_checkout_output_dir(root, args["output_dir"]) if "output_dir" in args else None
+        rep = generate_iteration_report(
+            before_in, after_in, title=args.get("title"), duration_s=args.get("duration_s", 60.0),
+            faults=faults, seed=args.get("seed", 42), physics_mode=args.get("physics_mode", "auto"),
+            asset_catalog=definitions, output_dir=out_dir,
+        )
+        if out_dir is not None:
+            rel_dir = relative(root, args["output_dir"]).as_posix()
+            rep["written_files"] = [f"{rel_dir}/{Path(p).name}" for p in rep["written_files"]]
+        return rep
     if name == "musubi_list_uxv_assets":
         return assets(studio_dir)
     if name == "musubi_scaffold_uxv_asset":
@@ -599,7 +738,8 @@ def call(root, name, args, studio_dir=None):
         definitions = catalog(studio_dir)
         rig = normalize_rig(obj, asset_catalog=definitions)
         audit = audit_fc_params(rig, args["param_text"], asset_catalog=definitions) if "param_text" in args else None
-        return run_drc(rig, asset_catalog=definitions, param_audit=audit)
+        return run_drc(rig, asset_catalog=definitions, param_audit=audit,
+                       include_8axis=args.get("include_8axis", False))
     if name == "musubi_reconstruct_rig":
         source, filename = reconstruct_source(root, studio_dir, args)
         if not args.get("save_in_studio", True):
@@ -618,11 +758,12 @@ def call(root, name, args, studio_dir=None):
                 rig=run["rig"], drc_report=run["drc_report"], param_audit=run.get("param_audit"))
         if name == "musubi_run_drc":
             run = store.get(args.get("run_id"))
-            if "param_text" not in args:
+            inc8 = args.get("include_8axis", False)
+            if "param_text" not in args and not inc8:
                 return run["drc_report"]
             definitions = catalog(store.root)
-            audit = audit_fc_params(run["rig"], args["param_text"], asset_catalog=definitions)
-            return run_drc(run["rig"], asset_catalog=definitions, param_audit=audit)
+            audit = audit_fc_params(run["rig"], args["param_text"], asset_catalog=definitions) if "param_text" in args else run.get("param_audit")
+            return run_drc(run["rig"], asset_catalog=definitions, param_audit=audit, include_8axis=inc8)
         if name == "musubi_export_rig_config":
             return store.export(**args)
         if name == "musubi_audit_fc_params":
@@ -635,10 +776,15 @@ def call(root, name, args, studio_dir=None):
             return store.import_log(data, Path(args["path"]).name, args.get("bind_current_rig", True),
                                     args.get("baseline_run_id"))
         if name == "musubi_compose_uxv":
-            rig = dict(name=args["name"], chassis=args["chassis"], parts=json.loads(args["parts_json"]),
-                       safety_cage=json.loads(args.get("safety_cage_json", "{}")))
+            rig = dict(name=args["name"], chassis=args["chassis"], parts=_strict_json(args["parts_json"], "parts_json"),
+                       safety_cage=_strict_json(args.get("safety_cage_json", "{}"), "safety_cage_json"))
             if "chassis_span_m" in args:
                 rig["chassis_span_m"] = args["chassis_span_m"]
+            if "rig_options_json" in args:
+                opts = _strict_json(args["rig_options_json"], "rig_options_json")
+                if not isinstance(opts, dict):
+                    raise ValueError("rig_options_json must be a JSON object")
+                rig.update(opts)
             return store.compose(rig)
         if name == "musubi_record_run":
             rig = json.loads(args["rig_json"]) if "rig_json" in args else None

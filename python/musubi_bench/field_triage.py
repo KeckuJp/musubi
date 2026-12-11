@@ -66,10 +66,11 @@ MAX_ISSUE_MARKDOWN_BYTES = 48 * 1024
 PRIVACY_MODES = ("internal", "redacted")
 GAP_S = 2.0
 SNIPPET_LIMIT = 4096
-DOMAINS = ("air", "ground", "surface", "subsurface", "unknown")
-DOMAIN_ALIASES = {"uav": "air", "ugv": "ground", "usv": "surface", "uuv": "subsurface", "air": "air",
-                  "ground": "ground", "surface": "surface", "subsurface": "subsurface", "unknown": "unknown",
-                  "cross-domain": "unknown", "cross_domain": "unknown", "multi": "unknown"}
+DOMAINS = ("air", "ground", "surface", "subsurface", "space", "unknown")
+DOMAIN_ALIASES = {"uav": "air", "ugv": "ground", "usv": "surface", "uuv": "subsurface",
+                  "sat": "space", "satellite": "space", "cubesat": "space", "space": "space",
+                  "air": "air", "ground": "ground", "surface": "surface", "subsurface": "subsurface",
+                  "unknown": "unknown", "cross-domain": "unknown", "cross_domain": "unknown", "multi": "unknown"}
 ONBOARD_CONTEXTS = frozenset({"onboard_bench", "jetson", "module_swap"})
 # One further onboard-board context name is a restricted public-surface token, so it is matched by its one-way
 # SHA-256 digest instead of being spelled out here (the same rule as catalog_loader.PRIVATE).
@@ -1992,7 +1993,9 @@ def _validated_domain_hint(domain_hint):
         return None
     key = str(domain_hint).strip().lower()
     if key not in DOMAIN_ALIASES:
-        raise ValueError("domain_hint must be air, ground, surface, subsurface, unknown or UAV/UGV/USV/UUV/Cross-Domain")
+        raise ValueError(
+            "domain_hint must be air, ground, surface, subsurface, space, unknown or UAV/UGV/USV/UUV/SAT/Cross-Domain"
+        )
     return DOMAIN_ALIASES[key]
 
 

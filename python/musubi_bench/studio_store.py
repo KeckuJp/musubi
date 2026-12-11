@@ -213,7 +213,7 @@ class StudioStore:
         self.rig_dir.mkdir(exist_ok=True)
         with self.lock():
             if not self.index.exists():
-                runs = {n: sample(n) for n in (2, 1, 3, 4)}
+                runs = {n: sample(n) for n in (2, 1, 3, 4, 5)}
                 seeds = {self.path(r["run_id"]): r for r in runs.values()}
                 seeds.update({self.rig_path(r["rig"]["rig_id"]): r["rig"] for r in runs.values()})
                 seeds[self.root / "rig.json"] = runs[2]["rig"]
@@ -265,7 +265,7 @@ class StudioStore:
         run = load(self.path(run_id))
         if "comparison" not in run:
             source = run["source"]
-            seeds = {sample_id(n): n for n in range(1, 5)}
+            seeds = {sample_id(n): n for n in range(1, 6)}
             if source == "agent_sim" and run_id in seeds:
                 run["comparison"] = sample_comparison(seeds[run_id])
             elif source in ("node", "log_drop", "rig_inspection"):

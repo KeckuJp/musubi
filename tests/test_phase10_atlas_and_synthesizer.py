@@ -18,7 +18,7 @@ from musubi_bridges.synthesizer import _command_shaped, synthesize_profile  # no
 from verify_public_alpha_bundle import contains_forbidden_component, contains_host_path  # noqa: E402
 
 PACK_MINIMUMS = {"uav_flight_stacks": 68, "ugv_ground_robotics": 68, "usv_surface_maritime": 58,
-                 "uuv_subsurface_ocean": 66, "positioning_env_infra": 68}
+                 "uuv_subsurface_ocean": 66, "positioning_env_infra": 68, "space_orbital_systems": 2}
 OWNED = ["python/musubi_bridges/atlas.py", "python/musubi_bridges/synthesizer.py", "python/musubi_mcp/tools.py",
          "python/musubi_mcp/tests/test_mcp_server.py", "docs/mcp-server.md", "docs/compatibility-atlas.md",
          "tests/test_phase10_atlas_and_synthesizer.py",

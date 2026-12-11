@@ -9,6 +9,7 @@ import math
 import re
 
 from .catalog_loader import catalog, rotation_rows
+from .domain_regime import evaluate_8axis_regime
 from .fc_params import BOARD_ROTATIONS, rotation_code, uart_allocations
 from .spatial import inspect_mounts
 
@@ -858,11 +859,12 @@ def keepout_rule(rig, definitions):
     return found, detail, dict(keepout_radius_mm=KEEPOUT_MM, min_measured_mm=least), zones
 
 
-def run_drc(rig, *, asset_catalog=None, param_audit=None, source_flags=None):
+def run_drc(rig, *, asset_catalog=None, param_audit=None, source_flags=None, include_8axis=False):
     """Evaluate the six agent DRC rules in fixed order. Same rig, same bytes.
 
     `source_flags` are raw-parameter findings from rebuilding the rig (unit typos, unknown board rotation
-    codes) that the rig geometry alone no longer shows.
+    codes) that the rig geometry alone no longer shows. When `include_8axis=True`, attaches the universal
+    8-axis `DomainRegime` screening audit and merges any regime-level violations.
     """
     definitions = asset_catalog if asset_catalog is not None else catalog()
     copy = deepcopy(rig)
@@ -886,12 +888,29 @@ def run_drc(rig, *, asset_catalog=None, param_audit=None, source_flags=None):
         violations.extend(found)
     errors = sum(v["severity"] == "error" for v in violations)
     passed = not errors
-    return dict(schema=SCHEMA, rig_id=rig["rig_id"], revision_num=rig.get("revision_num", 1), chassis=rig["chassis"],
-                passed=passed, exit_code=0 if passed else 1,
-                summary=dict(error_count=errors, warn_count=sum(v["severity"] == "warn" for v in violations),
-                             pass_count=sum(r["status"] == "pass" for r in rules), total_rules=len(rules)),
-                cli_command=CLI_COMMAND, rules=rules, violations=violations,
-                overlays=dict(fov_cones=cones, magnetic_keepouts=zones))
+    report = dict(schema=SCHEMA, rig_id=rig["rig_id"], revision_num=rig.get("revision_num", 1), chassis=rig["chassis"],
+                  passed=passed, exit_code=0 if passed else 1,
+                  summary=dict(error_count=errors, warn_count=sum(v["severity"] == "warn" for v in violations),
+                               pass_count=sum(r["status"] == "pass" for r in rules), total_rules=len(rules)),
+                  cli_command=CLI_COMMAND, rules=rules, violations=violations,
+                  overlays=dict(fov_cones=cones, magnetic_keepouts=zones))
+    if include_8axis:
+        audit_8 = evaluate_8axis_regime(copy, definitions, drc_report=report)
+        existing = {(v["code"], v.get("part_id"), v.get("interfering_part_id")) for v in violations}
+        for v in audit_8["violations"]:
+            key = (v["code"], v.get("part_id"), v.get("interfering_part_id"))
+            if key not in existing:
+                existing.add(key)
+                violations.append(v)
+        errors = sum(v["severity"] == "error" for v in violations)
+        warns = sum(v["severity"] == "warn" for v in violations)
+        passed = not errors
+        report["passed"] = passed
+        report["exit_code"] = 0 if passed else 1
+        report["summary"]["error_count"] = errors
+        report["summary"]["warn_count"] = warns
+        report["eight_axis_audit"] = audit_8
+    return report
 
 
 def build_human_signoff(rig, qgc_diff, rev_diff):

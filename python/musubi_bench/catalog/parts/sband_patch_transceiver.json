@@ -1,0 +1,24 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "sband_patch_transceiver",
+  "label": "S-Band Patch Antenna & Telemetry Transceiver",
+  "category": "communications",
+  "mass_g": 190.0,
+  "power_w": 6.5,
+  "capacity_wh": 0.0,
+  "bus_kind": "uart",
+  "downlink_kbps": 2048.0,
+  "launch_grms_rating": 16.0,
+  "ports_provided": {},
+  "description": "Circularly polarized 2.2 GHz S-band ceramic patch antenna integrated with a 2 Mbps CCSDS QPSK downlink transceiver in a milled aluminum RF shield enclosure.",
+  "half_extents_m": [0.018, 0.042, 0.042],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "cone", "default_fov_deg": 70.0, "default_range_m": 0.35},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "pos_m": [-0.006, 0.0, 0.0], "material": "anod", "size_m": [0.022, 0.080, 0.080]},
+    {"op": "box", "pos_m": [0.008, 0.0, 0.0], "material": "bone", "size_m": [0.006, 0.068, 0.068]},
+    {"op": "box", "pos_m": [0.013, 0.0, 0.0], "material": "copper", "size_m": [0.003, 0.048, 0.048]},
+    {"op": "cyl", "pos_m": [-0.011, 0.028, -0.028], "material": "alu", "radius_m": 0.005, "height_m": 0.010, "rpy_deg": [0.0, -90.0, 0.0]}
+  ]
+}

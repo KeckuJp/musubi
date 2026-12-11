@@ -16,11 +16,11 @@ import re
 
 PACK_DIR = Path(__file__).with_name("profile_catalog")
 PACKS = ("uav_flight_stacks", "ugv_ground_robotics", "usv_surface_maritime", "uuv_subsurface_ocean",
-         "positioning_env_infra")
+         "positioning_env_infra", "space_orbital_systems")
 PACK_SCHEMA = "musubi.profile_pack/1"
 PROFILE_SCHEMA = "musubi.profile/1"
 BATCH_SCHEMA = "musubi.declarative_observation_batch/v1"
-DOMAINS = ("air", "ground", "surface", "subsurface", "multi_domain")
+DOMAINS = ("air", "ground", "surface", "subsurface", "space", "multi_domain")
 WIRE_FAMILIES = ("mavlink", "px4_ulog", "ardupilot_bin", "ros2_msg", "nmea0183", "nmea2000_can", "dronecan_dbc",
                  "vda5050_json", "netcdf_cf", "csv_delimited", "jsonl_telemetry", "gnss_rinex_rtcm")
 EVIDENCE_TIERS = ("verified_converter", "declarative_conformance", "vendor_gated_kit_ready")
@@ -63,6 +63,7 @@ CONVERTER_PREFIXES = (
 )
 CONVERTER_EXCLUDES = frozenset({"export_studio_demo.py"})
 DOMAIN_HINTS = (
+    ("space", ("ccsds", "cubesat", "orbital", "tle", "omm", "adcs", "star_tracker", "reaction_wheel", "sband")),
     ("subsurface", ("ardusub", "argo", "ctd", "dvl", "glider", "imc", "ocean", "sub", "seabird", "sonar",
                     "usbl", "rov", "auv", "underwater", "cast")),
     ("surface", ("nmea", "ais", "n2k", "signalk", "usv", "boat", "marine", "vessel", "buoy")),

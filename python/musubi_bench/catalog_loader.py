@@ -15,7 +15,7 @@ import unicodedata
 from .asset_files import MAX_BYTES, directory, read_regular
 
 SLUG = r"[a-z][a-z0-9_-]{1,40}"
-DOMAINS = ("air", "ground", "surface", "subsurface")
+DOMAINS = ("air", "ground", "surface", "subsurface", "space")
 FOLDERS = {"chassis": "chassis", "part": "parts"}
 BUILTIN = Path(__file__).with_name("catalog")
 DISPLAY_ORDER = {
@@ -329,14 +329,19 @@ PHYSICAL = {
     "chassis": ("empty_mass_g", "max_thrust_g", "hover_power_w_per_kg", "cog_limit_m"),
     "part": ("mass_g", "power_w", "capacity_wh", "bus_kind", "ports_provided"),
 }
+PHYSICAL_OPTIONAL = {
+    "chassis": (),
+    "part": ("solar_power_w", "max_momentum_nms", "max_torque_nm", "downlink_kbps",
+             "sun_exclusion_deg", "launch_grms_rating", "nominal_voltage_v"),
+}
 BUSES = ("uart", "can", "spi", "i2c", "csi", "eth", "usb", "power")
-DOMAIN_MODEL = dict(air="quadrotor", ground="ugv", surface="usv", subsurface="rov")
+DOMAIN_MODEL = dict(air="quadrotor", ground="ugv", surface="usv", subsurface="rov", space="cubesat_6u_leo")
 CATEGORY_MODEL = dict(compute="compute_box", avionics="flight_controller", navigation="gnss",
                       perception="camera", communications="radio", power="battery")
 
 
 def physical_fields(obj, category):
-    for key in PHYSICAL[category]:
+    for key in PHYSICAL[category] + PHYSICAL_OPTIONAL[category]:
         if key not in obj:
             continue
         value = obj[key]
@@ -345,6 +350,11 @@ def physical_fields(obj, category):
                     for k, n in value.items()), "invalid port counts")
         elif key == "bus_kind":
             require(value in (None, *BUSES), "invalid bus kind")
+        elif key in PHYSICAL_OPTIONAL["part"]:
+            if value is not None:
+                require(num(value, key) >= 0, f"negative {key}")
+                if key == "sun_exclusion_deg":
+                    require(value <= 180, "sun_exclusion_deg must not exceed 180")
         elif key != "max_thrust_g" or value is not None:
             require(num(value, key, positive=category == "chassis") >= 0, f"negative {key}")
 
@@ -354,7 +364,7 @@ def validate_manifest(obj, category=None, slug=None):
     if category is None:
         category = next((k for k in FIELDS if obj.get("schema") == f"musubi.uxv.{k}/1"), None)
     require(category in FIELDS and obj.get("schema") == f"musubi.uxv.{category}/1", "unexpected manifest schema")
-    keys(obj, COMMON + FIELDS[category], PHYSICAL[category])
+    keys(obj, COMMON + FIELDS[category], PHYSICAL[category] + PHYSICAL_OPTIONAL[category])
     physical_fields(obj, category)
     require(isinstance(obj["slug"], str) and re.fullmatch(SLUG, obj["slug"]), "invalid asset slug")
     require(slug is None or slug == obj["slug"], "asset slug must match its filename")
@@ -463,7 +473,7 @@ def catalog(studio_dir=None):
             if any(key not in row for key in PHYSICAL[category]):
                 model = DOMAIN_MODEL[row["domain"]] if category == "chassis" else CATEGORY_MODEL.get(row["category"], "mcu_node")
                 base = slug if slug in DISPLAY_ORDER[category] else model
-                rows[slug] = {key: deepcopy(shipped[base][key]) for key in PHYSICAL[category]} | row
+                rows[slug] = {key: deepcopy(shipped[base][key]) for key in PHYSICAL[category] if key in shipped[base]} | row
         result[plural] = list(dict.fromkeys((*DISPLAY_ORDER[category], *rows)))
         result[category + "_defs"] = rows
     return result

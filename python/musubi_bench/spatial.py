@@ -74,9 +74,18 @@ def part(part_id, kind, xyz, rpy=(0, 0, 0), **overrides):
     return row | overrides
 
 
-RIG_OPTIONAL = ("buoyancy_center_xyz_m", "net_buoyancy_n", "displaced_volume_l", "target_depth_m", "can_terminated")
-PART_OPTIONAL = ("max_depth_m", "enclosure", "supply_voltage_v", "nominal_voltage_v", "bec_limit_a",
-                 "voltage_range_v", "can_terminated")
+RIG_OPTIONAL = (
+    "buoyancy_center_xyz_m", "net_buoyancy_n", "displaced_volume_l", "target_depth_m", "can_terminated",
+    "failsafe_mode", "gnss_denied", "orbit_altitude_km", "orbital_altitude_km", "eclipse_fraction",
+    "initial_soc_pct", "solar_power_w", "telemetry_kbps", "pass_duration_min", "internal_resistance_mohm",
+    "radiator_area_m2", "launch_grms_env", "sun_vector_body_xyz", "control_gains",
+)
+PART_OPTIONAL = (
+    "max_depth_m", "enclosure", "supply_voltage_v", "nominal_voltage_v", "bec_limit_a",
+    "voltage_range_v", "can_terminated", "solar_power_w", "max_momentum_nms", "max_torque_nm",
+    "downlink_kbps", "sun_exclusion_deg", "launch_grms_rating", "internal_resistance_mohm",
+    "thrust_n", "thrust_axis_xyz", "axes", "half_extents_m", "enabled",
+)
 
 
 def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
@@ -100,9 +109,23 @@ def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
         for key in overrides:
             if key in p:
                 number(p[key], 0)
-        for key in ("max_depth_m", "supply_voltage_v", "nominal_voltage_v"):
+        for key in ("max_depth_m", "supply_voltage_v", "nominal_voltage_v", "solar_power_w",
+                    "max_momentum_nms", "max_torque_nm", "downlink_kbps",
+                    "internal_resistance_mohm", "thrust_n"):
             if key in p and p[key] is not None:
                 row[key] = number(p[key], 0)
+        if "thrust_axis_xyz" in p and p["thrust_axis_xyz"] is not None:
+            row["thrust_axis_xyz"] = vector(p["thrust_axis_xyz"], 3)
+        if "half_extents_m" in p and p["half_extents_m"] is not None:
+            row["half_extents_m"] = [number(v, 0) for v in vector(p["half_extents_m"], 3)]
+        if "enabled" in p and p["enabled"] is not None:
+            if type(p["enabled"]) is not bool:
+                raise ValueError("enabled must be a boolean")
+            row["enabled"] = p["enabled"]
+        if "sun_exclusion_deg" in p and p["sun_exclusion_deg"] is not None:
+            row["sun_exclusion_deg"] = number(p["sun_exclusion_deg"], 0, 180)
+        if "launch_grms_rating" in p and p["launch_grms_rating"] is not None:
+            row["launch_grms_rating"] = number(p["launch_grms_rating"], 0, 1000)
         if "bec_limit_a" in p and p["bec_limit_a"] is not None:
             row["bec_limit_a"] = number(p["bec_limit_a"], 1e-6)
         if "enclosure" in p and p["enclosure"] is not None:
@@ -161,6 +184,38 @@ def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
         if type(obj["can_terminated"]) is not bool:
             raise ValueError("can_terminated must be a boolean")
         rig["can_terminated"] = obj["can_terminated"]
+    if "failsafe_mode" in obj and obj["failsafe_mode"] is not None:
+        rig["failsafe_mode"] = ident(obj["failsafe_mode"])
+    if "gnss_denied" in obj and obj["gnss_denied"] is not None:
+        if type(obj["gnss_denied"]) is not bool:
+            raise ValueError("gnss_denied must be a boolean")
+        rig["gnss_denied"] = obj["gnss_denied"]
+    for key in ("orbit_altitude_km", "orbital_altitude_km"):
+        if key in obj and obj[key] is not None:
+            rig[key] = number(obj[key], 1e-3, 1e9)
+    if "eclipse_fraction" in obj and obj["eclipse_fraction"] is not None:
+        rig["eclipse_fraction"] = number(obj["eclipse_fraction"], 0, 1)
+    if "initial_soc_pct" in obj and obj["initial_soc_pct"] is not None:
+        rig["initial_soc_pct"] = number(obj["initial_soc_pct"], 0, 100)
+    for key in ("telemetry_kbps", "pass_duration_min", "internal_resistance_mohm", "solar_power_w"):
+        if key in obj and obj[key] is not None:
+            rig[key] = number(obj[key], 0, 1e9)
+    if "radiator_area_m2" in obj and obj["radiator_area_m2"] is not None:
+        rig["radiator_area_m2"] = number(obj["radiator_area_m2"], 1e-6, 1e6)
+    if "launch_grms_env" in obj and obj["launch_grms_env"] is not None:
+        rig["launch_grms_env"] = number(obj["launch_grms_env"], 0, 1000)
+    if "sun_vector_body_xyz" in obj and obj["sun_vector_body_xyz"] is not None:
+        sv = vector(obj["sun_vector_body_xyz"])
+        if math.hypot(*sv) <= 1e-9:
+            raise ValueError("sun_vector_body_xyz must be non-zero")
+        rig["sun_vector_body_xyz"] = sv
+    if "control_gains" in obj and obj["control_gains"] is not None:
+        gains = obj["control_gains"]
+        if not isinstance(gains, dict) or not all(
+            isinstance(k, str) and re.fullmatch(r"[a-zA-Z0-9_]{1,64}", k) for k in gains
+        ):
+            raise ValueError("control_gains must map gain identifiers to finite numbers")
+        rig["control_gains"] = {k: number(v, 0, 1e9) for k, v in gains.items()}
     rig["budget"] = compute_budget(rig, definitions)
     return rig
 

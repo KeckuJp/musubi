@@ -1,4 +1,4 @@
-"""Four deterministic, explicitly simulated survey runs."""
+"""Five deterministic, explicitly simulated survey and orbital runs."""
 
 from math import atan2, cos, degrees, pi, sin
 from .provenance import sample_comparison
@@ -6,7 +6,8 @@ from .spatial import event, frame, make_run, normalize_rig, part
 
 EPOCH = 1764918000000
 TITLES = ["Clean Baseline Before Swap", "Post-Swap GPS + Agent Planner",
-          "UGV Rover — IMU Mounted +90° Yaw", "USV Catamaran — 4.8 s Sensor Silence"]
+          "UGV Rover — IMU Mounted +90° Yaw", "USV Catamaran — 4.8 s Sensor Silence",
+          "6U LEO CubeSat — ADCS Target Slew & Solar Wings"]
 
 
 def mounted(pid, kind, label, xyz, parent, binding, rpy=(0, 0, 0), **kw):
@@ -46,7 +47,7 @@ def sample_rig(n):
                  issue_detail="IMU forward points toward the left side of the chassis."),
                  mounted("lidar-top", "lidar", "Roof Lidar", [0, 0, .31], "compute-main",
                          "usb://lidar", fov_deg=360., range_m=4.), cam]
-    else:
+    elif n == 4:
         chassis, name, span = "usv", "Catamaran · Bow Survey Sonar", 1.4
         box.update(connected_to=None, mount_xyz_m=[-.07, 0, .27])
         parts = [box, mounted("gnss-mast", "gnss", "Mast GNSS", [-.088, 0, .76], "compute-main",
@@ -55,6 +56,20 @@ def sample_rig(n):
                  mounted("sonar-bow", "sonar", "Bow Sonar", [.35, 0, -.09], "compute-main",
                          "serial://sonar", [0, -45, 0], fov_deg=45., range_m=2.8),
                  mounted("radio-link", "radio", "Shore Radio", [-.088, .105, .53], "compute-main", "serial://radio")]
+    else:
+        chassis, name, span = "cubesat_6u_leo", "6U LEO CubeSat · ADCS + Deployable Solar Wings", .72
+        pdb = mounted("pdb", "can_pdb_hub", "28V CAN Power Hub", [.02, 0, -.045], None, "power://bus")
+        obc = mounted("obc", "sensor_hub_stm32_can", "ADCS / OBC Flight Computer", [.02, 0, .045], "pdb", "can://can0?node=1")
+        parts = [
+            pdb, obc,
+            mounted("eps-bat", "battery", "LEO Li-Ion Pack", [.02, 0, -.015], "pdb", "power://bus28v"),
+            mounted("wing-port", "solar_panel_deployable_6u", "Port 6U Solar Wing", [0, .23, .04], None, None),
+            mounted("wing-stbd", "solar_panel_deployable_6u", "Starboard 6U Solar Wing", [0, -.23, .04], None, None),
+            mounted("rw-triad", "reaction_wheel_3axis", "3-Axis Reaction Wheel", [-.105, 0, 0], "pdb", "can://can0?node=2"),
+            mounted("mtq-rods", "magnetorquer_3axis", "3-Axis Magnetorquer", [.01, .075, 0], "obc", "i2c://0x32"),
+            mounted("star-trk", "star_tracker_baffled", "Baffled Star Tracker", [.14, -.05, .02], "obc", "uart://telem1"),
+            mounted("sband-tx", "sband_patch_transceiver", "S-Band Patch Transceiver", [.15, .05, -.04], "obc", "uart://telem2", [0, -90, 0]),
+        ]
     return normalize_rig(dict(rig_id=f"survey-{n}", name=name, chassis=chassis, chassis_span_m=span,
                               authored_by="studio", updated_at_ms=EPOCH, parts=parts))
 
@@ -111,7 +126,7 @@ def sample(n):
             if t == 2:
                 event(events, f, "SAFETY_CAGE_BLOCK", "imu-nav", "Divergence exceeded 2.5 m",
                       "The simulated rover stopped at the divergence limit.", "Account for the IMU mount before replay.", "error")
-        else:
+        elif n == 4:
             a = t * .18
             real = [8 * sin(a), 5 * (1-cos(a)), .15]
             silent = 6 <= t <= 10.8
@@ -129,10 +144,18 @@ def sample(n):
             if t == 6:
                 event(events, f, "SILENCE_WINDOW", "gnss-mast", "4.8 s without a GNSS fix",
                       "Uncertainty grew from 0.4 m to 4.8 m during the turn.", "Inspect sensor receipts from 6.0 to 10.8 s.")
+        else:
+            s = (1. - cos(min(t / 14., 1.) * pi)) / 2.
+            real = [round(1.6 * sin(t * .18), 4), round(.8 * (1. - cos(t * .18)), 4), round(.6 + .25 * sin(t * .24), 4)]
+            rpy_ref = [round(14. * sin(s * pi), 3), round(-18. * s, 3), round(24. * s, 3)]
+            rpy_real = [round(rpy_ref[0] - .35 * sin(t * .7), 3), round(rpy_ref[1] + .28 * cos(t * .6), 3), round(rpy_ref[2] - .22 * sin(t * .5), 3)]
+            f = frame(t, real, real, real_rpy_deg=rpy_real, ghost_rpy_deg=rpy_ref,
+                      uncertainty_m=.04, signal_state="ok", part_statuses=statuses)
         frames.append(f)
     headlines = ["The two MSL tracks stay within 0.15 m throughout the flight.",
                  "Right GNSS height jumped +36.7 m. The cage blocked a climb at 9.4 s.",
                  "The +90° IMU mount caused sideways travel and a divergence block.",
-                 "Mast GNSS fell silent mid-turn. Position uncertainty reached 4.8 m."]
+                 "Mast GNSS fell silent mid-turn. Position uncertainty reached 4.8 m.",
+                 "LVLH nadir-to-target slew holds <0.5° pointing error with continuous MTQ desaturation."]
     return make_run(f"Run #{n:02} · {TITLES[n-1]}", rig, frames, events, headline=headlines[n-1],
                     comparison=sample_comparison(n), baseline=sample_id(1) if n == 2 else None, run_id=sample_id(n), created=EPOCH + 5000 * (n-1))

@@ -211,7 +211,8 @@ fn registry_file_deserializes_validates_and_spans_four_domains() {
     assert!(per_namespace["ground.ugv"] >= 9);
     assert!(per_namespace["air.uav"] >= 6);
     assert!(per_namespace["surface.usv"] >= 4);
-    assert_eq!(per_namespace.len(), 4);
+    assert!(per_namespace["space.sat"] >= 6);
+    assert_eq!(per_namespace.len(), 5);
 
     for required in [
         "depth_positive_down_m",
@@ -251,6 +252,8 @@ fn every_domain_admits_known_records_and_preserves_unseen_vendor_keys() {
         ("air.uav", "agl_laser_m"),
         ("surface.usv", "true_heading_deg"),
         ("surface.usv", "hull_draft_depth_m"),
+        ("space.sat", "rw_momentum_x_nms"),
+        ("space.sat", "solar_array_power_w"),
     ] {
         let observation = observation_for(entry(&registry, namespace, semantic_id), "unit_1", 1);
         assert!(
