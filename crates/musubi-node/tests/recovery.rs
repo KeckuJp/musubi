@@ -582,3 +582,52 @@ fn observation_feed_preserves_seals_queue_and_replay_accounting()
     assert_eq!(n.observations(0)["stats"]["replayed_total"], 1);
     Ok(())
 }
+
+#[test]
+fn priority_survives_reopen() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut n = dir.open(None)?;
+    for (i, p) in (0..).zip([3, 2, 0, 1, 0]) {
+        let mut q = obs(i);
+        q["priority"] = json!(p);
+        ok(&mut n, &q);
+    }
+    drop(n);
+    let mut n = dir.open(None)?;
+    let mut q = obs(8);
+    q["priority"] = json!(3);
+    assert_eq!(call(&mut n, &q)["outcome"], "rejected_priority");
+    ok(&mut n, &json!({"op":"link","state":"up"}));
+    let v = ok(&mut n, &json!({"op":"drain"}));
+    assert_eq!(
+        v["items"]
+            .as_array()
+            .ok_or_else(|| io::Error::other("expected drain items"))?
+            .iter()
+            .map(|v| v["priority"].clone())
+            .collect::<Vec<_>>(),
+        [0, 0, 1]
+    );
+    Ok(())
+}
+
+#[test]
+fn full_safety_lane_refuses_new_writes() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut n = dir.open(None)?;
+    for i in 0..3 {
+        let mut q = obs(i);
+        q["priority"] = json!(0);
+        ok(&mut n, &q);
+    }
+    ok(&mut n, &json!({"op":"compact"}));
+    drop(n);
+    let mut n = dir.open(None)?;
+    for p in 0..4 {
+        let mut q = obs(4);
+        q["priority"] = json!(p);
+        assert_eq!(call(&mut n, &q)["outcome"], "rejected_priority");
+    }
+    assert_eq!(ok(&mut n, &json!({"op":"stats"}))["evicted_total"], 0);
+    Ok(())
+}

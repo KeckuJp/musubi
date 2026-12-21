@@ -42,7 +42,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 25)
+        self.assertEqual(len(listing["result"]["tools"]), 30)
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -107,6 +107,56 @@ class ToolTest(unittest.TestCase):
 
     def rejected(self, tool_name, **args):
         self.assertTrue(self.invoke(tool_name, **args)["isError"], (tool_name, args.keys()))
+
+    def test_assembly_replay(self):
+        from musubi_bench.system_assembly import create_assembly, client_target_cubesat
+        a = create_assembly({"a": client_target_cubesat(), "b": client_target_cubesat()})
+        args = dict(assembly_json=json.dumps(a))
+        dock = dict(operation="dock", attachment_id="port", parent_member="a", parent_link="cube",
+                    child_member="b", child_link="cube", origin_xyz_m=[1, 0, 0])
+        result = self.success("evaluate_system_assembly", **args, events_json=json.dumps([dock]))
+        self.assertEqual(result["drc"]["samples"][0]["mass_g"], 8000)
+        self.assertIn("base_reaction_wrench", result["rnea"])
+        self.assertEqual(result["maturity"]["achieved_stage"], "M1_SCHEMA_VALID")
+        events = [dock, dict(operation="separate", attachment_id="port")]
+        result = self.success("evaluate_system_assembly", **args, events_json=json.dumps(events))
+        self.assertEqual([e["revoked_generations"] for e in result["events"]], [[1], [2]])
+        self.assertEqual(result["drc"]["samples"][0]["mass_g"], 4000)
+        self.rejected("evaluate_system_assembly", **args, events_json=json.dumps([dock, dock]))
+        for evidence in (dict(assembly_digest=a["assembly_digest"], is_release_authorized=True),
+                         dict(assembly_digest="0" * 64)):
+            self.rejected("evaluate_system_assembly", **args, evidence_json=json.dumps(evidence))
+
+    def test_inverse_dynamics(self):
+        from musubi_bench.mechanism_graph import reference_systems
+        system = reference_systems()["cubesat_6u_deployable_wings"]
+        q = system["configurations"]["deployed"]
+        args = dict(system_json=json.dumps(system), duty_profile_json='{"cycle_s":60}',
+                    state_json=json.dumps({"q":q}))
+        result = self.success("evaluate_inverse_dynamics", **args)
+        self.assertTrue(result["human_review_required"])
+        self.assertEqual(result["rnea"]["joint_generalized_forces"], q)
+        self.assertEqual(result["mission_erc"]["eclipse_dod"], 0)
+        samples = [dict(t_s=0, q=q, dq=q, ddq=q, sim_joint_torques=q,
+                        sim_com_xyz_m=result["rnea"]["com_xyz_m"])]
+        result = self.success("evaluate_inverse_dynamics", **args, sim_samples_json=json.dumps(samples))
+        self.assertEqual(result["external_simulation"]["fidelity_verdict"], "MATCH")
+
+    def test_mechanism_supply_and_tlm(self):
+        from musubi_bench.mechanism_graph import reference_systems
+        system = json.dumps(reference_systems()["cubesat_6u_deployable_wings"])
+        result = self.success("evaluate_system_drc", system_json=system, transition_steps=1)
+        self.assertEqual(len(result["samples"]), 3)
+        swap = self.success("evaluate_hbom_swap", system_json=system, instance_id="battery",
+                            hbom_json=json.dumps({"components": [{"instance_id": "battery"}]}),
+                            replacement_json='{"capacity_wh":20}', mission_json='{"cycles":100}')
+        self.assertEqual(swap["physics"]["after"]["eclipse_dod"], .6)
+        self.assertEqual(swap["delta_qualification_tests"], ["cycles"])
+        self.assertTrue(swap["advisory_only"])
+        tlm = self.success("import_c2a_tlm", text="name,type,offset\ntemp,uint16_t,0")
+        self.assertTrue(tlm["binary_conformance"]["passed"])
+        self.rejected("import_c2a_tlm", text="name,type,packet_type\nx,u8,TC")
+        self.rejected("evaluate_system_drc", system_json="{}")
 
     def test_studio_round_trip_and_verification(self):
         with tempfile.TemporaryDirectory(prefix="space ' here") as tmp, patch.dict(os.environ, MUSUBI_STUDIO_DIR=tmp):

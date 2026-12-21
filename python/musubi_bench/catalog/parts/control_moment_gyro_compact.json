@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "control_moment_gyro_compact",
+  "label": "Compact control moment gyro",
+  "category": "avionics",
+  "mass_g": 1950,
+  "power_w": 28.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {},
+  "description": "Gimballed rotor for internal angular momentum exchange. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.0725, 0.0725, 0.0575],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.064525, "height_m": 0.089125, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.0503125], "radius_m": 0.071775, "height_m": 0.0115, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.0506], "radius_m": 0.044225, "height_m": 0.012075, "material": "copper"}
+  ],
+  "max_torque_nm": 0.24,
+  "max_momentum_nms": 1.2
+}

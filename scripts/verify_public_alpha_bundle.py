@@ -63,19 +63,18 @@ VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z
 WHEEL_RE = re.compile(r"^musubi_python-(?P<version>[0-9][0-9A-Za-z.+!]*)-py3-none-any\.whl$")
 SUM_LINE_RE = re.compile(r"^(?P<digest>[0-9a-f]{64}) [ *](?P<name>[^/\\\x00]+)$")
 
-# Names of components that stay out of public bundles, matched on canonical bytes
-# (ASCII lower case, "_" folded to "-", "\\" folded to "/").
-_COMPONENT_RE = re.compile(rb"musubi-control|musubi-sign|release/publication")
 # Restricted coordinates: (shape, SHA-256 of the canonical spelling). A shape lists the
 # alphanumeric run lengths and separators, so every window of that shape is hashed.
 _RESTRICTED_DIGESTS = (
+    ("6-7", "f5c8d656700199d05986c8686b4affc04440fa511c02e0903c61d6628fae832f"),
+    ("6-4", "f6aabf919133cbe1837433030c17c4238f44f810bd0a29c463b1d25ebd2317c8"),
+    ("7/11", "9a16291cf01ec5561962f3d4e3ac7492b04a274e58317f66b4f05838b75259dd"),
     ("9", "c293ed2e8e15de5640375a877ad33327df6bcb895727ae87a8632c6e96051b5f"),
     ("6-5-1", "5d4480db225609a284fb708c07752c561b669a9cfa8ae19e741f844ca67d7690"),
     ("12-6-6", "c175d5385cba89adeb9aeb5f97b0b1bbfc78f815b729eaa1585215fbeecb8c75"),
     ("12-6", "f08c8b7d05602c70c738ce4760cfa865e63bf00988d469a039aaecf80f937764"),
 )
-# Absolute home directories of a build host on canonical bytes: /home/<name>, /Users/<name> and
-# C:\Users\<name> (folded to c:/users/<name>, also behind a \\?\ prefix).
+# Canonical Unix, macOS and Windows home directories.
 _HOST_PATH_RE = re.compile(rb"(?:[a-z]:)?/(?:users|home)/[a-z0-9.-]+")
 _CANON = bytes.maketrans(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ_\\", b"abcdefghijklmnopqrstuvwxyz-/")
 
@@ -113,8 +112,6 @@ def canonical(data):
 def contains_forbidden_component(data):
     """True when ``data`` contains a private component name or coordinate anywhere."""
     text = canonical(data)
-    if _COMPONENT_RE.search(text):
-        return True
     for regex, digests in _RESTRICTED_WINDOWS:
         for match in regex.finditer(text):
             if hashlib.sha256(match.group(1)).digest() in digests:

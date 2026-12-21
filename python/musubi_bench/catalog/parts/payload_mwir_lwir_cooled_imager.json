@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "payload_mwir_lwir_cooled_imager",
+  "label": "Cooled MWIR and LWIR imager",
+  "category": "perception",
+  "mass_g": 4900,
+  "power_w": 46.0,
+  "capacity_wh": 0,
+  "bus_kind": "eth",
+  "ports_provided": {},
+  "description": "Midwave and longwave detector assembly excluding external cooler. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.0975, 0.0925, 0.1475],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 6, "default_range_m": 500000},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.0531], "size_m": [0.18915, 0.17945, 0.1829]},
+    {"op": "cyl", "pos_m": [0, 0, 0.07965], "radius_m": 0.073075, "height_m": 0.0885, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.134225], "radius_m": 0.058275, "height_m": 0.02065, "material": "glass"}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "microsat_50kg_bus",
+  "label": "50 kg class modular spacecraft",
+  "domain": "space",
+  "empty_mass_g": 28000,
+  "max_thrust_g": null,
+  "hover_power_w_per_kg": 3.0,
+  "cog_limit_m": 0.02,
+  "description": "Illustrative design. Payload deck for EO, SAR or OSAM equipment, corner rails and separation flange. Mass excludes mission payload.",
+  "default_span_m": 0.54,
+  "bounds_m": [[-0.25, -0.25, -0.28], [0.25, 0.25, 0.25]],
+  "rotors": [],
+  "supports": [{"box_m": [[-0.24, -0.24, 0.23], [0.24, 0.24, 0.24]]}],
+  "default_safety_cage": {"bounds_m": {"x": [-500.0, 500.0], "y": [-500.0, 500.0], "z": [-500.0, 500.0]}, "enabled": true, "max_speed_mps": 8000.0, "max_tilt_deg": 180.0, "max_divergence_m": 50.0},
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0, 0, 0], "size_m": [0.45, 0.45, 0.46]},
+    {"op": "cyl", "pos_m": [0, 0, -0.25], "radius_m": 0.17, "height_m": 0.04, "material": "alu"},
+    {"op": "box", "material": "alu", "pos_m": [0, 0, -0.235], "size_m": [0.48, 0.48, 0.01]},
+    {"op": "box", "material": "pcb", "pos_m": [-0.231, 0, 0], "size_m": [0.01, 0.4, 0.38]},
+    {"op": "box", "material": "anod", "pos_m": [-0.225, -0.225, 0], "size_m": [0.024, 0.024, 0.46]},
+    {"op": "box", "material": "anod", "pos_m": [-0.225, 0.225, 0], "size_m": [0.024, 0.024, 0.46]},
+    {"op": "box", "material": "alu", "pos_m": [0, 0, 0.235], "size_m": [0.48, 0.48, 0.01]},
+    {"op": "box", "material": "pcb", "pos_m": [0.231, 0, 0], "size_m": [0.01, 0.4, 0.38]},
+    {"op": "box", "material": "anod", "pos_m": [0.225, -0.225, 0], "size_m": [0.024, 0.024, 0.46]},
+    {"op": "box", "material": "anod", "pos_m": [0.225, 0.225, 0], "size_m": [0.024, 0.024, 0.46]}
+  ]
+}

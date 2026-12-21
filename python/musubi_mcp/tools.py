@@ -55,7 +55,23 @@ def tool(description, properties, required=()):
         "additionalProperties": False}}
 
 
+DOCUMENT = {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}
 TOOLS = {
+    "musubi_evaluate_system_assembly": tool("Replay offline rigid attachments and screen the final assembly and evidence.",
+        {"assembly_json": DOCUMENT, "events_json": DOCUMENT, "state_json": DOCUMENT,
+         "evidence_json": DOCUMENT}, ("assembly_json",)),
+    "musubi_evaluate_inverse_dynamics": tool("Compute rigid-tree loads, duty budgets and optional saved simulation residuals.",
+        {"system_json": DOCUMENT, "state_json": DOCUMENT, "duty_profile_json": DOCUMENT,
+         "sim_samples_json": DOCUMENT}, ("system_json", "duty_profile_json")),
+    "musubi_evaluate_system_drc": tool("Sample mechanism poses and transitions offline.",
+        {"system_json": DOCUMENT, "transition_steps": {"type": "integer", "minimum": 0, "maximum": 100}},
+        ("system_json",)),
+    "musubi_evaluate_hbom_swap": tool("Compare supply, physics and qualification for one instance.",
+        {"system_json": DOCUMENT, "hbom_json": DOCUMENT, "instance_id": STRING,
+         "replacement_json": DOCUMENT, "mission_json": DOCUMENT},
+        ("system_json", "hbom_json", "instance_id", "replacement_json", "mission_json")),
+    "musubi_import_c2a_tlm": tool("Validate a saved C2A telemetry CSV or JSON layout.",
+        {"text": DOCUMENT}, ("text",)),
     "musubi_list_uxv_assets": tool("List chassis, parts, coordinates and example mounts.", {}),
     "musubi_compose_uxv": tool("Assemble a rig and open its inspection run.", {
         "name": STRING, "chassis": STRING,
@@ -529,6 +545,40 @@ def _load_checkout_rig(root, rel_value, definitions):
 
 def call(root, name, args, studio_dir=None):
     validate(name, args)
+    if name in ("musubi_evaluate_system_assembly", "musubi_evaluate_inverse_dynamics", "musubi_evaluate_system_drc", "musubi_evaluate_hbom_swap", "musubi_import_c2a_tlm"):
+        from musubi_bench.mechanism_graph import evaluate_configuration_space_drc
+        from musubi_bench.open_hbom import evaluate_part_swap_impact
+        from musubi_bridges.space_ccsds_c2a import import_c2a_tlm
+        try:
+            if name == "musubi_evaluate_system_assembly":
+                from musubi_bench.system_assembly import evaluate_system_assembly
+                return evaluate_system_assembly(
+                    json.loads(args["assembly_json"]), json.loads(args.get("events_json", "[]")),
+                    json.loads(args.get("state_json", "{}")), json.loads(args.get("evidence_json", "{}")))
+            if name == "musubi_import_c2a_tlm":
+                return import_c2a_tlm(args["text"])
+            system = json.loads(args["system_json"])
+            if name == "musubi_evaluate_inverse_dynamics":
+                from musubi_bench.multibody_dynamics import (
+                    compute_rnea_inverse_dynamics, evaluate_duty_coupled_mission_erc,
+                    compare_external_simulation_evidence,
+                )
+                state = json.loads(args.get("state_json", "{}"))
+                result = {
+                    "rnea": compute_rnea_inverse_dynamics(system, **state),
+                    "mission_erc": evaluate_duty_coupled_mission_erc(system, json.loads(args["duty_profile_json"])),
+                    "human_review_required": True,
+                }
+                if "sim_samples_json" in args:
+                    result["external_simulation"] = compare_external_simulation_evidence(
+                        system, json.loads(args["sim_samples_json"]))
+                return result
+            if name == "musubi_evaluate_system_drc":
+                return evaluate_configuration_space_drc(system, args.get("transition_steps", 4))
+            return evaluate_part_swap_impact(system, json.loads(args["hbom_json"]), args["instance_id"],
+                                             json.loads(args["replacement_json"]), json.loads(args["mission_json"]))
+        except (KeyError, AttributeError, TypeError, IndexError, ArithmeticError, RecursionError) as exc:
+            raise ValueError("Invalid mechanism, inventory or telemetry document") from exc
     if name == "musubi_list_capabilities":
         return capabilities()
     if name in ("musubi_node_health", "musubi_node_stats"):

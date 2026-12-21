@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "space_battery_liion_80wh_heater",
+  "label": "80 Wh heated Li-ion pack",
+  "category": "power",
+  "mass_g": 790,
+  "power_w": 5.0,
+  "capacity_wh": 80,
+  "bus_kind": "power",
+  "ports_provided": {"power": 1},
+  "description": "Insulated cell stack with survival heater at full duty. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.055, 0.0475, 0.036],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.01296], "size_m": [0.1067, 0.09215, 0.04464]},
+    {"op": "box", "material": "shell", "pos_m": [0.0, 0.0, 0.01296], "size_m": [0.10285, 0.088825, 0.0072]},
+    {"op": "box", "material": "alu", "pos_m": [0.0242, 0.0, 0.02556], "size_m": [0.0418, 0.073625, 0.01728]},
+    {"op": "box", "material": "copper", "pos_m": [-0.0242, 0.0, 0.02556], "size_m": [0.0418, 0.073625, 0.01728]}
+  ]
+}

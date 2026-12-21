@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "obc_radtol_c2a_dualcore",
+  "label": "Dual-core C2A onboard computer",
+  "category": "compute",
+  "mass_g": 320,
+  "power_w": 6.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {"can": 2, "uart": 2, "spi": 1, "i2c": 1},
+  "description": "Radiation-tolerant processor concept with redundant serial interfaces. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.048, 0.046, 0.017],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.00612], "size_m": [0.09312, 0.08924, 0.02108]},
+    {"op": "box", "material": "pcb", "pos_m": [0.0, 0.0, 0.00612], "size_m": [0.08976, 0.08602, 0.0034]},
+    {"op": "box", "material": "alu", "pos_m": [0.02112, 0.0, 0.01207], "size_m": [0.03648, 0.0713, 0.00816]},
+    {"op": "box", "material": "copper", "pos_m": [-0.02112, 0.0, 0.01207], "size_m": [0.03648, 0.0713, 0.00816]}
+  ]
+}

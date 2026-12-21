@@ -863,7 +863,8 @@ def _violation(
 
 def _orbital_period_min(rig: dict, regime: DomainRegime) -> tuple[float | None, str]:
     mu = regime.environment.get("mu_body_m3_s2")
-    alt_km = rig.get("orbit_altitude_km")
+    from .spatial import orbit_altitude_km
+    alt_km = orbit_altitude_km(rig)
     if alt_km is None:
         alt_km = regime.environment.get("nominal_altitude_km")
     if mu is not None and alt_km is not None:
@@ -990,11 +991,11 @@ def evaluate_8axis_regime(
         ))
     if isinstance(sitl_card, dict):
         s_metrics = sitl_card.get("metrics") if isinstance(sitl_card.get("metrics"), dict) else sitl_card
-        s_events = sitl_card.get("events") if isinstance(sitl_card.get("events"), list) else ()
-        rw_sat = (
-            bool(s_metrics.get("rw_saturated"))
-            or float(s_metrics.get("rw_momentum_pct") or 0.0) >= 95.0
-            or any(isinstance(e, dict) and e.get("kind") == "RW_MOMENTUM_SATURATION" for e in s_events)
+        peak = max(float(s_metrics.get(key) or 0.0) for key in ("rw_momentum_pct", "max_rw_momentum_pct"))
+        rw_sat = bool(s_metrics.get("rw_saturated")) or peak >= 95.0 or any(
+            isinstance(e, dict) and e.get("kind") in ("RW_MOMENTUM_SATURATION", "MOMENTUM_SATURATION")
+            for key in ("events", "diagnosed_events") if isinstance(sitl_card.get(key), list)
+            for e in sitl_card[key]
         )
         if rw_sat:
             rw_pid = rw_parts[0]["part_id"] if rw_parts else None
@@ -1007,7 +1008,7 @@ def evaluate_8axis_regime(
                 "Reaction wheel momentum saturation in closed-loop simulation",
                 "Closed-loop simulation saturated reaction-wheel momentum capacity (>= 95%) before desaturation.",
                 "Increase reaction-wheel momentum capacity, reduce CoG solar-pressure offset, or add magnetorquer gain.",
-                rw_momentum_pct=float(s_metrics.get("rw_momentum_pct") or 100.0),
+                rw_momentum_pct=peak or None,
             ))
         if bool(s_metrics.get("motor_saturated")) or bool(s_metrics.get("attitude_oscillation")):
             ax1_found.append(_violation(
@@ -1636,24 +1637,24 @@ def evaluate_8axis_regime(
     declared_fs = rig_norm.get("failsafe_mode")
     effective_fs = declared_fs if declared_fs is not None else fs_cfg["default_mode"]
 
-    if declared_fs is not None:
+    if effective_fs is not None:
         net_buoy = rig_norm.get("net_buoyancy_n")
         neg_buoy = net_buoy is not None and float(net_buoy) < -1.0
-        if declared_fs in chassis_forbidden:
+        if effective_fs in chassis_forbidden:
             ax7_found.append(_violation(
                 "safe_degradation_failsafe",
                 "DRC_FAILSAFE_DOMAIN_MISMATCH",
                 "error",
                 None,
                 None,
-                f"Failsafe {declared_fs!r} forbidden on {rig_norm['chassis']} airframe",
-                f"Chassis {rig_norm['chassis']!r} forbids failsafe_mode={declared_fs!r} (causes aerodynamic stall or uncontrolled impact); "
+                f"Failsafe {effective_fs!r} forbidden on {rig_norm['chassis']} airframe",
+                f"Chassis {rig_norm['chassis']!r} forbids failsafe_mode={effective_fs!r} (causes aerodynamic stall or uncontrolled impact); "
                 f"allowed modes: {', '.join(m for m in allowed_modes if m not in chassis_forbidden)}.",
                 f"Configure failsafe_mode to one of: {', '.join(m for m in allowed_modes if m not in chassis_forbidden)}.",
-                declared_failsafe=declared_fs,
+                declared_failsafe=declared_fs, effective_failsafe=effective_fs,
                 allowed_modes=list(allowed_modes),
             ))
-        elif declared_fs in forbidden_modes or declared_fs not in allowed_modes:
+        elif effective_fs in forbidden_modes or effective_fs not in allowed_modes:
             extra_note = (
                 f" Vehicle also carries negative net buoyancy ({float(net_buoy):g} N), so cutting thrust causes uncontrolled sinking."
                 if neg_buoy else ""
@@ -1664,14 +1665,14 @@ def evaluate_8axis_regime(
                 "error",
                 None,
                 None,
-                f"Failsafe {declared_fs!r} incompatible with {regime.label} regime",
-                f"failsafe_mode={declared_fs!r} is invalid for domain {domain!r}.{extra_note} "
+                f"Failsafe {effective_fs!r} incompatible with {regime.label} regime",
+                f"failsafe_mode={effective_fs!r} is invalid for domain {domain!r}.{extra_note} "
                 f"Allowed modes: {', '.join(allowed_modes)}.",
                 f"Set failsafe_mode to a domain-valid safe state ({', '.join(allowed_modes)}).",
-                declared_failsafe=declared_fs,
+                declared_failsafe=declared_fs, effective_failsafe=effective_fs,
                 allowed_modes=list(allowed_modes),
             ))
-        elif declared_fs == "positive_buoyancy_ascent" and neg_buoy:
+        elif effective_fs == "positive_buoyancy_ascent" and neg_buoy:
             ax7_found.append(_violation(
                 "safe_degradation_failsafe",
                 "DRC_FAILSAFE_DOMAIN_MISMATCH",
@@ -1679,9 +1680,9 @@ def evaluate_8axis_regime(
                 None,
                 None,
                 "Passive buoyancy ascent failsafe impossible with negative net buoyancy",
-                f"failsafe_mode='positive_buoyancy_ascent' cannot surface the vehicle when net_buoyancy_n={float(net_buoy):g} N < 0.",
+                f"failsafe_mode='positive_buoyancy_ascent' cannot surface the vehicle when net_buoyancy_n={float(net_buoy):g} N < -1.0 N.",
                 "Trim the hull to slightly positive buoyancy or use 'drop_weight_surface' / 'tether_hold'.",
-                declared_failsafe=declared_fs,
+                declared_failsafe=declared_fs, effective_failsafe=effective_fs,
                 net_buoyancy_n=float(net_buoy),
             ))
 

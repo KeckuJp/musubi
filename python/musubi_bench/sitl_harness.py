@@ -51,7 +51,7 @@ from .rigid_body_6dof import (
     model_assumptions_for,
     simulate_6dof_screening,
 )
-from .spatial import PART_OPTIONAL, RIG_OPTIONAL, cage_reasons, event, frame, make_run, normalize_rig
+from .spatial import PART_OPTIONAL, RIG_OPTIONAL, cage_reasons, event, frame, make_run, normalize_rig, orbit_altitude_km
 
 SCHEMA = "musubi.sitl.verification/1"
 COMPARE_SCHEMA = "musubi.sitl.revision-compare/1"
@@ -189,6 +189,10 @@ def load_rig(rig_or_params, asset_catalog, baseline_params):
     if not isinstance(rig_or_params, dict):
         raise ValueError("expected a rig object, a reconstruct / URDF import result or .params / .param text")
     source = deepcopy(rig_or_params)
+    altitude = orbit_altitude_km(source)
+    source.pop("orbital_altitude_km", None)
+    if altitude is not None:
+        source["orbit_altitude_km"] = altitude
     has_rig_gains = "control_gains" in source and source["control_gains"] is not None
     if has_rig_gains:
         source["control_gains"] = check_control_gains(source["control_gains"])
@@ -1258,11 +1262,10 @@ def observation_check(records, sim, rig, definitions):
 
 
 def run_id(rig, duration_s, dt_s, faults, seed, *, physics_fidelity=PHYSICS_FIDELITY_LEGACY, control_gains=None):
-    payload = dict(rig=rig["rig_id"], parts=[(p["part_id"], p["kind"], p["mount_xyz_m"], p["mount_rpy_deg"])
-                                             for p in rig["parts"]],
-                   chassis=rig["chassis"], duration=duration_s, dt=dt_s,
-                   faults=[{k: f[k] for k in ("kind", "start_s", "end_s", "severity")} for f in faults],
-                   seed=seed)
+    payload = dict(rig=rig["rig_id"], parts=rig["parts"], chassis=rig["chassis"],
+                   span=rig.get("chassis_span_m"), safety_cage=rig.get("safety_cage"),
+                   environment={k: rig[k] for k in RIG_OPTIONAL if k in rig},
+                   duration=duration_s, dt=dt_s, faults=faults, seed=seed)
     if physics_fidelity != PHYSICS_FIDELITY_LEGACY or control_gains is not None:
         payload["physics_fidelity"] = physics_fidelity
         payload["control_gains"] = control_gains
@@ -1314,7 +1317,7 @@ def run_sitl_verification(rig_or_params, *, duration_s: float = 60.0, dt_s: floa
                        faults=deepcopy(faults), seed=seed, sim_rig=sim_rig)
     value, closed_loop, drc_ok, metrics, penalties = score(sim, drc)
     passed = closed_loop and drc_ok and value >= 70.
-    identifier = run_id(rig, duration_s, dt_s, faults, seed,
+    identifier = run_id(sim_rig, duration_s, dt_s, faults, seed,
                         physics_fidelity=sim["physics_fidelity"], control_gains=sim_rig.get("control_gains"))
     comparison = recording_comparison(
         "command_vs_estimate", reference_label="SITL Physics Truth", secondary_label="Mission Reference",

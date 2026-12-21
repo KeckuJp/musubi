@@ -15,7 +15,7 @@ import re
 
 from .catalog_loader import rotation_rows
 from .drc import is_360_scanner, is_external_compass, is_fc_or_imu, is_gnss_or_sky_sensor
-from .spatial import cage_reasons, event, frame
+from .spatial import cage_reasons, event, frame, orbit_altitude_km
 
 G = 9.80665
 EARTH_RADIUS_M = 6378137.0
@@ -716,7 +716,9 @@ def analyze_control_allocation(rig: dict, definitions: dict, inertia_info: dict 
     if domain == "ground":
         ground_z = float(bounds_lo[2]) * scale
         h_cog = max(0.01, cog[2] - ground_z)
-        tipover_deg = math.degrees(math.atan2(half_track, h_cog))
+        center_y = 0.5 * (bounds_lo[1] + bounds_hi[1]) * scale
+        margin = 0.5 * (bounds_hi[1] - bounds_lo[1]) * scale - abs(cog[1] - center_y)
+        tipover_deg = math.degrees(math.atan2(margin, h_cog))
         static_margin = round(max(-1.0, min(1.0, (tipover_deg - 20.0) / 25.0)), 4)
     else:
         cog_lim = float(chassis_def.get("cog_limit_m", 0.15) or 0.15)
@@ -1010,7 +1012,7 @@ class SpaceLvlhMission:
         self.domain = "space"
         self.cage = cage
         self.duration_s = max(1.0, float(duration_s))
-        self.altitude_km = max(160.0, float(altitude_km))
+        self.altitude_km = float(altitude_km)
         self.eclipse_fraction = max(0.05, min(0.65, float(eclipse_fraction)))
         self.orbital_radius_m = EARTH_RADIUS_M + self.altitude_km * 1000.0
         self.orbital_speed_mps = math.sqrt(EARTH_MU_M3_S2 / self.orbital_radius_m)
@@ -1202,15 +1204,7 @@ def simulate_6dof_screening(
         notes.append("The rig cage is disabled; the chassis default cage is the verification envelope.")
 
     if domain == "space":
-        alt_km = float(
-            rig.get(
-                "orbit_altitude_km",
-                rig.get(
-                    "orbital_altitude_km",
-                    chassis.get("orbit_altitude_km", chassis.get("orbital_altitude_km", DEFAULT_ORBIT_ALT_KM)),
-                ),
-            )
-        )
+        alt_km = orbit_altitude_km(rig, orbit_altitude_km(chassis, DEFAULT_ORBIT_ALT_KM))
         ecl_frac = float(rig.get("eclipse_fraction", chassis.get("eclipse_fraction", DEFAULT_ECLIPSE_FRACTION)))
         mission = SpaceLvlhMission(cage, duration_s, altitude_km=alt_km, eclipse_fraction=ecl_frac)
         model = dict(speed=mission.orbital_speed_mps, accel=0.25, accel_z=0.25, drag=0.02,
@@ -1415,7 +1409,8 @@ def simulate_6dof_screening(
     vertical_errors: list[float] = []
     max_heading = 0.0
     tilt_limit = cage["max_tilt_deg"]
-    prev_frame = None
+    previous_sample = None
+    blocked_since_frame = False
 
     trace = dict(
         t_s=[], roll_deg=[], pitch_deg=[], yaw_deg=[],
@@ -2508,6 +2503,29 @@ def simulate_6dof_screening(
             episodes.t = t
             episodes.rise("compass", False)
 
+        # Check unrounded truth and reference at integration cadence. Keep episode edges
+        # separate from the display latch so two short excursions remain two breaches.
+        sample = dict(t_s=t, real_xyz_m=(px, py, pz), ghost_xyz_m=ref_p,
+                      ghost_rpy_deg=(roll_ref_deg, pitch_ref_deg), comparison_valid=True)
+        reasons, contact = cage_reasons(sample, previous_sample, cage, observed=True)
+        if max(abs(roll_deg), abs(pitch_deg)) > tilt_limit:
+            reasons.append("observed tilt limit")
+        sample["guard_blocked"] = bool(reasons)
+        if reasons:
+            blocked_since_frame = True
+            if step:
+                stats["breach_s"] += h
+            if previous_sample is None or not previous_sample["guard_blocked"]:
+                stats["breaches"] += 1
+                if stats["breaches"] <= 8:
+                    err = math.dist(sample["real_xyz_m"], ref_p)
+                    event(events, sample, "SAFETY_CAGE_BLOCK", vehicle_part, "Safety cage block",
+                          ", ".join(reasons) + f" (tracking error {err:.2f} m).",
+                          "Fix the rig flaw behind the divergence before flying this mission.", "error", contact)
+                else:
+                    stats["events_omitted"] += 1
+        previous_sample = sample
+
         # Downsampled frame & telemetry trace emission at dt_s.
         if step % steps_per_frame:
             continue
@@ -2552,22 +2570,11 @@ def simulate_6dof_screening(
             signal_state="degraded" if gnss_state in ("silent", "warn") or (sensors["dvl"] and dvl_lost) else "ok",
             part_statuses=statuses,
         )
-        reasons, contact = cage_reasons(f, prev_frame, cage)
-        if max(abs(roll_deg), abs(pitch_deg)) > tilt_limit:
-            reasons.append("observed tilt limit")
-        f["guard_blocked"] = bool(reasons)
-        if reasons and not (prev_frame and prev_frame["guard_blocked"]):
-            stats["breaches"] += 1
-            pose = dict(t_s=f["t_s"], real_xyz_m=f["real_xyz_m"])
-            if sum(e["kind"] == "SAFETY_CAGE_BLOCK" for e in events) < 8:
-                event(events, pose, "SAFETY_CAGE_BLOCK", vehicle_part, "Safety cage block",
-                      ", ".join(reasons) + f" (tracking error {err:.2f} m).",
-                      "Fix the rig flaw behind the divergence before flying this mission.", "error", contact)
-        if f["guard_blocked"]:
+        f["guard_blocked"] = blocked_since_frame
+        if blocked_since_frame:
             statuses[vehicle_part] = "error"
-            stats["breach_s"] += dt_s
         frames.append(f)
-        prev_frame = f
+        blocked_since_frame = False
 
         trace["t_s"].append(t_round)
         trace["roll_deg"].append(round(roll_deg, 3))

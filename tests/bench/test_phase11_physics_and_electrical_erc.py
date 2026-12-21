@@ -114,7 +114,9 @@ class CanonicalContract(unittest.TestCase):
         self.assertGreaterEqual(metrics["metacentric_dz_mm"], 0)
         self.assertEqual(metrics["target_depth_m"], 150.0)
         tracked = rule(run_drc(stock("ugv_tracked")), "mass_cog_thrust")["metrics"]
-        self.assertEqual((tracked["ssf"], tracked["tipover_angle_deg"]), (3.731, 75.0))
+        # The stock payload shifts the CoG 0.956 mm to port.
+        self.assertAlmostEqual(tracked["lateral_support_margin_m"], .325 - .000955806334182745)
+        self.assertEqual((tracked["ssf"], tracked["tipover_angle_deg"]), (3.720, 75.0))
         surface = rule(run_drc(stock("usv_monohull")), "mass_cog_thrust")["metrics"]
         self.assertIn("cb_xyz_m", surface)
         self.assertNotIn("metacentric_dz_mm", surface)

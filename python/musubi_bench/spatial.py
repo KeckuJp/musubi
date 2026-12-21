@@ -88,6 +88,15 @@ PART_OPTIONAL = (
 )
 
 
+def orbit_altitude_km(obj, default=None):
+    """Resolve both spellings before either evaluator applies its defaults."""
+    values = [number(obj[k], 1e-3, 1e9) for k in ("orbit_altitude_km", "orbital_altitude_km")
+              if obj.get(k) is not None]
+    if len(values) == 2 and values[0] != values[1]:
+        raise ValueError("orbit_altitude_km and orbital_altitude_km disagree")
+    return float(values[0]) if values else default
+
+
 def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
     fields(obj, ("rig_id", "name", "chassis", "chassis_span_m", "updated_at_ms",
                  "authored_by", "safety_cage", "parts", "revision_num", "parent_rig_id", "budget", *RIG_OPTIONAL))
@@ -190,9 +199,9 @@ def normalize_rig(obj, studio_dir=None, *, asset_catalog=None):
         if type(obj["gnss_denied"]) is not bool:
             raise ValueError("gnss_denied must be a boolean")
         rig["gnss_denied"] = obj["gnss_denied"]
-    for key in ("orbit_altitude_km", "orbital_altitude_km"):
-        if key in obj and obj[key] is not None:
-            rig[key] = number(obj[key], 1e-3, 1e9)
+    altitude = orbit_altitude_km(obj)
+    if altitude is not None:
+        rig["orbit_altitude_km"] = altitude
     if "eclipse_fraction" in obj and obj["eclipse_fraction"] is not None:
         rig["eclipse_fraction"] = number(obj["eclipse_fraction"], 0, 1)
     if "initial_soc_pct" in obj and obj["initial_soc_pct"] is not None:

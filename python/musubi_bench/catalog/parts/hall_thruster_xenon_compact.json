@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "hall_thruster_xenon_compact",
+  "label": "Compact xenon Hall thruster",
+  "category": "power",
+  "mass_g": 2100,
+  "power_w": 270.0,
+  "capacity_wh": 0,
+  "bus_kind": "power",
+  "ports_provided": {},
+  "description": "Annular discharge head, excluding tank and power processing. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.055, 0.055, 0.076],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.04895, "height_m": 0.1178, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.0665], "radius_m": 0.05445, "height_m": 0.0152, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.06688], "radius_m": 0.03355, "height_m": 0.01596, "material": "copper"}
+  ]
+}

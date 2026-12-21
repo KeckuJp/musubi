@@ -84,7 +84,7 @@ detail strings (which quote values) are not copied.
 
 `sanitize_text(s)` replaces:
 
-- personal paths under `/Users/<name>/`, `/home/<name>/`, `/root/` and `C:\Users\<name>\` with `<REDACTED_PATH>`;
+- personal paths under standard macOS, Linux and Windows home directories with `<REDACTED_PATH>`;
 - IPv4, IPv6 and MAC addresses, e-mail addresses;
 - `token=` / `password:` style secrets, well-known key prefixes, PEM private-key blocks and long mixed-case
   base64-like runs (single-case hex digests are kept);

@@ -317,6 +317,7 @@ fn system_b_sigma_anomalies_under_nominal_link_produce_zero_link_tokens()
         (10_100, "air"),
         (10_200, "ground"),
         (10_300, "surface"),
+        (10_400, "space"),
     ] {
         // (1) sigma_m: None -> DEGRADED + field-missing:sigma, zero link-* tokens.
         let missing = uxv_ingest_request(
@@ -328,6 +329,10 @@ fn system_b_sigma_anomalies_under_nominal_link_produce_zero_link_tokens()
         );
         assert_eq!(call_ok(&mut node, &missing)["mark"], "DEGRADED");
         let drained = call_ok(&mut node, &json!({"op": "drain"}));
+        assert_eq!(
+            drained["items"][0]["envelope"]["observation"]["platform_domain"],
+            domain
+        );
         let mark = &drained["items"][0]["envelope"]["mark"];
         assert_eq!(mark["status"], "DEGRADED");
         assert_eq!(mark["reason_code"], "field-missing:sigma");

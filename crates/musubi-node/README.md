@@ -33,10 +33,18 @@ The response's `relayed` flag means the node queued the item for a future drain.
 `hops >= max_hops` is accepted locally and stays out of the outbound queue.
 For example, with cap 1 the first receiver can relay an item arriving at hop 0.
 The next receiver accepts it at hop 1 and stops forwarding.
-`drain` consumes queued items in causal order when the link is up. Locally
+The local WAL preserves `priority` (0–3, default 2). With the link up,
+`drain` serves P0 first and P3 last. Causal order holds within each lane.
+At capacity the oldest item in the lowest eligible lane is evicted. P0 is
+protected. If no item can yield to the arrival, the node returns
+`rejected_priority` and leaves the queue unchanged.
+
+Locally
 originated items start at hop 0. Relayed items carry the incremented count
 and any cap alongside the envelope. Pass those fields on to the next receiver.
-Python's `sync_drain_to_peer` carries them forward by default.
+Python's `sync_drain_to_peer` carries the hop fields forward. It omits priority,
+so the receiving node applies P2. To preserve a lane, supply `priority`
+explicitly on the receiving request.
 
 ## Platform measurement uncertainty
 

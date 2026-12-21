@@ -906,6 +906,7 @@ export function partDomains(slug, def = null) {
     if (count(kept)) return kept;
   }
   const k = String(slug || '');
+  if (/^(eps_mppt|space_battery|xband_|optical_isl|obc_radtol|sun_sensor|fiber_optic_gyro_space|control_moment_gyro|hall_thruster|cold_gas|cryocooler|deployable_radiator|motorized_lightband|payload_(eo|swir|mwir|xband))/.test(k)) return ['space'];
   if (/(^|_)(reaction_wheel|star_tracker|solar_panel|sband|magnetorquer|cubesat)(_|$)/.test(k)) return ['space'];
   if (/(^|_)(subsea|rov|auv|tether|depth_pressure)(_|$)/.test(k)) return ['subsurface'];
   if (/^(sonar|dvl|usbl|echosounder|hydrophone|thruster|ctd_|svp_|do_dissolved|turbidity_|acoustic_modem)/.test(k)) return ['surface', 'subsurface'];
@@ -1057,4 +1058,21 @@ export function notesHtml(notes, partLabel = (id) => id, selPart = null) {
     const on = selPart && n.part_id === selPart ? ' on' : '';
     return `<button type="button" class="note${on}" data-note="${esc(n.note_id)}" title="${esc(n.text)}"><em>t = ${noteTime(n.t_s)}s</em>${n.part_id ? `<i> · </i><b>${esc(partLabel(n.part_id))}</b>` : ''}<i> · </i><span>${esc(n.text)}</span></button>`;
   }).join('');
+}
+
+export function poseControlsHtml(system, inventory, q) {
+  const pills = Object.keys(system.configurations || {}).map(name =>
+    `<button type="button" data-pose="${esc(name)}">${esc(name)}</button>`).join('');
+  const sliders = system.joints.filter(j => j.type !== 'fixed').map(j => {
+    const k = j.joint_id, limit = j.type === 'prismatic' ? 1 : Math.PI;
+    return `<label>${esc(k)} <input type="range" data-joint="${esc(k)}" min="${esc(j.lower ?? -limit)}"
+      max="${esc(j.upper ?? limit)}" step="any" value="${esc(q[k])}"><output></output></label>`;
+  }).join('');
+  const options = inventory.components.map((p,i) =>
+    `<option value="${i}">${esc(p.instance_id)}</option>`).join('');
+  return `<div class="posePills">${pills}</div>${sliders}<output id="poseResult" aria-live="polite"></output>
+    <h3>Open HBOM · swap preview</h3><span class="poseBadge">Advisory Only · Human Sign-Off Required</span>
+    <select id="swapTarget" aria-label="Component">${options}</select>
+    <label>Replacement JSON<input id="swapPart" type="text" autocomplete="off"></label>
+    <output id="swapResult" aria-live="polite"></output>`;
 }

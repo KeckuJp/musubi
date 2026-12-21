@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "fiber_optic_gyro_space_3axis",
+  "label": "Three-axis fiber optic gyro",
+  "category": "navigation",
+  "mass_g": 480,
+  "power_w": 7.0,
+  "capacity_wh": 0,
+  "bus_kind": "spi",
+  "ports_provided": {},
+  "description": "Optical coil enclosure and angular rate electronics. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.0475, 0.0475, 0.034],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.042275, "height_m": 0.0527, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.02975], "radius_m": 0.047025, "height_m": 0.0068, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.02992], "radius_m": 0.028975, "height_m": 0.00714, "material": "copper"}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "force_torque_6axis_wrist",
+  "label": "Six-axis wrist transducer",
+  "category": "navigation",
+  "mass_g": 210,
+  "power_w": 2.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {},
+  "description": "Force and moment sensing flexure between tool flanges. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.034, 0.034, 0.0165],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.03026, "height_m": 0.025575, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.0144375], "radius_m": 0.03366, "height_m": 0.0033, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.01452], "radius_m": 0.02074, "height_m": 0.003465, "material": "copper"}
+  ]
+}

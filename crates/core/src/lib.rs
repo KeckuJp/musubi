@@ -12,6 +12,8 @@ use musubi_types::{
 };
 use sha2::{Digest, Sha256};
 
+pub mod embodied;
+
 // =====================================================================================
 // DDIL 決定論機構（net-free・in-memory）。
 // =====================================================================================
@@ -19,7 +21,7 @@ use sha2::{Digest, Sha256};
 // 3 モジュールはすべて socket/net を持たず（実搬送は別プロセスの責務）・unsafe 無し・
 // EvidenceEnvelope を変更しない（vector clock は sidecar・golden digest 不変）。
 // - `vector_clock`: per-source 論理カウンタ＋因果比較（Concurrent が ORDER_UNKNOWN の根拠）。
-// - `store_and_forward`: link 状態で滞留→復旧で因果順 drain・全件保存（no-silent-drop）。
+// - `store_and_forward`: link 状態で滞留→復旧で優先度順 drain（各レーン内は因果順）・全件保存（no-silent-drop）。
 // - `ddil`: 5 プロファイル（NOMINAL/DEGRADED/DENIED/INTERMITTENT/LIMITED）→ 挙動＋MARK 写像。
 pub mod ocean;
 pub mod ocean_summary;
@@ -354,6 +356,7 @@ fn push_platform_domain(buf: &mut Vec<u8>, domain: PlatformDomain) {
         PlatformDomain::Ground => 0x02,
         PlatformDomain::Unknown => 0x03,
         PlatformDomain::Subsurface => 0x04,
+        PlatformDomain::Space => 0x05,
     };
     buf.push(tag);
 }
@@ -367,10 +370,11 @@ fn platform_domain_tags_preserve_existing_values_and_add_subsurface() {
         PlatformDomain::Ground,
         PlatformDomain::Unknown,
         PlatformDomain::Subsurface,
+        PlatformDomain::Space,
     ] {
         push_platform_domain(&mut bytes, domain);
     }
-    assert_eq!(bytes, [0, 1, 2, 3, 4]);
+    assert_eq!(bytes, [0, 1, 2, 3, 4, 5]);
 }
 
 fn push_host_counter(buf: &mut Vec<u8>, counter: &HostStateCounter) {
