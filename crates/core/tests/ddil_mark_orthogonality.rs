@@ -18,11 +18,12 @@ use musubi_types::{
     ProfileLevel, QualityFlag, QuantityProvenance, Timestamps, VerticalDatum, VerticalProfile,
 };
 
-const ALL_UXV_DOMAINS: [PlatformDomain; 4] = [
+const ALL_UXV_DOMAINS: [PlatformDomain; 5] = [
     PlatformDomain::Air,
     PlatformDomain::Ground,
     PlatformDomain::Surface,
     PlatformDomain::Subsurface,
+    PlatformDomain::Space,
 ];
 
 fn build_uxv_envelope_with_sigma(

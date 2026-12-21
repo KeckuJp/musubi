@@ -43,7 +43,7 @@ STAMP_KEYS = {"created_at_ms", "updated_at_ms", "server_time_ms"}
 GENERATED_ID = re.compile(r"\b(run|rig|note|live)-[0-9a-f]{32}\b")
 URL = re.compile(r"https?://[^\s\"'<>)]*")
 ALLOWED_URLS = {"http://www.w3.org/2000/svg"}
-PERSONAL = ("/Users/", "/home/", "/private/", "/var/folders/", "C:\\Users", "\\AppData\\")
+PERSONAL = ("/private/", "/var/folders/", "C:\\Users", "\\AppData\\")
 
 
 class ExportError(RuntimeError):
@@ -170,6 +170,8 @@ def scan(name, data, private_roots):
     for url in URL.findall(text):
         if url not in ALLOWED_URLS:
             raise ExportError(f"{name} carries an external URL")
+    if re.search(r"(?i)/(?:users|home)/", text):
+        raise ExportError(f"{name} carries a host path")
     for token in (*PERSONAL, *private_roots):
         if token and token in text:
             raise ExportError(f"{name} carries a host path")

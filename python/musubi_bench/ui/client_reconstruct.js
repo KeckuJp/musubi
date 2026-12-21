@@ -1293,7 +1293,7 @@ const unit = (v) => { const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const pointBoxDistance = (point, [lo, hi]) => dist(point, point.map((p, i) => Math.min(hi[i], Math.max(lo[i], p))));
 
-function rayBox(origin, direction, [lo, hi], reach) {
+function rayBox(origin, direction, [lo, hi], reach, epsilon = 1e-9) {
   let near = 0, far = reach;
   for (let i = 0; i < 3; i++) {
     const o = origin[i], d = direction[i];
@@ -1307,7 +1307,7 @@ function rayBox(origin, direction, [lo, hi], reach) {
     far = Math.min(far, b);
     if (near > far) return null;
   }
-  return far > 1e-9 ? near : null;
+  return far > epsilon ? near : null;
 }
 
 function coneRays(axisIn, halfAngleDeg) {
@@ -1537,9 +1537,12 @@ function groundChecks(rig, catalog, budget, chassisDef, metrics) {
   const groundZ = bounds[0][2];
   const halfTrack = (bounds[1][1] - bounds[0][1]) / 2 * scale;
   const height = Math.max(budget.cog_xyz_m[2] - groundZ, 0.01);
-  const ssf = pyRound(halfTrack / height, 3);
-  const tipover = r1(Math.atan(halfTrack / height) * (180 / Math.PI));
-  Object.assign(metrics, { ssf, tipover_angle_deg: tipover });
+  const trackCenterY = 0.5 * (bounds[0][1] + bounds[1][1]) * scale;
+  const lateralSupportMargin = halfTrack - Math.abs(budget.cog_xyz_m[1] - trackCenterY);
+  const effectiveSsf = lateralSupportMargin / height;
+  const ssf = pyRound(effectiveSsf, 3);
+  const tipover = r1(Math.atan(effectiveSsf) * (180 / Math.PI));
+  Object.assign(metrics, { ssf, tipover_angle_deg: tipover, lateral_support_margin_m: lateralSupportMargin });
   if (tipover < TIPOVER_WARN_DEG) {
     found.push(violation('mass_cog_thrust', 'DRC_UGV_ROLLOVER_RISK', tipover < TIPOVER_ERROR_DEG ? 'error' : 'warn', null, null, 'Static rollover risk',
       `Static stability factor ${pyG(ssf)} gives a ${pyG(tipover)} deg tip-over angle (margin ${pyG(TIPOVER_WARN_DEG)} deg).`,
@@ -3447,3 +3450,266 @@ export const SAMPLE_PARAMS = [
       'FENCE_ENABLE,1', 'FENCE_ALT_MAX,30'].join('\r\n') + '\r\n',
   },
 ];
+
+// Offline snapshots of mechanism_graph.reference_systems, checked against every named pose.
+export const REFERENCE_SYSTEMS_JS = {
+  mobile_manipulator_arm_eye: {
+    schema: "musubi.system/1",
+    links: [
+      {"link_id": "cart", "instance_id": "cart", "mass_g": 2500, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.02877083333333334, 0, 0], [0, 0.04502083333333333, 0], [0, 0, 0.06441666666666668]], "primitives": [{"size_xyz_m": [0.44, 0.34, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "shoulder", "instance_id": "shoulder", "mass_g": 500, "com_xyz_m": [0.18, 0, 0], "inertia_kg_m2": [[0.0003, 0, 0], [0, 0.005549999999999999, 0], [0, 0, 0.005549999999999999]], "primitives": [{"size_xyz_m": [0.36, 0.06, 0.06], "center_xyz_m": [0.18, 0, 0]}]},
+      {"link_id": "elbow", "instance_id": "elbow", "mass_g": 550, "com_xyz_m": [0.16, 0, 0], "inertia_kg_m2": [[0.00032999999999999994, 0, 0], [0, 0.004858333333333333, 0], [0, 0, 0.004858333333333333]], "primitives": [{"size_xyz_m": [0.32, 0.06, 0.06], "center_xyz_m": [0.16, 0, 0]}]},
+      {"link_id": "wrist", "instance_id": "wrist", "mass_g": 150, "com_xyz_m": [0.05, 0, 0], "inertia_kg_m2": [[9e-05, 0, 0], [0, 0.00017, 0], [0, 0, 0.00017]], "primitives": [{"size_xyz_m": [0.1, 0.06, 0.06], "center_xyz_m": [0.05, 0, 0]}]},
+      {"link_id": "payload", "instance_id": "payload", "mass_g": 1800, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0051, 0, 0], [0, 0.0051, 0], [0, 0, 0.00432]], "primitives": [{"size_xyz_m": [0.12, 0.12, 0.14], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "pan", "instance_id": "pan", "mass_g": 100, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.00022666666666666668, 0, 0], [0, 0.00022666666666666668, 0], [0, 0, 2.6666666666666667e-05]], "primitives": [{"size_xyz_m": [0.04, 0.04, 0.16], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "camera", "instance_id": "camera", "mass_g": 100, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[4.166666666666667e-05, 0, 0], [0, 4.166666666666667e-05, 0], [0, 0, 4.166666666666667e-05]], "primitives": [{"size_xyz_m": [0.05, 0.05, 0.05], "center_xyz_m": [0.0, 0.0, 0.0]}]}
+    ],
+    joints: [
+      {"joint_id": "shoulder", "parent": "cart", "child": "shoulder", "type": "revolute", "origin_xyz_m": [0.1, 0, 0.28], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0},
+      {"joint_id": "elbow", "parent": "shoulder", "child": "elbow", "type": "revolute", "origin_xyz_m": [0.36, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0},
+      {"joint_id": "wrist", "parent": "elbow", "child": "wrist", "type": "revolute", "origin_xyz_m": [0.32, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0},
+      {"joint_id": "tool", "parent": "wrist", "child": "payload", "type": "fixed", "origin_xyz_m": [0.16, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "pan", "parent": "cart", "child": "pan", "type": "revolute", "origin_xyz_m": [-0.16, 0, 0.16], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0},
+      {"joint_id": "camera", "parent": "pan", "child": "camera", "type": "revolute", "origin_xyz_m": [0, 0, 0.12], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0}
+    ],
+    transducers: [
+      {"type": "rolling_contact", "link_id": "cart", "xyz_m": [-0.2, -0.16, -0.1]},
+      {"type": "rolling_contact", "link_id": "cart", "xyz_m": [-0.2, 0.16, -0.1]},
+      {"type": "rolling_contact", "link_id": "cart", "xyz_m": [0.2, -0.16, -0.1]},
+      {"type": "rolling_contact", "link_id": "cart", "xyz_m": [0.2, 0.16, -0.1]},
+      {"type": "joint_effort", "link_id": "shoulder", "joint_id": "shoulder"},
+      {"type": "joint_effort", "link_id": "elbow", "joint_id": "elbow"},
+      {"type": "joint_effort", "link_id": "wrist", "joint_id": "wrist"},
+      {"type": "joint_effort", "link_id": "pan", "joint_id": "pan"},
+      {"type": "joint_effort", "link_id": "camera", "joint_id": "camera"}
+    ],
+    sensors: [
+      {"sensor_id": "camera", "link_id": "camera", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]]},
+      {"sensor_id": "tool_eye", "link_id": "wrist", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]], "xyz_m": [0.08, 0, 0.04]},
+      {"sensor_id": "lidar", "link_id": "cart", "xyz_m": [0, 0, 0.15], "rays": [[1.0, 0.0, 0], [0.984807753012208, 0.17364817766693033, 0], [0.9396926207859084, 0.3420201433256687, 0], [0.8660254037844387, 0.49999999999999994, 0], [0.766044443118978, 0.6427876096865393, 0], [0.6427876096865394, 0.766044443118978, 0], [0.5000000000000001, 0.8660254037844386, 0], [0.3420201433256688, 0.9396926207859083, 0], [0.17364817766693041, 0.984807753012208, 0], [6.123233995736766e-17, 1.0, 0], [-0.1736481776669303, 0.984807753012208, 0], [-0.3420201433256685, 0.9396926207859084, 0], [-0.49999999999999983, 0.8660254037844387, 0], [-0.6427876096865394, 0.766044443118978, 0], [-0.7660444431189779, 0.6427876096865395, 0], [-0.8660254037844385, 0.5000000000000003, 0], [-0.9396926207859083, 0.3420201433256689, 0], [-0.984807753012208, 0.17364817766693028, 0], [-1.0, 1.2246467991473532e-16, 0], [-0.9848077530122081, -0.17364817766693003, 0], [-0.9396926207859084, -0.34202014332566866, 0], [-0.8660254037844386, -0.5000000000000001, 0], [-0.7660444431189783, -0.6427876096865389, 0], [-0.6427876096865395, -0.7660444431189779, 0], [-0.5000000000000004, -0.8660254037844384, 0], [-0.34202014332566855, -0.9396926207859084, 0], [-0.17364817766693033, -0.984807753012208, 0], [-1.8369701987210297e-16, -1.0, 0], [0.17364817766692997, -0.9848077530122081, 0], [0.342020143325669, -0.9396926207859083, 0], [0.49999999999999933, -0.866025403784439, 0], [0.6427876096865393, -0.7660444431189781, 0], [0.7660444431189778, -0.6427876096865396, 0], [0.8660254037844388, -0.49999999999999967, 0], [0.9396926207859084, -0.3420201433256686, 0], [0.984807753012208, -0.1736481776669304, 0]]}
+    ],
+    configurations: {"home": {"shoulder": -1.57, "elbow": -1.5, "wrist": 0, "pan": 1.0, "camera": 0}, "working": {"shoulder": -0.7, "elbow": 1.0, "wrist": 0, "pan": 0.4, "camera": 0}, "max_reach": {"shoulder": 0, "elbow": 0, "wrist": 0, "pan": 0, "camera": 0}, "recovery": {"shoulder": -1.57, "elbow": -1.5, "wrist": 0, "pan": 1.0, "camera": 0}},
+    environment_fields: [
+      {"gravity_m_s2": [0, 0, -9.80665]}
+    ],
+    internal_dof: 5,
+    harness_routes: [
+      {"route_id": "tool-power", "waypoints": [["cart", [0.0, 0.0, 0.0]], ["shoulder", [0.25, 0.04, 0]], ["wrist", [0.1, 0.04, 0]]], "available_length_m": 0.8, "min_bend_radius_m": 0.04, "resistance_ohm_per_m": 0.08, "current_a": 4, "max_drop_v": 0.2}
+    ],
+  },
+  cubesat_6u_deployable_wings: {
+    schema: "musubi.system/1",
+    links: [
+      {"link_id": "bus", "instance_id": "bus", "mass_g": 5800, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.04833333333333334, 0, 0], [0, 0.06283333333333334, 0], [0, 0, 0.024166666666666673]], "primitives": [{"size_xyz_m": [0.2, 0.1, 0.3], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left", "instance_id": "left", "mass_g": 350, "com_xyz_m": [-0.14, 0, 0], "inertia_kg_m2": [[0.00023811666666666666, 0, 0], [0, 0.0022885333333333337, 0], [0, 0, 0.002522916666666667]], "primitives": [{"size_xyz_m": [0.28, 0.09, 0.008], "center_xyz_m": [-0.14, 0, 0]}]},
+      {"link_id": "right", "instance_id": "right", "mass_g": 350, "com_xyz_m": [0.14, 0, 0], "inertia_kg_m2": [[0.00023811666666666666, 0, 0], [0, 0.0022885333333333337, 0], [0, 0, 0.002522916666666667]], "primitives": [{"size_xyz_m": [0.28, 0.09, 0.008], "center_xyz_m": [0.14, 0, 0]}]},
+      {"link_id": "tracker", "instance_id": "tracker", "mass_g": 120, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[4.5e-06, 0, 0], [0, 4.5e-06, 0], [0, 0, 4.5e-06]], "primitives": [{"size_xyz_m": [0.015, 0.015, 0.015], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "s_band", "instance_id": "s_band", "mass_g": 65, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[2.4375e-06, 0, 0], [0, 2.4375e-06, 0], [0, 0, 2.4375e-06]], "primitives": [{"size_xyz_m": [0.015, 0.015, 0.015], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "rw", "instance_id": "rw", "mass_g": 260, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[9.75e-06, 0, 0], [0, 9.75e-06, 0], [0, 0, 9.75e-06]], "primitives": [{"size_xyz_m": [0.015, 0.015, 0.015], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "mtq", "instance_id": "mtq", "mass_g": 80, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[3e-06, 0, 0], [0, 3e-06, 0], [0, 0, 3e-06]], "primitives": [{"size_xyz_m": [0.015, 0.015, 0.015], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "battery", "instance_id": "battery", "mass_g": 720, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[2.7e-05, 0, 0], [0, 2.7e-05, 0], [0, 0, 2.7e-05]], "primitives": [{"size_xyz_m": [0.015, 0.015, 0.015], "center_xyz_m": [0.0, 0.0, 0.0]}], "capacity_wh": 40}
+    ],
+    joints: [
+      {"joint_id": "left", "parent": "bus", "child": "left", "type": "revolute", "origin_xyz_m": [-0.106, 0, 0.14], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0},
+      {"joint_id": "right", "parent": "bus", "child": "right", "type": "revolute", "origin_xyz_m": [0.106, 0, 0.14], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 5.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 3.0},
+      {"joint_id": "tracker", "parent": "bus", "child": "tracker", "type": "fixed", "origin_xyz_m": [0.12, 0, 0.07], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "s_band", "parent": "bus", "child": "s_band", "type": "fixed", "origin_xyz_m": [0, 0, 0.16], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "rw", "parent": "bus", "child": "rw", "type": "fixed", "origin_xyz_m": [0, 0.01, -0.06], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "mtq", "parent": "bus", "child": "mtq", "type": "fixed", "origin_xyz_m": [0, -0.02, 0.04], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "battery", "parent": "bus", "child": "battery", "type": "fixed", "origin_xyz_m": [0, 0, -0.11], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"}
+    ],
+    transducers: [
+      {"link_id": "rw", "type": "internal_momentum"},
+      {"type": "joint_effort", "link_id": "left", "joint_id": "left"},
+      {"type": "joint_effort", "link_id": "right", "joint_id": "right"}
+    ],
+    sensors: [
+      {"sensor_id": "tracker", "link_id": "tracker", "rays": [[1, -0.03, 0.47], [1, -0.03, 0.5], [1, -0.03, 0.53], [1, 0, 0.47], [1, 0, 0.5], [1, 0, 0.53], [1, 0.03, 0.47], [1, 0.03, 0.5], [1, 0.03, 0.53]], "depends_on": ["rw"]},
+      {"sensor_id": "s_band", "link_id": "s_band", "rays": [[0, -0.03, 0.97], [0, -0.03, 1], [0, -0.03, 1.03], [0, 0, 0.97], [0, 0, 1], [0, 0, 1.03], [0, 0.03, 0.97], [0, 0.03, 1], [0, 0.03, 1.03]]}
+    ],
+    configurations: {"stowed": {"left": -1.5707963267948966, "right": 1.5707963267948966}, "deployed": {"left": 0, "right": 0}},
+    environment_fields: [
+      {"gravity_m_s2": [0.0, 0.0, 0.0]}
+    ],
+    internal_dof: 2,
+    harness_routes: [
+      {"route_id": "panel-left", "waypoints": [["bus", [-0.08, 0, 0.12]], ["left", [-0.08, 0, 0]]], "available_length_m": 0.1, "min_bend_radius_m": 0.005, "resistance_ohm_per_m": 0.05, "current_a": 1},
+      {"route_id": "panel-right", "waypoints": [["bus", [0.08, 0, 0.12]], ["right", [0.08, 0, 0]]], "available_length_m": 0.1, "min_bend_radius_m": 0.005, "resistance_ohm_per_m": 0.05, "current_a": 1}
+    ],
+  },
+};
+
+function contactMargin(points, p) {
+  if (!points.length) return null;
+  const turn = (a, b, c) => (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+  const chain = (seq) => {
+    const h = [];
+    for (const x of seq) {
+      while (h.length > 1 && turn(h.at(-2), h.at(-1), x) <= 0) h.pop();
+      h.push(x);
+    }
+    return h.slice(0, -1);
+  };
+  points.sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+  const hull = [...chain(points), ...chain(points.reverse())];
+  if (hull.length < 3) throw Error('Degenerate support');
+  let inside = true, margin = Infinity;
+  hull.forEach((a,i) => {
+    const b = hull[(i+1)%hull.length];
+    const x = b[0]-a[0], y = b[1]-a[1], u = p[0]-a[0], v = p[1]-a[1];
+    const t = Math.max(0, Math.min(1, (x*u+y*v)/(x*x+y*y)));
+    if (turn(a,b,p) < 0) inside = false;
+    margin = Math.min(margin, Math.hypot(u-t*x, v-t*y));
+  });
+  return inside ? margin : -margin;
+}
+
+export function evaluateArticulatedPoseJs(system, configOrJoints) {
+  const {links, joints, configurations = {}} = system;
+  const q = typeof configOrJoints === 'string' ? configurations[configOrJoints]
+    : configOrJoints ?? Object.values(configurations)[0] ?? {};
+  const zero = [0,0,0], identity = rotationRows(zero);
+  const plus = (a,b,k=1) => a.map((x,i) => x+k*b[i]);
+  const mv = (r,v) => r.map(row => row.reduce((s,x,i) => s+x*v[i],0));
+  const mm = (a,b) => a.map(row => b[0].map((_,i) => row.reduce((s,x,j) => s+x*b[j][i],0)));
+  const point = ([p,r],x) => plus(p,mv(r,x));
+  const direction = v => {
+    const n = Math.hypot(...v);
+    if (!n || !Number.isFinite(n)) throw Error('Invalid direction');
+    return v.map(x => x/n);
+  };
+  const ids = new Set(links.map(l => l.link_id)), children = new Set(joints.map(j => j.child));
+  const roots = [...ids].filter(id => !children.has(id));
+  if (!q || roots.length !== 1 || ids.size !== links.length || children.size !== joints.length ||
+      new Set(joints.map(j => j.joint_id)).size !== joints.length) throw Error('Invalid pose tree');
+  const poses = Object.create(null);
+  poses[roots[0]] = [zero,identity];
+  let todo = joints;
+  while (todo.length) {
+    const pending = [];
+    for (const j of todo) {
+      const parent = poses[j.parent];
+      if (!parent) { pending.push(j); continue; }
+      if (!ids.has(j.child)) throw Error('Unknown child');
+      let p = point(parent,j.origin_xyz_m), r = mm(parent[1],rotationRows(j.origin_rpy_deg || zero));
+      if (j.type !== 'fixed') {
+        const a = direction(j.axis_xyz), v = q[j.joint_id];
+        if (!isNum(v)) throw Error('Incomplete pose');
+        if (j.type === 'prismatic') p = plus(p,mv(r,a),v);
+        else if (['revolute','continuous'].includes(j.type)) {
+          const c = Math.cos(v), s = Math.sin(v);
+          r = mm(r,identity.map((row,i) => row.map((x,k) =>
+            c*x+(1-c)*a[i]*a[k]+s*cross(a,identity[k])[i])));
+        } else throw Error('Unsupported joint');
+      }
+      poses[j.child] = [p,r];
+    }
+    if (pending.length === todo.length) throw Error('Disconnected pose tree');
+    todo = pending;
+  }
+  let mass = 0, first = zero;
+  const boxes = [], geometry = [];
+  for (const l of links) {
+    const pose = poses[l.link_id], m = l.mass_g/1000;
+    if (!isNum(m) || m < 0) throw Error('Invalid mass');
+    mass += m;
+    first = plus(first,point(pose,l.com_xyz_m),m);
+    for (const b of l.primitives || []) {
+      const center = point(pose,b.center_xyz_m), r = mm(pose[1],rotationRows(b.rpy_deg || zero));
+      const h = mv(r.map(row => row.map(Math.abs)),b.size_xyz_m);
+      boxes.push([l.link_id,[plus(center,h,-0.5),plus(center,h,0.5)]]);
+      geometry.push({link_id:l.link_id, corners:Array.from({length:8},(_,mask) =>
+        plus(center,mv(r,b.size_xyz_m.map((x,i) => x*(mask & (1<<i) ? 0.5 : -0.5)))))});
+    }
+  }
+  if (!(mass > 0)) throw Error('Missing mass');
+  const com = first.map(x => x/mass);
+  const contacts = (system.transducers || []).filter(c =>
+    ['rolling_contact','intermittent_contact'].includes(c.type) && c.active !== false)
+    .map(c => point(poses[c.link_id],c.xyz_m));
+  const rays = [];
+  const visibility = (system.sensors || []).map(sensor => {
+    const pose = poses[sensor.link_id], p = point(pose,sensor.xyz_m || zero);
+    const blockers = new Set(), directions = sensor.rays || [sensor.direction_xyz];
+    if (!directions.length) throw Error('Missing sightlines');
+    let hits = 0;
+    for (const v of directions) {
+      const d = mv(pose[1],direction(v));
+      let nearest = Infinity;
+      for (const [key,box] of boxes) {
+        if (key === sensor.link_id) continue;
+        const t = rayBox(p,d,box,Infinity,0);
+        if (t !== null) { blockers.add(key); nearest = Math.min(nearest,t); }
+      }
+      const blocked = nearest !== Infinity;
+      if (blocked) hits++;
+      rays.push({start:p,end:plus(p,d,blocked ? nearest : 0.6),blocked});
+    }
+    return {sensor_id:sensor.sensor_id,position_m:p,occlusion_fraction:hits/directions.length,
+      blockers:[...blockers].sort()};
+  });
+  const segments = joints.map(j => [poses[j.parent][0],poses[j.child][0]]);
+  return {poses,segments,com_xyz_m:com,support_margin_m:contactMargin(contacts,com),visibility,geometry,rays};
+}
+
+function inventorySummary(components) {
+  for (const p of components) {
+    if (typeof p.instance_id !== 'string' || !p.instance_id ||
+        (p.depends_on != null && (!Array.isArray(p.depends_on) || new Set(p.depends_on).size !== p.depends_on.length))) {
+      throw Error('Invalid component');
+    }
+    for (const key of ['lead_days','mass_g','cost']) {
+      if (p[key] != null && (!isNum(p[key]) || p[key] < 0)) throw Error('Invalid '+key);
+    }
+  }
+  const parts = new Map(components.map(p => [p.instance_id,p]));
+  if (parts.size !== components.length || parts.has(undefined)) throw Error('Invalid inventory');
+  const edges = new Map(components.map(p => [p.instance_id,new Set(p.depends_on || [])]));
+  for (const p of components) if (p.parent_instance != null) edges.get(p.parent_instance).add(p.instance_id);
+  const roots = new Set(parts.keys()), active = new Set(), memo = new Map();
+  for (const children of edges.values()) for (const id of children) roots.delete(id);
+  function visit(id) {
+    if (active.has(id) || !parts.has(id)) throw Error('Invalid component graph');
+    if (memo.has(id)) return memo.get(id);
+    active.add(id);
+    const descendants = new Set();
+    let days = 0;
+    for (const child of edges.get(id)) {
+      const result = visit(child);
+      days = Math.max(days,result.days);
+      descendants.add(child);
+      for (const sub of result.descendants) descendants.add(sub);
+    }
+    active.delete(id);
+    const status = {descendants,days:days+(parts.get(id).lead_days ?? 0)};
+    memo.set(id,status);
+    return status;
+  }
+  for (const id of parts.keys()) visit(id);
+  const suppliers = new Map();
+  for (const branch of roots.size === 1 ? edges.get([...roots][0]) : roots) {
+    for (const id of visit(branch).descendants) {
+      const supplier = parts.get(id).supplier;
+      if (!supplier) continue;
+      if (!suppliers.has(supplier)) suppliers.set(supplier,new Set());
+      suppliers.get(supplier).add(branch);
+    }
+  }
+  const known = key => components.every(p => isNum(p[key]) && p[key] >= 0);
+  const total = key => known(key) ? components.reduce((n,p) => n+p[key],0) : null;
+  const cost = total('cost');
+  return {mass_g:total('mass_g'),cost,
+    cost_share_pct:Object.fromEntries(components.map(p => [p.instance_id,cost ? 100*p.cost/cost : null])),
+    subtier_spof:[...suppliers].filter(([,branches]) => branches.size > 1).map(([s]) => s).sort(),
+    lead_days:known('lead_days') ? Math.max(...[...roots].map(id => visit(id).days)) : null};
+}
+
+export function previewHbomSwapJs(hbom, instanceId, replacementPart) {
+  if (!hbom.components.some(p => p.instance_id === instanceId)) throw Error('Unknown instance');
+  const before = inventorySummary(hbom.components);
+  const after = inventorySummary(hbom.components.map(p => p.instance_id === instanceId ?
+    {...p,...replacementPart,instance_id:instanceId} : p));
+  const change = key => before[key] == null || after[key] == null ? null : after[key]-before[key];
+  return {before,after,delta_mass_g:change('mass_g'),delta_lead_days:change('lead_days'),
+    advisory_only:true,legal_determination:false,human_compliance_signoff_required:true};
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "harmonic_servo_brake_joint",
+  "label": "Strain wave servo joint",
+  "category": "avionics",
+  "mass_g": 1260,
+  "power_w": 115.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {},
+  "description": "Harmonic gearing and normally engaged holding brake. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.051, 0.051, 0.054],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.04539, "height_m": 0.0837, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.04725], "radius_m": 0.05049, "height_m": 0.0108, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.04752], "radius_m": 0.03111, "height_m": 0.01134, "material": "copper"}
+  ],
+  "max_torque_nm": 65
+}

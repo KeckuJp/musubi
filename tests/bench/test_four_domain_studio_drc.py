@@ -365,7 +365,8 @@ class CatalogExplorerUi(unittest.TestCase):
             "octocopter_heavy", "quadrotor", "tailsitter_vtol", "vtol",
         ])
         self.assertEqual(o["ground"]["chassis"], [
-            "ugv", "ugv_ackermann", "ugv_amr_warehouse", "ugv_quadruped", "ugv_tracked",
+            "humanoid_biped_torso", "ugv", "ugv_ackermann", "ugv_amr_warehouse",
+            "ugv_mobile_manipulator", "ugv_quadruped", "ugv_tracked",
         ])
         self.assertEqual(o["surface"]["chassis"], ["usv", "usv_monohull", "usv_rib_harbor"])
         self.assertEqual(o["subsurface"]["chassis"], ["auv_torpedo", "rov", "rov_heavy_6dof"])

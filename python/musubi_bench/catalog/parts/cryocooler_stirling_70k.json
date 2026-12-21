@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "cryocooler_stirling_70k",
+  "label": "70 K Stirling cooler",
+  "category": "power",
+  "mass_g": 1450,
+  "power_w": 52.0,
+  "capacity_wh": 0,
+  "bus_kind": "power",
+  "ports_provided": {},
+  "description": "Compressor and cold finger for cooled infrared detectors. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.046, 0.046, 0.095],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.04094, "height_m": 0.14725, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.083125], "radius_m": 0.04554, "height_m": 0.019, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.0836], "radius_m": 0.02806, "height_m": 0.01995, "material": "copper"}
+  ]
+}

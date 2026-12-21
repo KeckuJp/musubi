@@ -62,6 +62,8 @@ pub enum PlatformDomain {
     Ground,
     /// Underwater, explicitly declared by the adapter.
     Subsurface,
+    /// Spacecraft with an explicitly declared domain.
+    Space,
     /// Domain not declared by the adapter.
     #[default]
     Unknown,

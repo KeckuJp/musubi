@@ -34,10 +34,15 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 
 ## Tools
 
-The server lists 25 tools.
+The server lists 30 tools.
 
 | Tool | Inputs and result |
 |---|---|
+| `musubi_evaluate_system_drc` | Supply `system_json` and optional `transition_steps` (interior samples per consecutive pair). Joint angles are radians. A sampled clear result requires human review. |
+| `musubi_evaluate_system_assembly` | Supply `assembly_json` and optional `events_json`, `state_json`, `evidence_json`. Returns the final snapshot, event receipts, compiled system, DRC, RNEA and evidence maturity. |
+| `musubi_evaluate_inverse_dynamics` | Supply `system_json` and `duty_profile_json`, optionally `state_json` and `sim_samples_json`. Returns `rnea`, `mission_erc` and optional `external_simulation`. Offline, human review required. |
+| `musubi_evaluate_hbom_swap` | Supply `system_json`, `hbom_json`, `instance_id`, `replacement_json` and `mission_json`. Returns advisory supply and physical differences, affected calibrations and qualification gaps. Local vault paths are unavailable over MCP. |
+| `musubi_import_c2a_tlm` | Supply `text` containing CSV or a JSON field list for one telemetry payload with name, type, byte offset (offset), unit, scale and bias. Returns Atlas and binary profiles with synthetic self-test details. |
 | `musubi_list_capabilities` | Lists Tier-1 adapters, profile formats, node and adapter kit paths, the declarative profile count and the atlas and synthesizer module paths. |
 | `musubi_node_health` | Reads health from a running node. Supply a checkout-local `unix` socket (default `musubi-node.sock`), or a TCP `port` and optional loopback `host`. |
 | `musubi_node_stats` | Reads counters from the same endpoint choices. |
@@ -98,3 +103,61 @@ These are lab self-attested results, not field acceptance.
 The MCP transport is local stdio using protocol version `2024-11-05`. Node access requires an already-running local service and exposes only health and stats. Device command transmission and arbitrary shell execution have no tool entry points. Unix socket directories must be owned by the launching user or root and disallow group and other writes. Use a trusted node endpoint and checkout, including its scripts, Rust dependencies and build configuration.
 
 Scaffolding writes new files. The optional conformance run requires the pinned Rust toolchain and cached dependencies, and Cargo may write build outputs. The scan reads the selected source without compiling it. To exercise a generated adapter's own conformance tests, review its code and use the returned next-step command. A lexical scan can miss indirect behaviour. The atlas reads profile packs from the installed package. It also reads checkout `scripts/*.py` file names and docstrings and `tests/**/*.py` text as plain text; it never imports or runs them. The profile digest supports change detection against a known digest. Origin authentication requires separate evidence.
+
+### Inverse dynamics and cycle budgets
+
+Pass each document as a JSON string. Declare gravity in `environment_fields`, including explicit zero for free fall.
+The optional state accepts `q`, `dq`, `ddq` maps in radians or metres and their SI derivatives.
+Omitting `q` selects the first configuration. Missing entries in supplied maps are zero.
+Base motion uses `base_linear_accel_m_s2`, `base_angular_vel_rad_s` and `base_angular_accel_rad_s2`.
+`tip_wrenches` maps link IDs to world-axis `force_xyz_n` and `torque_xyz_nm` applied at link origins.
+The base wrench acts on the tree. Set `max_base_reaction_torque_nm` on the system for a norm limit.
+
+Example duty profile for one orbit
+
+```json
+{"orbit_period_s":5400,"sunlight_fraction":0.62,"solar_power_w":90,
+ "battery_wh":80,"max_dod":0.35,"base_power_w":18,"radiator_capacity_w":45,
+ "loads":[{"power_w":430,"heat_w":310,"duty":0.04,"data_mbps":500}],
+ "pass_duration_s":420,"downlink_mbps":150,"recorder_capacity_gb":16}
+```
+
+Use `cycle_s` for periodic work. The base load defaults to summed link power. Supply a separate base value when duty loads are already included in the links. Duty is uniform across eclipse. Recorder peak assumes all data arrive before one pass.
+Saved comparison rows require increasing `t_s`, complete `q`, `dq`, `ddq`, `sim_joint_torques` maps and `sim_com_xyz_m` in the same frame. Prismatic efforts are in newtons. MATCH uses an absolute tolerance of 1e-6 for each SI residual. This comparison assumes a stationary base and no external loads. It does not launch a simulator or establish hardware qualification.
+
+### Offline assembly replay
+
+Build the starting snapshot in Python and pass `json.dumps(snapshot)` as `assembly_json`.
+The snapshot records configuration order explicitly so sorting JSON keys preserves transitions.
+
+```python
+from musubi_bench.system_assembly import (
+    client_target_cubesat, create_assembly, cross_morphology_archetypes,
+)
+
+snapshot = create_assembly({
+    "host": cross_morphology_archetypes()["orbital_servicing_osam_sat"],
+    "target": client_target_cubesat(),
+}, root_member="host")
+```
+
+Pass this array as a JSON string in `events_json` to simulate capture.
+
+```json
+[{"operation":"dock","attachment_id":"port","parent_member":"host","parent_link":"left_gripper","child_member":"target","child_link":"cube","origin_xyz_m":[0.16,0,0.2],"origin_rpy_deg":[0,0,0],"latch_mode":"capture_grapple"}]
+```
+
+Reuse the returned `assembly` with `[{"operation":"separate","attachment_id":"port"}]` to detach.
+The child link must be its tree root. The anchor selects the connected component.
+Detached members stay in the snapshot. Each event records the previous generation and
+affected sensor IDs. Consumers must enforce revocation locally. No device receives a command.
+Use qualified IDs in `state_json`, for example `{"ddq":{"host::left_shoulder":1}}`.
+The solver assumes rigid latches and prescribed base motion. Fluid and tether forces require explicit loads.
+
+Nonempty evidence must identify the final `assembly_digest`. The tool derives schema, pose
+and F2 checks and reads `analytical_budget` (true values for `mass`, `power`, `inertia`)
+and the F3 comparison report in `external_simulation`. Automated screening ends at M4.
+M5 and M6 record supplied `hardware_bench` (SHA-256 `report_digest`, timezone-aware
+`timestamp`) and `field_trial.sealed_log_digest`. Their presence cannot authenticate a measurement.
+Only a trusted Python host can provide a signature and authority verifier for acceptance,
+legal review, export review and release GO. MCP has no such verifier and cannot grant M7 or M8.

@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "eps_mppt_pcd_6u",
+  "label": "6U MPPT power conditioner",
+  "category": "power",
+  "mass_g": 260,
+  "power_w": 2.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {"power": 6},
+  "description": "Solar tracking converters and switched power distribution board. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.049, 0.046, 0.014],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.00504], "size_m": [0.09506, 0.08924, 0.01736]},
+    {"op": "box", "material": "pcb", "pos_m": [0.0, 0.0, 0.00504], "size_m": [0.09163, 0.08602, 0.0028]},
+    {"op": "box", "material": "alu", "pos_m": [0.02156, 0.0, 0.00994], "size_m": [0.03724, 0.0713, 0.00672]},
+    {"op": "box", "material": "copper", "pos_m": [-0.02156, 0.0, 0.00994], "size_m": [0.03724, 0.0713, 0.00672]}
+  ]
+}

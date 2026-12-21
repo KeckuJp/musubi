@@ -633,3 +633,15 @@ pre.brief { margin: 6px 0 0; max-height: 230px; overflow: auto; padding: 10px 11
 .cxspec { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; padding: 2px 8px 7px; font-size: 10.5px; }
 .cxspec dt { color: var(--faint); }
 .cxspec dd { margin: 0; font-family: var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+
+#poseCheck { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; font-size: 12px; }
+#poseCheck summary { cursor: pointer; font-weight: 600; color: #d5e7f4; }
+#poseCheck select, #swapPart { width: 100%; min-width: 0; padding: 6px; margin: 8px 0; background: #13202d; color: #e3edf6; border: 1px solid var(--line); border-radius: 5px; }
+.posePills { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.posePills button, .poseBadge { border: 1px solid #35576b; padding: 4px 7px; border-radius: 14px; color: #9fe4f5; font-size: 11px; }
+.posePills button[aria-pressed=true] { background: #a3e2f1; color: #0d1d2c; }
+#poseCheck label { display: flex; gap: 6px; align-items: center; margin: 4px 0; overflow-wrap: anywhere; }
+#poseCheck input[type=range] { flex: 1; min-width: 55px; accent-color: #81d6ed; }
+#poseCheck output { display: block; white-space: pre-line; line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#poseCheck output[data-alert=true], .poseBadge { color: #ffc27c; }
+.poseBadge { display: inline-block; border-color: #735531; }

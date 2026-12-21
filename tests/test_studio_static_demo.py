@@ -44,7 +44,7 @@ MARKERS = (f'\n  <meta http-equiv="Content-Security-Policy" content="{CSP}">'
 NOTICE = ("Static browser demo: bundled runs are synthetic; dropped .params / .param backups and flight logs "
           "are analysed 100% locally in browser memory with no upload (egress=0).")
 ALLOWED_URLS = {"http://www.w3.org/2000/svg"}
-HOST_PATHS = ("/Users/", "/home/", "/private/", "/var/folders/", "C:\\Users", "\\AppData\\")
+HOST_PATHS = ("/private/", "/var/folders/", "C:\\Users", "\\AppData\\")
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
@@ -168,6 +168,7 @@ class StaticDemoExport(unittest.TestCase):
         for name, data in self.site.items():
             text = data.decode("utf-8")
             self.assertLessEqual(set(re.findall(r"https?://[^\s\"'<>)]*", text)), ALLOWED_URLS, name)
+            self.assertNotRegex(text, r"(?i)/(?:users|home)/", name)
             for token in (*HOST_PATHS, *temp_roots):
                 self.assertNotIn(token, text, name)
             self.assertIsNone(re.search(r"\b(run|rig|note|live)-[0-9a-f]{32}\b", text), name)

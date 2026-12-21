@@ -381,9 +381,12 @@ def ground_checks(rig, definitions, budget, chassis_def, metrics):
     ground_z = bounds[0][2]
     half_track = (bounds[1][1] - bounds[0][1]) / 2. * scale
     height = max(budget["cog_xyz_m"][2] - ground_z, .01)
-    ssf = round(half_track / height, 3) + 0.
-    tipover = r1(math.atan(half_track / height) * (180. / math.pi))
-    metrics.update(ssf=ssf, tipover_angle_deg=tipover)
+    track_center_y = .5 * (bounds[0][1] + bounds[1][1]) * scale
+    lateral_support_margin_m = half_track - abs(budget["cog_xyz_m"][1] - track_center_y)
+    effective_ssf = lateral_support_margin_m / height
+    ssf = round(effective_ssf, 3) + 0.
+    tipover = r1(math.atan(effective_ssf) * (180. / math.pi))
+    metrics.update(ssf=ssf, tipover_angle_deg=tipover, lateral_support_margin_m=lateral_support_margin_m)
     if tipover < TIPOVER_WARN_DEG:
         found.append(violation("mass_cog_thrust", "DRC_UGV_ROLLOVER_RISK",
                                "error" if tipover < TIPOVER_ERROR_DEG else "warn", None, None,

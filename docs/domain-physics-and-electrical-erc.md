@@ -101,8 +101,10 @@ Surfaced mast parts (GNSS, satcom) are flagged only when they carry an explicit 
 
 - `half_track_m` is half the chassis `bounds_m` Y span, scaled by the rig span.
 - `cog_height_m` is the CoG height above the chassis contact plane `bounds_m[0][2]`, with a floor of 10 mm.
-- `ssf = half_track_m / cog_height_m`, rounded to 3 decimal places.
-- `tipover_angle_deg = atan(ssf)`, converted to degrees.
+- `track_center_y` is the scaled midpoint of the chassis Y bounds.
+- `lateral_support_margin_m = half_track_m - abs(cog_y - track_center_y)`. Zero or less means the CoG reaches or crosses a lateral support edge.
+- `ssf = lateral_support_margin_m / cog_height_m`, rounded to 3 decimal places for display.
+- `tipover_angle_deg = atan(unrounded_ssf)`, converted to degrees.
 
 A tip-over angle below 26° raises `DRC_UGV_ROLLOVER_RISK` as a warning; below 20° it is an error.
 

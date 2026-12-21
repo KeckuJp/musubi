@@ -409,7 +409,7 @@ fn cot_type(domain: PlatformDomain) -> String {
         PlatformDomain::Air => "A",
         PlatformDomain::Surface => "S",
         PlatformDomain::Ground => "G",
-        PlatformDomain::Unknown | PlatformDomain::Subsurface => "X",
+        PlatformDomain::Unknown | PlatformDomain::Subsurface | PlatformDomain::Space => "X",
     };
     format!("a-u-{dimension}")
 }
@@ -489,6 +489,9 @@ impl NorthboundPublisher for CotPublisher {
                 return Err(err("unsupported vertical profile in CoT position output"));
             }
         };
+        if ps.platform_domain == PlatformDomain::Space {
+            return Err(err("space domain has no qualified CoT mapping"));
+        }
         if ps.platform_domain == PlatformDomain::Subsurface {
             return Err(err("subsurface domain has no qualified CoT mapping"));
         }
@@ -710,7 +713,7 @@ fn app6b_battle_dimension(domain: PlatformDomain) -> char {
         PlatformDomain::Ground => 'G',
         PlatformDomain::Unknown => '-',
         // Publisher rejects this unqualified symbol mapping before formatting.
-        PlatformDomain::Subsurface => '-',
+        PlatformDomain::Subsurface | PlatformDomain::Space => '-',
     }
 }
 
@@ -787,6 +790,9 @@ impl NorthboundPublisher for NvgPublisher {
                 return Err(err("unsupported vertical profile in NVG position output"));
             }
         };
+        if ps.platform_domain == PlatformDomain::Space {
+            return Err(err("space domain has no qualified NVG mapping"));
+        }
         if ps.platform_domain == PlatformDomain::Subsurface {
             return Err(err("subsurface domain has no qualified NVG mapping"));
         }
@@ -1375,7 +1381,7 @@ mod cot {
                 PlatformDomain::Surface => "a-u-S",
                 PlatformDomain::Ground => "a-u-G",
                 PlatformDomain::Unknown => "a-u-X",
-                PlatformDomain::Subsurface => {
+                PlatformDomain::Subsurface | PlatformDomain::Space => {
                     unreachable!("unqualified export is tested separately")
                 }
             }
@@ -1792,7 +1798,7 @@ mod nvg {
                 PlatformDomain::Surface => "app6b:SUSP------*****",
                 PlatformDomain::Ground => "app6b:SUGP------*****",
                 PlatformDomain::Unknown => "app6b:SU-P------*****",
-                PlatformDomain::Subsurface => {
+                PlatformDomain::Subsurface | PlatformDomain::Space => {
                     unreachable!("unqualified export is tested separately")
                 }
             }

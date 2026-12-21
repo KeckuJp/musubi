@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "payload_eo_multispectral_pushbroom",
+  "label": "Multispectral pushbroom EO",
+  "category": "perception",
+  "mass_g": 3500,
+  "power_w": 32.0,
+  "capacity_wh": 0,
+  "bus_kind": "eth",
+  "ports_provided": {},
+  "description": "Visible and near infrared line imager with slit optics. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.0925, 0.085, 0.14],
+  "requires_wiring": true,
+  "sensor_volume": {"kind": "downward_beam", "default_fov_deg": 12, "default_range_m": 500000},
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.0504], "size_m": [0.17945, 0.1649, 0.1736]},
+    {"op": "cyl", "pos_m": [0, 0, 0.0756], "radius_m": 0.06715, "height_m": 0.084, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.1274], "radius_m": 0.05355, "height_m": 0.0196, "material": "glass"}
+  ]
+}

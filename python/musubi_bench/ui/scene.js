@@ -598,10 +598,46 @@ export class Stage {
     this.R.upload(this.dyn.sprites, S, true);
   }
 
+  setArticulatedPose(pose) {
+    this.articulated = pose;
+    if (!pose) return;
+    const lines = new LineBatch(), faces = new FillBatch();
+    const blockers = new Set(pose.visibility.flatMap(v => v.blockers));
+    const points = Object.values(pose.poses).map(([p]) => p);
+    for (const [a,b] of pose.segments) {
+      if (dist(a,b) > 1e-9) lines.seg(a,b,[0.82,0.91,1,0.85],undefined,2);
+    }
+    for (const {link_id, corners} of pose.geometry) {
+      points.push(...corners);
+      const color = blockers.has(link_id) ? [1,0.55,0.2] : [0.35,0.82,0.97];
+      for (const bit of [1,2,4]) corners.forEach((p,i) => {
+        if (!(i & bit)) lines.seg(p,corners[i|bit],A(color,0.95));
+      });
+      for (const [i,j,k,l] of [[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]) {
+        faces.quad(corners[i],corners[j],corners[k],corners[l],A(color,0.23));
+      }
+    }
+    for (const {start,end,blocked} of pose.rays) {
+      if (dist(start,end) < 1e-9) continue;
+      const c = blocked ? [1,0.26,0.18,1] : [0.3,1,0.74,0.42];
+      lines.seg(start,end,c,c,blocked ? 2.5 : 1);
+    }
+    const extent = Math.max(0.01,...points.map(p => Math.hypot(...p)));
+    this.poseScale = this.span * 0.76 / extent;
+    this.R.upload(this.dyn.lines2,lines,true);
+    this.R.upload(this.dyn.fills,faces,true);
+  }
+
   // ---------------- draw ----------------
   // opts: { inspect: Inspect Rig mode, hover: picked {type,id} under the pointer }
   draw(layers, sel, opts = {}) {
     const R = this.R, f = this.f, time = this.ctx.time;
+    if (this.articulated) {
+      const model = mul(this.realModel,scaling(this.poseScale));
+      R.drawFill(this.dyn.fills,{model});
+      R.drawLines(this.dyn.lines2,{model,noDepth:true});
+      return;
+    }
     const strikePulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 2.2);
     const vs = this.vs;
     // trajectories (behind vehicles visually but depth-tested)
@@ -789,6 +825,7 @@ export class Stage {
 
   // ---------------- picking ----------------
   pick(ray, sx, sy, project) {
+    if (this.articulated) return null;
     let best = null, bd = 18;
     for (const p of this.pins || []) {
       const s = project(p.head);

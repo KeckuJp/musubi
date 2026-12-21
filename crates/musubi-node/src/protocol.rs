@@ -129,6 +129,7 @@ impl Observation {
             "ground" => PlatformDomain::Ground,
             "surface" => PlatformDomain::Surface,
             "subsurface" => PlatformDomain::Subsurface,
+            "space" => PlatformDomain::Space,
             "unknown" => PlatformDomain::Unknown,
             _ => return Err(invalid("invalid platform_domain")),
         };
@@ -274,13 +275,40 @@ fn digest(e: &EvidenceEnvelope) -> io::Result<String> {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RelayOptions {
+    #[serde(default)]
+    priority: Lane,
     relay: Option<bool>,
     hops: Option<u32>,
     max_hops: Option<u32>,
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(try_from = "u8", into = "u8")]
+pub(crate) struct Lane(pub u8);
+impl Default for Lane {
+    fn default() -> Self {
+        Self(2)
+    }
+}
+impl TryFrom<u8> for Lane {
+    type Error = &'static str;
+    fn try_from(v: u8) -> Result<Self, Self::Error> {
+        if v <= 3 {
+            Ok(Self(v))
+        } else {
+            Err("priority outside 0..3")
+        }
+    }
+}
+impl From<Lane> for u8 {
+    fn from(v: Lane) -> Self {
+        v.0
+    }
+}
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub(crate) struct Route {
+    #[serde(default)]
+    pub priority: Lane,
     pub hops: u32,
     pub max_hops: Option<u32>,
 }
@@ -290,6 +318,7 @@ impl RelayOptions {
         let hops = self.hops.unwrap_or(0);
         (self.relay.unwrap_or(default_relay) && self.max_hops.is_none_or(|cap| hops < cap)).then(
             || Route {
+                priority: self.priority,
                 hops: hops.saturating_add(1),
                 max_hops: self.max_hops,
             },
@@ -321,6 +350,8 @@ enum Request {
         options: RelayOptions,
     },
     IngestProfile {
+        #[serde(default)]
+        priority: Lane,
         #[serde(with = "ProfileWire")]
         profile: VerticalProfile,
         vc: Option<Clock>,
@@ -344,6 +375,8 @@ enum Request {
         received_at_ms: i64,
     },
     Ingest {
+        #[serde(default)]
+        priority: Lane,
         #[serde(flatten)]
         observation: Observation,
         vc: Option<Clock>,
@@ -457,6 +490,7 @@ impl NodeState {
             Request::Drain => self.store.drain(),
             Request::IngestProfile {
                 mut profile,
+                priority,
                 vc,
                 source,
                 received_at_ms,
@@ -475,7 +509,10 @@ impl NodeState {
                     StoredEnvelope::Profile(envelope),
                     &core,
                     &vc.unwrap_or_else(|| self.next_clock()),
-                    Some(Route::default()),
+                    Some(Route {
+                        priority,
+                        ..Route::default()
+                    }),
                     now,
                 )
             }
@@ -517,7 +554,11 @@ impl NodeState {
                     now,
                 )
             }
-            Request::Ingest { observation, vc } => self.ingest(observation, vc, now),
+            Request::Ingest {
+                observation,
+                vc,
+                priority,
+            } => self.ingest(observation, vc, now, priority),
         }
     }
 
@@ -540,6 +581,7 @@ impl NodeState {
         observation: Observation,
         vc: Option<Clock>,
         now: i64,
+        priority: Lane,
     ) -> io::Result<Value> {
         let vc = vc.unwrap_or_else(|| self.next_clock());
         let core = PlatformNormalizer
@@ -554,7 +596,10 @@ impl NodeState {
             StoredEnvelope::Platform(envelope),
             &core,
             &vc,
-            Some(Route::default()),
+            Some(Route {
+                priority,
+                ..Route::default()
+            }),
             now,
         )
     }
@@ -607,7 +652,7 @@ impl NodeState {
             key,
             &digest,
         )?;
-        let accepted = outcome != "rejected_duplicate";
+        let accepted = !outcome.starts_with("rejected_");
         let mut result =
             json!({"ok":accepted,"outcome":outcome,"content_digest":digest,"mark":mark,"vc":vc});
         if accepted {

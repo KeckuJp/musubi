@@ -6,7 +6,7 @@
 // entirely (body[data-render-idle="1"]) and nothing is drawn.
 
 import { api, STATIC_DEMO_NOTICE } from './api.js';
-import { SAMPLE_PARAMS, PRESET_DOMAINS } from './client_reconstruct.js';
+import { SAMPLE_PARAMS, PRESET_DOMAINS, REFERENCE_SYSTEMS_JS, evaluateArticulatedPoseJs, previewHbomSwapJs } from './client_reconstruct.js';
 import { Renderer } from './gl.js';
 import { Stage, statusAt, SEV } from './scene.js';
 import { OrbitCamera } from './camera.js';
@@ -14,7 +14,7 @@ import { Labels } from './labels.js';
 import { Timeline } from './timeline.js';
 import { count, clamp, add, scale, xformPoint, smoothstep } from './m3.js';
 import {
-  esc, rich, ICON, iconFor, chassisLabel, VERDICT, STATUS_LABEL, humanKind, fmt, vec, shortTag, detailHtml, comparisonView, clip,
+  poseControlsHtml, esc, rich, ICON, iconFor, chassisLabel, VERDICT, STATUS_LABEL, humanKind, fmt, vec, shortTag, detailHtml, comparisonView, clip,
   iterationHtml, notesHtml, budgetView, preArmView, EXPORTS, isStaticRun, drcView, qgcDiffView, revDiffView, benchSheetView,
   signoffView, reviewBarHtml, drcPanelHtml, signoffPanelHtml, benchModalHtml, revTag, revChangeText,
   catalogExplorerHtml, domainBadge, coneName,
@@ -156,6 +156,98 @@ function catalogKey(rig) {
 }
 
 // ---------------- state ----------------
+// Keep the run, inventory and sign-off state immutable during exploration.
+const posePanel = $('poseCheck');
+let priorMode = null, poseSource;
+function mountPose(run) {
+  const actual = [run?.system,run?.rig?.system].find(s => s?.joints?.length);
+  const systems = actual ? {run:actual,...REFERENCE_SYSTEMS_JS} : REFERENCE_SYSTEMS_JS;
+  const picker = $('poseSystem');
+  picker.replaceChildren(...Object.keys(systems).map(k => new Option(k === 'run' ? 'Current rig' : k.replaceAll('_',' '), k)));
+  const body = $('poseControls');
+  function refresh() {
+    stage?.setArticulatedPose(null);
+    S.epoch++;
+    invalidate();
+    if (!posePanel.open || !run) {
+      body.replaceChildren();
+      if (priorMode && run) setMode(priorMode);
+      priorMode = null;
+      return;
+    }
+    if (!priorMode) priorMode = S.mode;
+    S.focusPart = null;
+    setMode('inspect');
+    const system = systems[picker.value];
+    const inventory = picker.value === 'run' && (run.hbom || run.rig?.hbom || system.hbom);
+    const sample = picker.value !== 'run';
+    const hbom = inventory || {components:system.links.map((l,i) => ({
+      instance_id:l.instance_id, mass_g:l.mass_g, ...(sample ? {cost:100+i*10, lead_days:i+1} : {}),
+      depends_on:system.joints.filter(j => j.parent === l.link_id)
+        .map(j => system.links.find(c => c.link_id === j.child).instance_id),
+    }))};
+    let q = {...(Object.values(system.configurations || {})[0] ||
+      Object.fromEntries(system.joints.filter(j => j.type !== 'fixed').map(j => [j.joint_id,0])))};
+    body.innerHTML = poseControlsHtml(system,hbom,q);
+    const sliders = body.querySelectorAll('[data-joint]'), pills = body.querySelectorAll('[data-pose]');
+    function draw(name) {
+      for (const pill of pills) pill.setAttribute('aria-pressed',String(pill.dataset.pose === name));
+      for (const slider of sliders) {
+        slider.value = q[slider.dataset.joint];
+        const unit = system.joints.find(j => j.joint_id === slider.dataset.joint).type === 'prismatic' ? 'm' : 'rad';
+        slider.nextElementSibling.textContent = Number(slider.value).toFixed(2)+' '+unit;
+      }
+      const out = $('poseResult');
+      try {
+        const result = evaluateArticulatedPoseJs(system,q);
+        stage?.setArticulatedPose(result);
+        const margin = result.support_margin_m;
+        const hits = result.visibility.filter(v => v.occlusion_fraction > 0);
+        out.dataset.alert = String(margin < 0 || hits.length > 0);
+        out.textContent = 'Support margin · '+(margin == null ? 'N/A' : margin.toFixed(3)+' m')+
+          (hits.length ? '\nDRC_DYNAMIC_SELF_OCCLUSION\n'+hits.map(v =>
+            v.sensor_id+' '+(100*v.occlusion_fraction).toFixed(1)+'% · '+v.blockers.join(', ')).join('\n') : '');
+      } catch (error) {
+        stage?.setArticulatedPose(null);
+        out.textContent = error.message;
+      }
+      invalidate();
+    }
+    for (const pill of pills) pill.onclick = () => {
+      q = {...system.configurations[pill.dataset.pose]};
+      draw(pill.dataset.pose);
+    };
+    for (const slider of sliders) slider.oninput = () => {
+      q[slider.dataset.joint] = slider.valueAsNumber;
+      draw(null);
+    };
+    if (!hbom.components.length) {
+      $('swapResult').textContent = 'Inventory unavailable';
+      $('swapPart').disabled = true;
+    }
+    function swap(reset) {
+      const part = hbom.components[$('swapTarget').selectedIndex], input = $('swapPart');
+      if (reset) input.value = JSON.stringify({mass_g:part?.mass_g,cost:part?.cost,lead_days:part?.lead_days});
+      try {
+        const patch = JSON.parse(input.value);
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw Error('Expected a JSON object');
+        const {before,after} = previewHbomSwapJs(hbom,part.instance_id,patch);
+        const summary = s => `${s.mass_g ?? '?'} g · ${s.cost_share_pct[part.instance_id]?.toFixed(1) ?? '?'}% cost · ${s.lead_days ?? '?'} d · SPOF ${s.subtier_spof.join(', ') || '—'}`;
+        $('swapResult').textContent = (sample ? 'Example inventory · synthetic cost and lead time\n' : inventory ? '' : 'Link masses only · supply data unknown\n')+
+          summary(before)+'\n→ '+summary(after);
+      } catch (error) { $('swapResult').textContent = 'Preview unavailable · '+error.message; }
+    }
+    $('swapTarget').onchange = () => swap(true);
+    $('swapPart').oninput = () => swap(false);
+    if (hbom.components.length) swap(true);
+    draw(Object.keys(system.configurations || {})[0]);
+  }
+  picker.onchange = refresh;
+  posePanel.ontoggle = refresh;
+  posePanel.open = !!actual;
+  refresh();
+}
+
 function applyState(st) {
   if (!st || typeof st !== 'object') return;
   S.st = st;
@@ -167,6 +259,7 @@ function applyState(st) {
   const run = st.active_run;
   if (!run) {
     S.run = null;
+    mountPose(null);
     S.review = null;
     S.cmp = comparisonView(null);
     closeBench();
@@ -215,6 +308,12 @@ function applyState(st) {
     setPlaying(false);
     setMode(run.source === 'rig_inspection' ? 'inspect' : 'world', { snap: true });
     S.first = false;
+  }
+  const poseKey = JSON.stringify([run.system,run.rig?.system,run.hbom,run.rig?.hbom]);
+  if (isNew || poseKey !== poseSource) {
+    poseSource = poseKey;
+    priorMode = null;
+    mountPose(run);
   }
   tl.setRun(run, frames(), run.rig?.safety_cage?.max_divergence_m, S.cmp.hasSec);
   S.partsKey = '';
@@ -847,6 +946,7 @@ function vehicleCenter() {
 }
 
 function buildLabels(W, H) {
+  if (stage?.articulated) return [];
   const out = [];
   if (!stage || !stage.realModel) return out;
   const f = stage.f, c = S.cmp, L = viewLayers();

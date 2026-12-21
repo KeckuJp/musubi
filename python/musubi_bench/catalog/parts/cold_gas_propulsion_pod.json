@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "cold_gas_propulsion_pod",
+  "label": "Cold gas propulsion pod",
+  "category": "avionics",
+  "mass_g": 1650,
+  "power_w": 10.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {},
+  "description": "Pressure vessel with pulsed valve and nozzle plate. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.06, 0.06, 0.105],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.0534, "height_m": 0.16275, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.091875], "radius_m": 0.0594, "height_m": 0.021, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.0924], "radius_m": 0.0366, "height_m": 0.02205, "material": "copper"}
+  ]
+}

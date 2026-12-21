@@ -1,0 +1,23 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "xband_highrate_downlink_tx",
+  "label": "X-band downlink transmitter",
+  "category": "communications",
+  "mass_g": 650,
+  "power_w": 29.0,
+  "capacity_wh": 0,
+  "bus_kind": "eth",
+  "ports_provided": {},
+  "description": "High-rate ground link with shielded RF amplifier. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.07, 0.046, 0.0225],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.0081], "size_m": [0.1358, 0.08924, 0.0279]},
+    {"op": "box", "material": "pcb", "pos_m": [0.0, 0.0, 0.0081], "size_m": [0.1309, 0.08602, 0.0045]},
+    {"op": "box", "material": "alu", "pos_m": [0.0308, 0.0, 0.015975], "size_m": [0.0532, 0.0713, 0.0108]},
+    {"op": "box", "material": "copper", "pos_m": [-0.0308, 0.0, 0.015975], "size_m": [0.0532, 0.0713, 0.0108]}
+  ],
+  "downlink_kbps": 150000
+}

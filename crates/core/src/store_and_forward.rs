@@ -1,4 +1,4 @@
-//! StoreAndForward — DDIL 滞留バッファ ＋ 因果順 drain ＋ ORDER_UNKNOWN 付与。
+//! StoreAndForward — DDIL 滞留バッファ ＋ 優先度順 drain ＋ ORDER_UNKNOWN 付与。
 //!
 //! 「store-and-forward・差分同期・原時刻/provenance 保持・stale/missing を MARK」
 //! 「捨てるより遅らせる」の決定論的中核。
@@ -14,7 +14,7 @@
 //!   **無条件の無制限保存ではない**: 容量超過は fail-open eviction、既知重複は拒否、として
 //!   明示的・計測可能に扱う＝後述）。[`drain`](StoreAndForwardBuffer::drain) は空を返し
 //!   pending を保持したまま。
-//! - `link` が [`LinkState::Up`] に復旧したら **因果順**で全件を排出する。順序確定不能な並行群は
+//! - `link` が [`LinkState::Up`] に復旧したら **優先度順、同一レーン内では因果順**で全件を排出する。順序確定不能な並行群は
 //!   捨てず `order_unknown=true` を付けて出す（ORDER_UNKNOWN は MARK レジャへ・捨てない）。
 //!
 //! honest scope（over-claim 禁止）: ここが扱うのは **自然な並行/損失**（自然な切断・reorder・
@@ -30,10 +30,8 @@
 //! 無ければ「既知 replay 受理=0」「window 内重複率=0」を検証する手段も無い。
 //!
 //! 本実装は 2 つの機構を追加する:
-//! - **bounded capacity**: `capacity` を超えたら [`push`](StoreAndForwardBuffer::push) は
-//!   **fail-open** で最古の未 drain envelope を退避（evict）し `Some(evicted)` を返す（呼び出し側が
-//!   `MarkStatus::BufferSaturated` で MARK できる・黙って消えない・OOM でプロセスが死ぬのではなく
-//!   古いものから明示的に手放す）。
+//! - **bounded capacity**: 満杯時は最低優先度レーンの先頭を退避する。
+//!   P0 または新着より高い優先度の項目しかない場合は、新着自体を呼び出し側に返す。
 //! - **anti-replay window**: 直近 `replay_window` 件の [`replay_key`]（**受信不変**な内容
 //!   fingerprint）を憶えておき、同一 key の再 push は [`PushOutcome::RejectedDuplicate`] で
 //!   拒否する（pending からだけでなく **drain 済でも window 内なら**検出＝「回線断→復旧後の
@@ -60,6 +58,24 @@ use crate::vector_clock::{CausalRelation, VectorClock};
 use musubi_types::{ComObject, EvidenceEnvelope};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
+pub enum Priority {
+    CriticalSafetyFdir = 0,
+    CompactAlertSummary = 1,
+    #[default]
+    NominalTelemetry = 2,
+    BulkPayloadChunk = 3,
+}
+
+/// First arrival in the lowest queued lane.
+pub fn eviction_index(lanes: impl Iterator<Item = u8>) -> Option<usize> {
+    lanes
+        .enumerate()
+        .min_by_key(|(_, p)| std::cmp::Reverse(*p))
+        .map(|(i, _)| i)
+}
 
 /// 既定のバッファ容量（DENIED 長期滞留下でも無制限成長→OOM を防ぐための上限）。
 ///
@@ -139,7 +155,7 @@ pub fn replay_key(envelope: &EvidenceEnvelope) -> [u8; 32] {
 /// 既定は `Up`（`StoreAndForwardBuffer::default` で接続済みから始める）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LinkState {
-    /// 転送可能（drain で因果順排出）。
+    /// 転送可能（drain で優先度順排出）。
     #[default]
     Up,
     /// 回線断 → バッファに push（no-silent-drop・全件保持）。
@@ -153,6 +169,7 @@ pub enum LinkState {
 /// 足さない**（canonical_bytes/golden digest を壊さないため sidecar に持つ＝設計確定）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct BufferedEnvelope {
+    pub priority: Priority,
     pub envelope: EvidenceEnvelope,
     pub vc: VectorClock,
 }
@@ -183,9 +200,7 @@ impl DrainedItem {
 pub enum PushOutcome {
     /// 通常受理（滞留キューに追加しただけ・退避なし）。
     Accepted,
-    /// 容量超過のため **fail-open**: 最古の未 drain envelope を退避（evict）して受理した
-    /// （「捨てるより遅らせる」の限界に達した合図・呼び出し側が `MarkStatus::BufferSaturated`
-    /// で MARK すべき対象）。
+    /// 容量超過でキューに残らなかった項目。新着自体が返れば未受理で、再試行できる。
     AcceptedWithEviction(BufferedEnvelope),
     /// anti-replay window 内で同一 [`replay_key`]（受信不変な内容 fingerprint）を検出＝
     /// 重複として **拒否**した（バッファには積まれない・呼び出し側が「既知 replay」として
@@ -210,9 +225,9 @@ impl PushOutcome {
 /// store-and-forward の in-memory 決定論バッファ。
 ///
 /// socket / net を持たない。`link` が `Down` の間は全件保存し（no-silent-drop）、`Up` 復旧時に
-/// 因果順で drain する。並行群は ORDER_UNKNOWN を付けて出す（捨てない）。
+/// 優先度順（同一レーン内は因果順）で drain する。並行群は ORDER_UNKNOWN を付けて出す（捨てない）。
 ///
-/// **bounded**（`capacity` 超過は fail-open で最古を退避）＋ **anti-replay window**
+/// **bounded**（`capacity` 超過時は優先度で退避対象を選ぶ）＋ **anti-replay window**
 /// （直近の [`replay_key`]（受信不変な内容 fingerprint）を憶え、既知の再送を拒否）。
 #[derive(Debug)]
 pub struct StoreAndForwardBuffer {
@@ -221,7 +236,7 @@ pub struct StoreAndForwardBuffer {
     pending: VecDeque<BufferedEnvelope>,
     /// drain した累計件数（no-silent-drop の件数保存を呼び出し側が検証する材料）。
     drained_total: usize,
-    /// 滞留キューの容量上限（超過時は最古を fail-open で退避）。
+    /// 滞留キューの容量上限（超過時は優先度に従う）。
     capacity: usize,
     /// anti-replay window: 直近 push を受理した [`replay_key`] の到着順履歴（重複検出用）。
     replay_window: VecDeque<[u8; 32]>,
@@ -264,7 +279,7 @@ impl StoreAndForwardBuffer {
 
     /// link 状態を更新する（DTN transport 層からのコールバック想定）。
     ///
-    /// `Down` → `Up` 遷移後に [`drain`](Self::drain) を呼ぶと滞留分が因果順で排出される。
+    /// `Down` → `Up` 遷移後に [`drain`](Self::drain) を呼ぶと滞留分が優先度順で排出される。
     pub fn set_link(&mut self, state: LinkState) {
         self.link = state;
     }
@@ -314,31 +329,52 @@ impl StoreAndForwardBuffer {
     ///    積まない**。received_at・time_confidence が受信ごとに変わっていても同一内容の再送は
     ///    検出する（`content_digest` をキーにするとこれを検知できない）。
     ///    seal 前後を問わず全 envelope が dedup 対象（replay_key は seal 状態に依存しない）。
-    /// 2. **bounded**: 通常受理後、`pending.len()` が `capacity` を超えたら最古（`pop_front`）を
-    ///    fail-open で退避し [`PushOutcome::AcceptedWithEviction`] を返す（プロセス死ではなく
-    ///    明示的に古いものから手放す）。
+    /// 2. **bounded**: 満杯時は最低優先度レーンの最古の項目を退避する。
+    ///    P0 または新着より高い優先度の項目しかなければ、新着自体を
+    ///    [`PushOutcome::AcceptedWithEviction`] に入れて返す。新着のキーは記録しない。
     /// 3. それ以外は [`PushOutcome::Accepted`]。
     ///
     /// `vc` はこの envelope の vector clock スナップショット（drain 時の因果順ソートに使う）。
     pub fn push(&mut self, envelope: EvidenceEnvelope, vc: VectorClock) -> PushOutcome {
+        self.push_with_priority(envelope, vc, Priority::default())
+    }
+    /// Prefer earlier lanes. If all queued items outrank the new item or are
+    /// protected safety events, return the incoming item as the eviction.
+    /// In that case it remains eligible for retry.
+    pub fn push_with_priority(
+        &mut self,
+        envelope: EvidenceEnvelope,
+        vc: VectorClock,
+        priority: Priority,
+    ) -> PushOutcome {
         let key = replay_key(&envelope);
         if self.replay_window.contains(&key) {
             self.duplicates_rejected += 1;
             return PushOutcome::RejectedDuplicate;
         }
-        self.remember_key(key);
-
-        self.pending.push_back(BufferedEnvelope { envelope, vc });
-
-        if self.pending.len() > self.capacity {
-            // 最古（先頭）を fail-open で退避＝古いものから破棄（捨てるより遅らせるの限界）。
-            let evicted = self
-                .pending
-                .pop_front()
-                .expect("len() > capacity(>=1) implies pending is non-empty");
+        let incoming = BufferedEnvelope {
+            priority,
+            envelope,
+            vc,
+        };
+        if self.pending.len() == self.capacity {
             self.evicted_total += 1;
-            return PushOutcome::AcceptedWithEviction(evicted);
+            let victim = eviction_index(self.pending.iter().map(|b| b.priority as u8));
+            if let Some(index) = victim {
+                let lane = self.pending[index].priority;
+                if lane != Priority::CriticalSafetyFdir
+                    && lane >= priority
+                    && let Some(evicted) = self.pending.remove(index)
+                {
+                    self.remember_key(key);
+                    self.pending.push_back(incoming);
+                    return PushOutcome::AcceptedWithEviction(evicted);
+                }
+            }
+            return PushOutcome::AcceptedWithEviction(incoming);
         }
+        self.remember_key(key);
+        self.pending.push_back(incoming);
         PushOutcome::Accepted
     }
 
@@ -350,16 +386,16 @@ impl StoreAndForwardBuffer {
         }
     }
 
-    /// link が `Up` のとき、滞留 envelope を **因果順**で全件排出する。
+    /// link が `Up` のとき、滞留 envelope を **優先度順（各レーン内は因果順）**で全件排出する。
     ///
     /// - link が `Down` → 空 `Vec` を返す（まだ送れない・pending は保持＝no-silent-drop）。
-    /// - link が `Up` → pending を因果順ソートし、各要素に ORDER_UNKNOWN フラグを付けて返す。
+    /// - link が `Up` → pending を因果順ソート後に優先度で安定ソートし、各要素に ORDER_UNKNOWN フラグを付けて返す。
     ///   並行（`Concurrent`）群は捨てず `order_unknown=true` で出す。
     ///
     /// **件数保存**: 返した件数だけ pending から取り除き `drained_total` に加算する。Down 時は
-    /// 0 件取り除き（保持）。これにより `pending_len + drained_total` = 累計 push 数が常に成立。
+    /// 0 件取り除き（保持）。重複拒否や容量超過で返した項目は件数に含まない。
     ///
-    /// honest scope: 本メソッドは「因果順に並べ ORDER_UNKNOWN を付ける」までで、実際の DTN 層
+    /// honest scope: 本メソッドは「レーン内の因果順を保ち ORDER_UNKNOWN を付ける」までで、実際の DTN 層
     /// ハンドオフ（socket 送出）は別プロセスの責務（ここでは socket を一切触らない）。
     pub fn drain(&mut self) -> Vec<DrainedItem> {
         if self.link == LinkState::Down {
@@ -367,7 +403,9 @@ impl StoreAndForwardBuffer {
         }
         let items: Vec<BufferedEnvelope> = self.pending.drain(..).collect();
         let n = items.len();
-        let sorted = causal_sort(items);
+        let mut sorted = causal_sort(items);
+        // Stable lane dispatch preserves causal order within a lane.
+        sorted.sort_by_key(|b| b.priority);
         self.drained_total += n;
         annotate_order_unknown(sorted)
     }
@@ -988,6 +1026,40 @@ mod tests {
             buf.push(e1, VectorClock::single("alpha", 3)),
             PushOutcome::Accepted,
             "e1's replay key fell out of the bounded replay window"
+        );
+    }
+
+    #[test]
+    fn lanes_protect_safety() {
+        use super::Priority::*;
+        let mut b = StoreAndForwardBuffer::with_capacity(LinkState::Up, 4, 16);
+        let mut full = StoreAndForwardBuffer::with_capacity(LinkState::Up, 4, 16);
+        for (name, p) in [
+            ("bulk", BulkPayloadChunk),
+            ("normal", NominalTelemetry),
+            ("alert", CompactAlertSummary),
+            ("safe", CriticalSafetyFdir),
+        ] {
+            b.push_with_priority(obs(name), VectorClock::single("x", 1), p);
+            full.push_with_priority(obs(name), VectorClock::single("x", 1), p);
+        }
+        assert_eq!(
+            b.drain()
+                .iter()
+                .map(|d| pid(d.envelope()))
+                .collect::<Vec<_>>(),
+            ["safe", "alert", "normal", "bulk"]
+        );
+        for name in ["safe2", "safe3"] {
+            full.push_with_priority(obs(name), VectorClock::single("x", 2), CriticalSafetyFdir);
+        }
+        full.push_with_priority(obs("low"), VectorClock::single("x", 3), BulkPayloadChunk);
+        assert_eq!(
+            full.drain()
+                .iter()
+                .map(|d| pid(d.envelope()))
+                .collect::<Vec<_>>(),
+            ["safe", "safe2", "safe3", "alert"]
         );
     }
 }

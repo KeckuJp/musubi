@@ -16,6 +16,7 @@ person to check: it is normalized, run through the six-rule DRC, and its re-expo
 from __future__ import annotations
 
 from copy import deepcopy
+from functools import lru_cache
 from hashlib import sha256
 import math
 import os
@@ -42,7 +43,7 @@ SNAP_DEG = .01
 SIZE_TOLERANCE = .25
 ROUND_TRIP_M, ROUND_TRIP_DEG = 1e-6, 1e-4
 CHASSIS_CHOICES = ("quadrotor", "hexacopter", "vtol", "ugv", "ugv_tracked", "ugv_ackermann", "ugv_quadruped", "usv",
-                   "rov", "auv_torpedo")
+                   "rov", "auv_torpedo", "cubesat_6u_leo")
 I2C_ADDRESSES = (0x1E, 0x0C, 0x29, 0x42, 0x62, 0x76, 0x50, 0x68, 0x40, 0x48)
 
 
@@ -146,7 +147,16 @@ def parse_tree(root):
         if inertial is not None and inertial.find("mass") is not None:
             mass = floats(inertial.find("mass").get("value"), 1, "inertial mass")[0]
             require(mass >= 0, "inertial mass must not be negative")
-        links[name] = dict(name=name, visuals=visuals, collisions=collisions, mass_kg=mass)
+        tensor = node.find("inertial/inertia")
+        inertia = None
+        if tensor is not None:
+            xx, xy, xz, yy, yz, zz = (
+                floats(tensor.get(key), 1, f"{name} {key}")[0]
+                for key in ("ixx", "ixy", "ixz", "iyy", "iyz", "izz")
+            )
+            inertia = [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]]
+        links[name] = dict(name=name, visuals=visuals, collisions=collisions, mass_kg=mass,
+                           inertia=inertia, inertial_origin=origin_of(inertial) if inertial is not None else None)
     require(links, "URDF has no links")
     for node in root.findall("joint"):
         name = node.get("name")
@@ -161,7 +171,13 @@ def parse_tree(root):
         require(parent != child, f"joint {name} connects a link to itself")
         require(child not in children, f"link {child} has more than one parent joint")
         xyz, rpy = origin_of(node)
-        joints[name] = dict(name=name, type=kind, parent=parent, child=child, xyz=xyz, rpy=rpy)
+        axis_node, limit_node = node.find("axis"), node.find("limit")
+        axis = floats(axis_node.get("xyz"), 3, f"{name} axis") if axis_node is not None else None
+        limit = {key: floats(limit_node.get(key), 1, f"{name} {key}")[0]
+                 for key in ("lower", "upper", "effort", "velocity")
+                 if limit_node is not None and key in limit_node.attrib}
+        joints[name] = dict(name=name, type=kind, parent=parent, child=child, xyz=xyz, rpy=rpy,
+                            axis=axis, limit=limit)
         children[child] = name
     roots = [n for n in links if n not in children]
     require(len(roots) == 1, "URDF links must form a single tree (found roots: " + ", ".join(sorted(roots)[:6]) + ")")
@@ -267,8 +283,8 @@ ROTOR, WHEEL, TRACK, LEG = {"rotor", "prop", "propeller", "props"}, {"wheel", "c
 THRUSTER, WING, STEER = {"thruster", "thrusters"}, {"wing", "aileron", "elevator", "pusher", "elevon"}, \
     {"steer", "steering", "knuckle"}
 ACTUATOR = ROTOR | WHEEL | TRACK | LEG | THRUSTER | {"motor", "rudder", "flap", "fin", "fins", "servo", "arm"}
-# Catalog parts whose names legitimately mention a moving member (they ride on it, they do not drive it).
-ACTUATOR_PARTS = ("ugv_wheel_encoder_pair", "esc_4in1_60a", "pwm_servo_rail", "ugv_motor_driver_can",
+# Catalog equipment whose names mention a moving member or propulsion device.
+ACTUATOR_PARTS = ("hall_thruster_xenon_compact", "ugv_wheel_encoder_pair", "esc_4in1_60a", "pwm_servo_rail", "ugv_motor_driver_can",
                   "reaction_wheel_3axis")
 NAME_HINTS = (
     ("quadrotor", {"quad", "quadrotor", "quadcopter", "x4", "iris", "multirotor", "drone"}),
@@ -276,7 +292,7 @@ NAME_HINTS = (
     ("vtol", {"vtol", "quadplane", "tailsitter", "tiltrotor"}),
     ("ugv_ackermann", {"ackermann", "car", "carlike"}),
     ("ugv_tracked", {"tracked", "tank", "crawler"}),
-    ("ugv_quadruped", {"quadruped", "legged", "dog"}),
+    ("ugv_quadruped", {"quadruped", "dog"}),
     ("ugv", {"rover", "ugv", "amr", "husky", "diffdrive", "skid"}),
     ("usv", {"boat", "usv", "asv", "vessel", "ship", "hull", "kayak", "catamaran", "surface"}),
     ("rov", {"rov", "subsea", "underwater"}),
@@ -302,7 +318,29 @@ def infer_chassis(robot, links, joints, world, definitions):
     def count(words):
         return sum(bool(set(tokens(n)) & words) for n in links)
 
-    rotors, wheels, tracks, legs = count(ROTOR), count(WHEEL), count(TRACK), count(LEG)
+    space_terms = ("cubesat", "satellite", "spacecraft", "reaction_wheel", "magnetorquer",
+                   "mtq", "star_tracker", "solar_panel", "sband")
+    names = ["_" + "_".join(tokens(n)) + "_" for n in (robot, *links, *joints)]
+    hits = [term for term in space_terms if any("_" + term + "_" in n for n in names)]
+    if hits:
+        scores["cubesat_6u_leo"] += 6 + len(hits)
+        evidence.append(f"Space components: {', '.join(hits)} -> cubesat_6u_leo")
+
+    # Count each chain at its first leg segment, even through unnamed intermediate frames.
+    parents = {j["child"]: j["parent"] for j in joints.values()}
+    segments = {n for n in links if set(tokens(n)) & LEG}
+    roots = set()
+    for segment in segments:
+        ancestor = parents.get(segment)
+        while ancestor is not None and ancestor not in segments:
+            ancestor = parents.get(ancestor)
+        if ancestor is None:
+            # Flat exports may attach both left_hip and left_knee to the base.
+            prefix = tuple(w for w in tokens(segment) if w not in LEG and w != "link")
+            roots.add(prefix or (segment,))
+    legs = len(roots)
+    rotors, tracks = count(ROTOR), count(TRACK)
+    wheels = sum(bool(set(tokens(n)) & WHEEL) and "reaction" not in tokens(n) for n in links)
     thrusters, wings, steer = count(THRUSTER), count(WING), sum(bool(set(tokens(n)) & STEER) for n in joints)
     if rotors:
         evidence.append(f"{rotors} rotor/propeller link(s)")
@@ -318,9 +356,12 @@ def infer_chassis(robot, links, joints, world, definitions):
     if tracks:
         scores["ugv_tracked"] += 6
         evidence.append(f"{tracks} track link(s) -> ugv_tracked")
+    if 0 < legs < 4:
+        scores["ugv"] += 2
+        evidence.append(f"{legs} independent leg chain(s); generic ground approximation")
     if legs >= 4:
         scores["ugv_quadruped"] += 6
-        evidence.append(f"{legs} leg link(s) -> ugv_quadruped")
+        evidence.append(f"{legs} independent leg chain(s) -> ugv_quadruped")
     if thrusters:
         evidence.append(f"{thrusters} thruster link(s)")
         positions = [world[n][i][3] for n in links if set(tokens(n)) & THRUSTER for i in (0, 1)]
@@ -339,8 +380,21 @@ def infer_chassis(robot, links, joints, world, definitions):
                     rotors=rotors, wheels=wheels, tracks=tracks, legs=legs, thrusters=thrusters, wings=wings))
 
 
+@lru_cache(maxsize=1)
+def _catalog_names():
+    """Resolve only unambiguous token sequences before applying family heuristics."""
+    names = {}
+    for slug in catalog()["part_defs"]:
+        key = tuple(tokens(slug))
+        names[key] = None if key in names else slug
+    return names
+
+
 def classify(words, domain, chassis):
     """The built-in part kind a link name describes, or None."""
+    exact = _catalog_names().get(tuple(words))
+    if exact:
+        return exact
     w = set(words)
     water = domain in ("surface", "subsurface")
     if w & {"lidar", "velodyne", "ouster", "vlp", "hesai", "pointcloud"}:
@@ -791,7 +845,22 @@ def import_urdf(urdf_text_or_path, *, mesh_root: Path | None = None, chassis_ove
                      "used by the budget; check the chassis choice.")
     if frame_link != root:
         notes.append(f"Mounts are expressed in base_link; the tree root is {root}.")
-    return dict(schema=SCHEMA, source_name=source_name, robot_name=robot, root_link=root, frame_link=frame_link,
+    movable = [j for j in joints.values() if j["type"] != "fixed"]
+    loss = dict(
+        preserved_features=dict(
+            link_masses_kg={n: link["mass_kg"] for n, link in links.items() if link["mass_kg"] is not None},
+            budgeted_links=[row["link"] for row in link_map if row["mass_g"] is not None],
+            fixed_mounts=[j for j in joints.values() if j["type"] == "fixed"],
+        ),
+        approximated_features=dict(
+            flattened_joints=movable, joint_configuration="q=0",
+            link_inertias=[dict(link=n, inertia_kg_m2=link["inertia"], origin_xyz_rpy=link["inertial_origin"],
+                                approximation="box" if n in mapped_kind or n == frame_link else "excluded_from_budget")
+                           for n, link in links.items() if link["inertia"] is not None],
+        ),
+        dropped_DoF_count=sum({"floating": 6, "planar": 3}.get(j["type"], 1) for j in movable),
+    )
+    return dict(import_loss_report=loss, schema=SCHEMA, source_name=source_name, robot_name=robot, root_link=root, frame_link=frame_link,
                 frame_convention="FLU (+X forward, +Y left, +Z up)", link_count=len(links), joint_count=len(joints),
                 chassis=chassis, domain=domain, chassis_inference=inference, rig=rig, link_map=link_map,
                 structural_links=structural, actuator_links=actuators, sensor_frames=frames,

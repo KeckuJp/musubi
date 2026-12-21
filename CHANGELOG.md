@@ -9,6 +9,13 @@ version against.
 Source-preview updates. These entries describe available source and authored
 regressions, without a device-compatibility or production-readiness promise.
 
+### Source preview 15
+
+- Compose and separate articulated systems, preview poses, and check self-occlusion, joint loads and stability. Fixed rigs retain zero internal degrees of freedom.
+- Seal spatial observations, queue telemetry across four priority lanes and decode saved CCSDS telemetry with C2A definitions.
+- Trace part substitutions through Open HBOM and inspect blinded supplier evidence locally. Automated evidence grading stops at M4.
+- Expanded Studio to 24 chassis and 121 parts and the MCP server to 30 tools.
+
 ### Added
 
 - Single-screen WebGL2 **Musubi 3D Studio** (`python/musubi_bench/`, `musubi-bench` / `musubi-studio`) with demand-driven zero-idle rendering, declarative JSON chassis/sensor manifests (7 chassis and 14 parts) and `scripts/musubi_uxv_asset.py` for scaffolding and checking custom OSS assets. Includes rotor keep-out checks, physical mass/3D CoG/thrust/bus-port budgets, a five-check Pre-Arm bench gate, FLU-to-FRD ArduPilot `.param` / PX4 `.params` and ROS 2 `URDF` export and `.param` mismatch auditing, active-rig binding for `.tlog` / `.bin` / `.ulg` / `.jsonl` captures, builder field notes in agent briefs, and `Rev N -> Rev N+1` iteration diffs. See [Musubi 3D Studio](docs/musubi-bench.md) and [Add a chassis or sensor](docs/build-a-uxv-asset.md).

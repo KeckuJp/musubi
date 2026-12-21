@@ -1,0 +1,22 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "joint_quasi_direct_drive_actuator",
+  "label": "Quasi-direct drive joint",
+  "category": "avionics",
+  "mass_g": 710,
+  "power_w": 85.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {},
+  "description": "Low reduction actuator with output flange and encoder. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.055, 0.055, 0.0315],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "cyl", "pos_m": [0, 0, 0.0], "radius_m": 0.04895, "height_m": 0.048825, "material": "anod"},
+    {"op": "cyl", "pos_m": [0, 0, -0.0275625], "radius_m": 0.05445, "height_m": 0.0063, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.02772], "radius_m": 0.03355, "height_m": 0.006615, "material": "copper"}
+  ],
+  "max_torque_nm": 28
+}

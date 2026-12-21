@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "gripper_parallel_servo_2finger",
+  "label": "Parallel two-finger gripper",
+  "category": "avionics",
+  "mass_g": 420,
+  "power_w": 20.0,
+  "capacity_wh": 0,
+  "bus_kind": "can",
+  "ports_provided": {},
+  "description": "Symmetric servo slides and opposed gripping fingers. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.045, 0.024, 0.0615],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.02214], "size_m": [0.0873, 0.04656, 0.07626]},
+    {"op": "box", "material": "alu", "pos_m": [-0.0324, 0.0, 0.037515], "size_m": [0.0126, 0.01512, 0.04674]},
+    {"op": "box", "material": "alu", "pos_m": [0.0324, 0.0, 0.037515], "size_m": [0.0126, 0.01512, 0.04674]}
+  ]
+}

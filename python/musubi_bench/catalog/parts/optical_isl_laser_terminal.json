@@ -1,0 +1,21 @@
+{
+  "schema": "musubi.uxv.part/1",
+  "slug": "optical_isl_laser_terminal",
+  "label": "Optical intersatellite terminal",
+  "category": "communications",
+  "mass_g": 1850,
+  "power_w": 45.0,
+  "capacity_wh": 0,
+  "bus_kind": "eth",
+  "ports_provided": {},
+  "description": "Laser telescope and acquisition window for crosslinks only. Illustrative sizing and active load only, verify against supplier data.",
+  "half_extents_m": [0.073, 0.07, 0.0975],
+  "requires_wiring": true,
+  "sensor_volume": null,
+  "datum_hint": null,
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0.0, 0.0, -0.0351], "size_m": [0.14162, 0.1358, 0.1209]},
+    {"op": "cyl", "pos_m": [0, 0, 0.05265], "radius_m": 0.0553, "height_m": 0.0585, "material": "alu"},
+    {"op": "cyl", "pos_m": [0, 0, 0.088725], "radius_m": 0.0441, "height_m": 0.01365, "material": "glass"}
+  ]
+}

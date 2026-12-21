@@ -258,8 +258,14 @@ impl DurableStoreAndForward {
                     self.config.replay_window_cap,
                 );
                 if s.pending.len() == self.config.capacity {
-                    s.pending.pop_front();
-                    s.held_prefix = s.held_prefix.saturating_sub(1);
+                    let i = musubi_core::store_and_forward::eviction_index(
+                        s.pending.iter().map(|v| v.route.priority.0),
+                    )
+                    .unwrap_or_default();
+                    s.pending.remove(i);
+                    if i < s.held_prefix {
+                        s.held_prefix -= 1;
+                    }
                     s.evicted_total += 1;
                 }
                 s.pending.push_back(*item);
@@ -316,6 +322,15 @@ impl DurableStoreAndForward {
             item.queued_ms = item.queued_ms.max(last.queued_ms);
         }
         let evict = self.state.pending.len() == self.config.capacity;
+        if evict
+            && self
+                .state
+                .pending
+                .iter()
+                .all(|p| p.route.priority.0 == 0 || p.route.priority.0 < item.route.priority.0)
+        {
+            return Ok("rejected_priority");
+        }
         self.commit(Event::Push(Box::new(item), key))?;
         Ok(if evict {
             "accepted_with_eviction"
@@ -377,7 +392,7 @@ impl DurableStoreAndForward {
             if let Some(cap) = item.route.max_hops {
                 wire["max_hops"] = cap.into();
             }
-            items.push(wire);
+            items.push((item.route.priority.0, wire));
             for (j, count) in predecessors.iter_mut().enumerate() {
                 if *count != usize::MAX
                     && clocks[i].relation(&clocks[j]) == CausalRelation::HappensBefore
@@ -386,6 +401,16 @@ impl DurableStoreAndForward {
                 }
             }
         }
+        items.sort_by_key(|(priority, _)| *priority);
+        let items: Vec<_> = items
+            .into_iter()
+            .map(|(p, mut v)| {
+                if p != 2 {
+                    v["priority"] = p.into();
+                }
+                v
+            })
+            .collect();
         self.commit(Event::Drain)?;
         Ok(json!({"ok":true,"items":items}))
     }

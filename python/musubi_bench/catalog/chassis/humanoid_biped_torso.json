@@ -1,0 +1,28 @@
+{
+  "schema": "musubi.uxv.chassis/1",
+  "slug": "humanoid_biped_torso",
+  "label": "Biped torso and pelvis",
+  "domain": "ground",
+  "empty_mass_g": 11200,
+  "max_thrust_g": null,
+  "hover_power_w_per_kg": 18,
+  "cog_limit_m": 0.14,
+  "description": "Illustrative design. Waist yaw bearing, paired hip interfaces and shoulder blocks for biped or wheeled legs.",
+  "default_span_m": 0.54,
+  "bounds_m": [[-0.11, -0.21, 0], [0.11, 0.21, 0.54]],
+  "rotors": [],
+  "supports": [{"box_m": [[-0.095, -0.16, 0.245], [0.095, 0.16, 0.485]]}],
+  "default_safety_cage": {"enabled": true, "bounds_m": {"x": [-15, 15], "y": [-15, 15], "z": [0, 22]}, "max_speed_mps": 8, "max_tilt_deg": 35, "max_divergence_m": 2.5},
+  "primitives": [
+    {"op": "box", "material": "graphite", "pos_m": [0, 0, 0.08], "size_m": [0.18, 0.31, 0.14]},
+    {"op": "cyl", "pos_m": [0, 0, 0.2], "radius_m": 0.08, "height_m": 0.12, "material": "anod"},
+    {"op": "box", "material": "shell", "pos_m": [0, 0, 0.365], "size_m": [0.19, 0.32, 0.24]},
+    {"op": "cyl", "pos_m": [0, 0, 0.51], "radius_m": 0.06, "height_m": 0.05, "material": "alu"},
+    {"op": "box", "material": "alu", "pos_m": [0, -0.16, 0.44], "size_m": [0.15, 0.09, 0.09]},
+    {"op": "cyl", "pos_m": [0, -0.11, 0.035], "radius_m": 0.04, "height_m": 0.06, "material": "carbon"},
+    {"op": "box", "material": "graphite", "pos_m": [0.097, -0.08, 0.39], "size_m": [0.01, 0.09, 0.05]},
+    {"op": "box", "material": "alu", "pos_m": [0, 0.16, 0.44], "size_m": [0.15, 0.09, 0.09]},
+    {"op": "cyl", "pos_m": [0, 0.11, 0.035], "radius_m": 0.04, "height_m": 0.06, "material": "carbon"},
+    {"op": "box", "material": "graphite", "pos_m": [0.097, 0.08, 0.39], "size_m": [0.01, 0.09, 0.05]}
+  ]
+}

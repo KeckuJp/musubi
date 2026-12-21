@@ -136,7 +136,8 @@ class SurfaceAndRendering(unittest.TestCase):
                 continue
             text = p.read_text(encoding="utf-8")
             self.assertIsNone(re.search(r"https?://", text), p.name)
-            for token in ("/Users/", "/home/", "/private/", "cdn.", "unpkg", "jsdelivr"):
+            self.assertNotRegex(text, r"(?i)/(?:users|home)/", p.name)
+            for token in ("/private/", "cdn.", "unpkg", "jsdelivr"):
                 self.assertNotIn(token, text, p.name)
 
     def test_review_overlays_are_drawn_on_demand(self):
