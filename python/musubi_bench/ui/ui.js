@@ -63,6 +63,12 @@ export const MODE_PILL = {
 };
 const SINGLE_SOURCES = new Set(['log_drop', 'node', 'rig_inspection']);
 
+export function simulationAuditHtml(run) {
+  const flip = run.flip_audit, audit = run.physics_audit;
+  const warning = flip?.passed === false ? `<p class="headline">NO_GO · ${esc(flip.inverted_axes.join(', '))} · Check board and motor orientation</p>` : '';
+  return warning + (audit ? `<p class="headline">${esc(audit.maturity_tier)} · ${esc(audit.sim_engine)} · ${audit.warnings.length} warnings · Human review required</p>` : '');
+}
+
 export function defaultComparison(run) {
   const two = (run?.frames || []).some((f) => Array.isArray(f?.ghost_xyz_m));
   if (SINGLE_SOURCES.has(run?.source) || !two) {

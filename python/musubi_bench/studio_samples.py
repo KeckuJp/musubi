@@ -101,6 +101,20 @@ def sample(n):
         statuses = {p["part_id"]: "ok" for p in rig["parts"]}
         if n <= 2:
             f = quad(t, n == 2 and t >= 4.2, statuses)
+            if n == 2 and t >= 4.2:
+                if t < 8:
+                    f['vib'] = dict(dom_freq_hz=18, rms_mps2=4 + sin(t * 4))
+                    f['act'] = dict(u_norm=[.7, .65, .7, .65])
+                elif t < 11:
+                    f['vib'] = dict(imu_clip_pct=3 + sin(t * 4))
+                    f['ekf'] = dict(belief_xyz_m=[f['real_xyz_m'][0] + .5, f['real_xyz_m'][1], f['real_xyz_m'][2] + t - 8],
+                                    belief_rpy_deg=f['real_rpy_deg'], cov_xyz_m2=[.008, .002, .022], nis_max=6)
+                elif t < 15:
+                    f['vib'] = dict(phase_lag_deg=65 + 20 * sin(t * 4))
+                    f['act'] = dict(u_norm=[1, .35, .9, .3], sat_pct=25, ceiling_flags=[True, False, False, False])
+                else:
+                    f['channels'] = dict(jello=1 + .8 * cos(t * 3), occluded=int(t > 17), clock_skew_ms=384)
+                    f['vib'] = dict(phase_lag_deg=15 + 25 * (t - 15))
             if n == 2 and t == 4.2:
                 event(events, f, "DATUM_SHIFT", "gnss-right", "Altitude jumped +36.7 m (HAE vs MSL)",
                       "The height reference changed at the swap. Checksum loss reached 14.2%.",

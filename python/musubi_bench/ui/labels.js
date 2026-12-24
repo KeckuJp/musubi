@@ -83,6 +83,10 @@ export class Labels {
   }
 
   _place(reqs, cam, avoid, dpr, W, H) {
+    if (!reqs.length && this.els.size) {
+      for (const entry of this.els.values()) entry.d.remove();
+      this.els.clear();
+    }
     const cv = this.canvas;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
       cv.width = Math.round(W * dpr);
@@ -91,6 +95,19 @@ export class Labels {
     const g = this.ctx;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
+    if (document.body.classList.contains('calm-stage') && cam.right && cam.up) {
+      g.save();
+      g.lineWidth = 2.5;
+      g.lineCap = 'round';
+      ['#ff6868','#63da93','#5daaff'].forEach((color,axis) => {
+        g.strokeStyle = color;
+        g.beginPath();
+        g.moveTo(42,H-80);
+        g.lineTo(42+cam.right[axis]*25,H-80-cam.up[axis]*25);
+        g.stroke();
+      });
+      g.restore();
+    }
     const used = new Set();
     const placed = [];
     const margin = 8;

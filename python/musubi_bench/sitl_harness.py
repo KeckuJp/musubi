@@ -1139,6 +1139,11 @@ def simulate(rig, drc, audit, definitions, *, duration_s, dt_s, faults, seed, si
         trace["yaw_ref_deg"].append(f["ghost_rpy_deg"][2])
         trace["max_actuator_pct"].append(round(min(100.0, 100.0 * throttle), 2))
         trace["voltage_v"].append(round(v_term_leg, 3))
+        f['act'] = dict(u_norm=[throttle] * alloc_info['actuator_count'], sat_pct=100. if saturated else 0.,
+                        ceiling_flags=[saturated] * alloc_info['actuator_count'], yaw_scale=1., rw_momentum_nms=[0.]*3,
+                        bus_v=v_term_leg, bus_a=p_w_leg/max(1., v_nom_leg))
+        f['vib'] = dict(rms_mps2=CLIP_NOISE*vibration, dom_freq_hz=0., bands_mps2=[0., 0., CLIP_NOISE*vibration],
+                        phase_lag_deg=0., imu_clip_pct=100. if vibration else 0.)
         trace["soc_pct"].append(round(soc_leg, 2))
         trace["rw_momentum_pct"].append(0.0)
         records.append(dict(platform_id=rig["rig_id"], source="sitl_estimator", node_id="sitl",
@@ -1298,6 +1303,7 @@ def run_sitl_verification(rig_or_params, *, duration_s: float = 60.0, dt_s: floa
         physics_mode == "rigid_body_6dof"
         or (physics_mode == "auto" and (
             domain == "space"
+            or (rig['budget']['total_mass_g'] > 0 and analyze_control_allocation(sim_rig, definitions)['actuator_count'] > 0)
             or checked_gains is not None
             or has_rig_gains
             or has_rate_pid_params(param_text)

@@ -34,10 +34,12 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 
 ## Tools
 
-The server lists 30 tools.
+The server lists 32 tools.
 
 | Tool | Inputs and result |
 |---|---|
+| `musubi_sim_export` | Supply optional `run_id`, checkout-relative `rig_path`, or inline `param_text`. Exports offline rigid-body and mechanism physics parameters, `MJCF` and `URDF` scene text, and read-only positive-feedback (`flip_on_takeoff`) screening without modifying controller gains. |
+| `musubi_sim_present` | Supply `title` and `trace_json` (`musubi.sim_trace/1` JSON or NDJSON frames), plus optional `rig_json`, `run_id`, bounded `scene_sui` (`musubi.spatial_ui/1`, up to 64 KiB), `sim_engine`, and `save_in_studio` (`true` by default). Runs the Constitutional Physics Referee (finite numbers, `dt > 0`, quaternion norm, power conservation, saturation bounds) and optionally saves the replay in Studio (`HUMAN_REVIEW_REQUIRED`). ||
 | `musubi_evaluate_system_drc` | Supply `system_json` and optional `transition_steps` (interior samples per consecutive pair). Joint angles are radians. A sampled clear result requires human review. |
 | `musubi_evaluate_system_assembly` | Supply `assembly_json` and optional `events_json`, `state_json`, `evidence_json`. Returns the final snapshot, event receipts, compiled system, DRC, RNEA and evidence maturity. |
 | `musubi_evaluate_inverse_dynamics` | Supply `system_json` and `duty_profile_json`, optionally `state_json` and `sim_samples_json`. Returns `rnea`, `mission_erc` and optional `external_simulation`. Offline, human review required. |

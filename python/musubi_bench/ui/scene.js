@@ -9,6 +9,11 @@ import {
   ident, mul, translation, scaling, rotZ, rotX, rotY, rpyMatrix, poseMatrix, xformPoint, xformDir, mixAngle, DEG,
 } from './m3.js';
 import { LineBatch, FillBatch, SpriteBatch } from './gl.js';
+import { compileAutoDirectorScene } from './spatial_ui.js';
+import { stoppingCone, verifyPropsOffMirror } from './director.js';
+import { drawSpatial, shadowSectors } from './spatial_draw.js';
+import { buildReflexModel, articulatedReaction } from './reflex_kernel.js';
+import { evaluateArticulatedPoseJs } from './client_reconstruct.js';
 import {
   Geo, buildChassis, buildPart, buildSensor, sensorSpec, buildMounts, buildProp, buildDisc, buildDiscFill, buildKeepout, rotorStrike, attachPoint, Z2X,
   buildConeVolume, buildMeasure, buildArrow,
@@ -66,6 +71,8 @@ export class Stage {
   constructor(R) {
     this.R = R;
     this.run = null;
+    this.spatialLines = R.linesHandle();
+    this.spatialFaces = R.fillHandle();
     this.h = {};
     this.dyn = { lines: R.linesHandle(), lines2: R.linesHandle(), sprites: R.spritesHandle(), fills: R.fillHandle() };
     const sph = new Geo().sphere(1, [1, 1, 1], [0.2, 0], 14);
@@ -86,7 +93,10 @@ export class Stage {
 
   // ---------------- build ----------------
   setRun(run, compare, catalog = null) {
+    this.articulated = this.live = this.swap = this.lastJoints = this.poke = null;
     this.run = run;
+    this.previewScene = this.previewSource = this.previewTicket = null;
+    this.rotorTime = null;
     this.catalog = catalog && typeof catalog === 'object' ? catalog : null;
     this.frames = (run.frames || []).filter((f) => Array.isArray(f.real_xyz_m));
     if (!count(this.frames)) this.frames = [{ t_s: 0, real_xyz_m: [0, 0, 0.5], real_rpy_deg: [0, 0, 0], signal_state: 'ok', part_statuses: {} }];
@@ -100,6 +110,15 @@ export class Stage {
     this.events = (run.events || []).filter((e) => e && typeof e.t_s === 'number');
     this.cage = this.rig.safety_cage && this.rig.safety_cage.enabled && this.rig.safety_cage.bounds_m ? this.rig.safety_cage : null;
     this._buildVehicle();
+    this.gauges=this.rotors;
+    this.gaugeUnavailable=false;
+    if(this.chassisDef && this.domain!=='air' && this.frames.some(frame=>frame.act?.u_norm)) {
+      try {
+        this.gauges=buildReflexModel(this.rig,this.catalog).actuators.map(item=>({
+          pos:item.pos_m, direction:item.max_thrust_n?item.thrust_axis:item.torque_axis, r:this.span*.1,
+        }));
+      } catch { this.gauges=[]; this.gaugeUnavailable=true; }
+    }
     this._buildCog();
     this._buildTracks();
     this.setCompare(compare);
@@ -451,11 +470,12 @@ export class Stage {
   }
 
   // ---------------- per-frame ----------------
-  frameAt(t) {
-    const F = this.frames;
+  frameAt(t, F=this.frames) {
+    if(F===this.frames && this.live && t>=this.live.t_s-1e-6) return this.live;
     const i = frameIndex(F, t);
     const a = F[i], b = F[Math.min(i + 1, count(F) - 1)];
     const span = b.t_s - a.t_s;
+    const first=span>0?a:F[Math.max(0,i-1)], interval=b.t_s-first.t_s;
     const u = span > 1e-6 ? clamp((t - a.t_s) / span, 0, 1) : 0;
     const rpy = (x, y) => [mixAngle(x?.[0] || 0, y?.[0] || 0, u), mixAngle(x?.[1] || 0, y?.[1] || 0, u), mixAngle(x?.[2] || 0, y?.[2] || 0, u)];
     const out = {
@@ -466,12 +486,20 @@ export class Stage {
       signal_state: a.signal_state || 'ok',
       guard_blocked: !!a.guard_blocked,
       part_statuses: a.part_statuses || {},
+      act:a.act, ekf:a.ekf, vib:a.vib, channels:{...a.channels},
+      shadow:a.shadow, stopping:a.stopping,
+      rates:interval>0?[0,1,2].map(axis=>{
+        const origin=first.real_rpy_deg?.[axis]??0;
+        return (mixAngle(origin,b.real_rpy_deg?.[axis]??0,1)-origin)*DEG*(axis===1?-1:1)/interval;
+      }):[0,0,0],
+      joint_torque_pct:a.joint_torque_pct, joints_rad:a.joints_rad, detached_poses:a.detached_poses,
       index: i,
     };
     if (this.hasSec && a.ghost_xyz_m && b.ghost_xyz_m) {
       out.ghost_xyz_m = lerp3(a.ghost_xyz_m, b.ghost_xyz_m, u);
       out.ghost_rpy_deg = rpy(a.ghost_rpy_deg || a.real_rpy_deg, b.ghost_rpy_deg || b.real_rpy_deg);
     }
+    if (!out.ghost_rpy_deg && a.ghost_rpy_deg) out.ghost_rpy_deg=rpy(a.ghost_rpy_deg,b.ghost_rpy_deg??a.ghost_rpy_deg);
     return out;
   }
 
@@ -496,12 +524,26 @@ export class Stage {
   update(ctx) {
     const { t, cam, layers, time } = ctx;
     const f = this.frameAt(t);
+    if(this.poke?.model && f.velocity) f.stopping=stoppingCone(f,f.velocity,this.poke.model,this.cage);
     this.f = f;
+    const system=this.run.system??this.rig.system;
+    if(!this.live && system && f.joints_rad && this.lastJoints!==f.joints_rad) {
+      this.setArticulatedPose(evaluateArticulatedPoseJs(system,f.joints_rad));
+      this.lastJoints=f.joints_rad;
+    }
+    if(this.articulated && !this.live) {
+      f.channels={...this.staticReaction.channels,...f.channels};
+      f.joint_torque_pct??=this.staticReaction.usage;
+    }
     const vehDist = dist(cam.eye, f.real_xyz_m);
     const want = (vehDist * 2 * Math.tan(cam.fov / 2) * 0.08) / this.span;
-    const vs = clamp(want, 1, 400);
+    const vs = this.articulated || f.detached_poses ? 1 : clamp(want, 1, 400);
     this.vs = vs;
     this.realModel = poseMatrix(f.real_xyz_m, f.real_rpy_deg, vs);
+    if(this.live && f===this.live) delete f.channels.occluded;
+    this.reportedOcclusion=f.channels?.occluded??0;
+    this.shadows=shadowSectors(this);
+    if(this.shadows.some(Boolean)) f.channels={...f.channels,occluded:Math.max(this.reportedOcclusion,this.shadows.filter(Boolean).length/4)};
     this.ghostModel = f.ghost_xyz_m ? poseMatrix(f.ghost_xyz_m, f.ghost_rpy_deg, vs) : null;
     this.divNow = f.ghost_xyz_m ? dist(f.real_xyz_m, f.ghost_xyz_m) : 0;
     this.detail = 1 - smoothstep(1.6, 4.0, vs);
@@ -598,17 +640,53 @@ export class Stage {
     this.R.upload(this.dyn.sprites, S, true);
   }
 
+  moveMount(id,origin,rotation,dx,dy,rotate,cam) {
+    const item=this.byId[id], part=item.part;
+    if(rotate) part.mount_rpy_deg=[rotation[0],rotation[1],rotation[2]+15*Math.round(dx/12)];
+    else {
+      const start=cam.project(this.bodyWorld(origin));
+      const axes=[[1,0,0],[0,1,0]].map(axis=>{
+        const end=cam.project(this.bodyWorld(add(origin,scale(axis,this.span))));
+        return [end.x-start.x,end.y-start.y];
+      });
+      const [[ax,ay],[bx,by]]=axes, det=ax*by-ay*bx;
+      if(Math.abs(det)<1e-6) return;
+      const snap=value=>.005*Math.round(value/.005);
+      const target=[snap(origin[0]+this.span*(dx*by-dy*bx)/det),snap(origin[1]+this.span*(dy*ax-dx*ay)/det),origin[2]];
+      const mount=attachPoint(target,this.chassis.supports)?.point??target;
+      part.mount_xyz_m=[mount[0],mount[1],mount[2]+item.k.half[2]];
+    }
+    item.local=mul(translation(...part.mount_xyz_m),rpyMatrix(part.mount_rpy_deg??[0,0,0]));
+    const mounts=buildMounts(this.parts,this.chassis.supports,this.halves);
+    this.R.upload(this.h.mounts,{data:mounts.data,n:mounts.nv},true);
+    this.wireKey='';
+    this.poke.model=buildReflexModel(this.rig,this.catalog);
+    this.rig.budget={...this.rig.budget,cog_xyz_m:this.poke.model.cog_xyz_m,cog_offset_xy_m:null};
+    this._buildCog();
+    for(const [index,rotor] of this.rotors.entries()) {
+      rotor.violated=this.partObjs.some(obj=>{
+        const pos=obj.part.mount_xyz_m;
+        return rotorStrike(pos,obj.k.phys,attachPoint(pos,this.chassis.supports)?.point,rotor);
+      });
+      if(rotor.violated && !rotor.discRed) {
+        rotor.discRed=this.R.upload(this.R.fillHandle(),buildDiscFill(rotor.r,rotor.axis,COL.error));
+        rotor.koFill=this.R.upload(this.R.fillHandle(),buildKeepout(rotor.r,rotor.axis,rotor.keepout,COL.error).fill);
+      }
+    }
+    this.anyStrike=this.rotors.some(rotor=>rotor.violated);
+  }
+
   setArticulatedPose(pose) {
     this.articulated = pose;
+    this.lastJoints=null;
     if (!pose) return;
+    this.staticReaction=pose.bodies?articulatedReaction(pose):{channels:{}};
     const lines = new LineBatch(), faces = new FillBatch();
     const blockers = new Set(pose.visibility.flatMap(v => v.blockers));
-    const points = Object.values(pose.poses).map(([p]) => p);
     for (const [a,b] of pose.segments) {
       if (dist(a,b) > 1e-9) lines.seg(a,b,[0.82,0.91,1,0.85],undefined,2);
     }
     for (const {link_id, corners} of pose.geometry) {
-      points.push(...corners);
       const color = blockers.has(link_id) ? [1,0.55,0.2] : [0.35,0.82,0.97];
       for (const bit of [1,2,4]) corners.forEach((p,i) => {
         if (!(i & bit)) lines.seg(p,corners[i|bit],A(color,0.95));
@@ -622,8 +700,6 @@ export class Stage {
       const c = blocked ? [1,0.26,0.18,1] : [0.3,1,0.74,0.42];
       lines.seg(start,end,c,c,blocked ? 2.5 : 1);
     }
-    const extent = Math.max(0.01,...points.map(p => Math.hypot(...p)));
-    this.poseScale = this.span * 0.76 / extent;
     this.R.upload(this.dyn.lines2,lines,true);
     this.R.upload(this.dyn.fills,faces,true);
   }
@@ -632,11 +708,38 @@ export class Stage {
   // opts: { inspect: Inspect Rig mode, hover: picked {type,id} under the pointer }
   draw(layers, sel, opts = {}) {
     const R = this.R, f = this.f, time = this.ctx.time;
+    const active={...this.run,rig:{...this.rig,system:this.articulated?.system??this.rig.system},spatial_scene_sui:this.previewSource||this.run.spatial_scene_sui};
+    this.spatial = this.previewScene && this.previewSource==null ? this.previewScene : compileAutoDirectorScene(active,f,this.catalog);
+    const baseline=this.compareFrames;
+    const extra=[];
+    if(baseline?.length && f.t_s>=baseline[0].t_s && f.t_s<=baseline.at(-1).t_s && layers.baseline!==false) {
+      const prior=this.frameAt(f.t_s,baseline);
+      extra.push({id:'race',type:'GhostPose',props:{style:'target',pose:prior.real_xyz_m,rpy:prior.real_rpy_deg}});
+    }
+    const reference=f.channels?.reference_rpy_deg;
+    if(reference && verifyPropsOffMirror(reference,f.real_rpy_deg).length && reference.length===3 && reference.every(Number.isFinite)) {
+      extra.push({id:'mirror',type:'GhostPose',props:{style:'flip_warn',pose:f.real_xyz_m,rpy:reference}});
+    }
+    if(f.stopping && !this.spatial.nodes.some(node=>node.props.kind==='cone')) extra.push({id:'brake',type:'EnvelopeShape',props:{anchor:'body',kind:'cone',wake:.7}});
+    if(extra.length) this.spatial={...this.spatial,nodes:[...extra,...this.spatial.nodes].slice(0,24)};
+    if(this.poke?.tool && this.spatial.nodes.length<24) this.spatial.nodes.push({id:'handle',type:'PokeHandle',props:{kind:this.poke.tool,anchor:this.poke.anchor}});
+    if(this.swap) {
+      const {choices,index,id}=this.swap, center=this.partWorld(id);
+      choices.forEach((kind,slot)=>{
+        if(!this.kinds[kind]) {
+          const shape=buildPart(kind,this.catalog.part_defs[kind]);
+          this.kinds[kind]={...shape,mesh:R.meshFrom(shape.geo),edges:R.upload(R.linesHandle(),edgesToLines(shape.geo.edges,A(COL.ghost,.7)))};
+        }
+        const angle=2*Math.PI*slot/choices.length;
+        const pos=add(center,scale([Math.cos(angle),Math.sin(angle),.35],this.span*this.vs*.32));
+        R.drawMesh(this.kinds[kind].mesh,{model:poseMatrix(pos,[0,0,0],this.vs),mode:1,alpha:slot===index?.94:.32,holo:slot===index?COL.warn:COL.ghost});
+      });
+    }
+    if(this.gaugeUnavailable && !this.spatial.warnings.includes('ALLOCATION_UNAVAILABLE')) this.spatial.warnings.push('ALLOCATION_UNAVAILABLE');
     if (this.articulated) {
-      const model = mul(this.realModel,scaling(this.poseScale));
+      const model = this.realModel;
       R.drawFill(this.dyn.fills,{model});
       R.drawLines(this.dyn.lines2,{model,noDepth:true});
-      return;
     }
     const strikePulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 2.2);
     const vs = this.vs;
@@ -664,8 +767,12 @@ export class Stage {
     R.drawMesh(this.h.chassis, { model: M, offset: true });
     R.drawMesh(this.h.mounts, { model: M, offset: true });
     R.drawLines(this.h.edges, { model: M, alpha: 0.6 + 0.4 * this.detail });
-    for (const r of this.rotors) {
-      const ang = time * 9 * r.dir;
+    const elapsed = this.rotorTime == null ? 0 : time-this.rotorTime;
+    this.rotorTime = time;
+    for (const [index,r] of this.rotors.entries()) {
+      const level = f.act?.u_norm?.[index] ?? 1;
+      r.phase = (r.phase || 0) + elapsed * r.dir * (level <= .01 ? 0 : level);
+      const ang = r.phase * 9;
       const rm = r.axis === 'x' ? rotX(ang) : rotZ(ang);
       const m = mul(M, mul(translation(...r.pos), rm));
       if (r.violated) R.drawMesh(r.prop, { model: m, tint: A(COL.error, 0.55), emis: scale(COL.error, 0.12 + 0.3 * strikePulse) });
@@ -690,7 +797,13 @@ export class Stage {
     // wiring (inside vehicle, fades with scale)
     if (this.detail > 0.02) R.drawLines(this.h.wires, { model: M, alpha: this.detail, dash: 0.018, pulse: [0.12, 0.09] });
     // ghost vehicle
-    const inspectNear = this.detail > 0.5 && this.divNow < this.span * 1.5;
+    const beliefGap = f.ekf?.belief_xyz_m && (dist(f.real_xyz_m,f.ekf.belief_xyz_m) > 1e-6 ||
+      (f.ekf.belief_rpy_deg && dist(f.real_rpy_deg,f.ekf.belief_rpy_deg) > 1e-6));
+    const inspectNear = this.detail > 0.5 && this.divNow <= .05 && !beliefGap;
+    if(this.run.flip_audit?.passed===false && !this.spatial.nodes.some(node=>node.props.style==='flip_warn')) {
+      const cue=poseMatrix(f.real_xyz_m,this.run.flip_audit.flip_ghost_rpy_deg,this.vs);
+      R.drawMesh(this.h.chassis,{model:cue,mode:1,alpha:.62,holo:COL.error});
+    }
     if (layers.ghost && this.hasSec && this.ghostModel && !inspectNear) {
       const near = this.divNow < this.span * 0.5;
       const gm = near ? mul(this.ghostModel, scaling(1.06)) : this.ghostModel;
@@ -700,7 +813,7 @@ export class Stage {
     // translucent rotors + keep-out shells (always when violated, subtle in Inspect Rig)
     for (const r of this.rotors) {
       const m = mul(M, translation(...r.pos));
-      const ang = time * 7 * r.dir;
+      const ang = r.phase * 7;
       R.drawFill(r.disc, { model: m, alpha: 0.9 });
       R.drawLines(r.arcs, { model: mul(m, r.axis === 'x' ? rotX(ang) : rotZ(ang)), alpha: 0.9 });
       if (r.violated) {
@@ -755,15 +868,9 @@ export class Stage {
         R.drawLines(this.h.conesBadL, { model: M, alpha: fade, noDepth: true, dash: 0.02 });
       }
     }
-    // compass magnetic keep-out spheres + measured distance to the nearest high-current part
+    // Retain the audited clearance line separately from the live current field.
     if (layers.keepout && count(this.keepouts) && this.detail > 0.02) {
       const ka = clamp(this.detail * 1.2, 0, 1);
-      for (const k of this.keepouts) {
-        const c = DRC_COL[k.status] || COL.sensor, m = mul(M, k.ball);
-        R.drawMesh(this.sphere, { model: m, mode: 2, alpha: (k.status === 'pass' ? 0.1 : 0.22) * ka, tint: A(c, 1) });
-        R.drawLines(this.unitRing, { model: m, alpha: 0.7 * ka });
-        R.drawLines(this.unitRing, { model: mul(m, rotX(Math.PI / 2)), alpha: 0.35 * ka });
-      }
       R.drawLines(this.h.keepL, { model: M, alpha: ka, noDepth: true, dash: 0.012 });
     }
     // Rev N -> Rev N+1 ghost diff: previous pose (amber holo wireframe) + movement vectors
@@ -785,7 +892,7 @@ export class Stage {
       R.drawMesh(this.sphere, { model: mul(M, this.cog.ball), tint: A(this.cog.col, 1), emis: scale(this.cog.col, 0.32), alpha: ca, noDepth: true });
     }
     // uncertainty sphere during silence
-    if (f.signal_state === 'silent' && f.uncertainty_m > 0) {
+    if (['silent','degraded'].includes(f.signal_state) && f.uncertainty_m > 0) {
       const r = f.uncertainty_m;
       const m = mul(translation(...f.real_xyz_m), scaling(r));
       const ua = 1 - 0.8 * this.detail;
@@ -821,11 +928,11 @@ export class Stage {
     }
     R.drawLines(this.dyn.lines, { alpha: 1 - 0.65 * this.detail });
     R.drawSprites(this.dyn.sprites);
+    drawSpatial(this,layers);
   }
 
   // ---------------- picking ----------------
   pick(ray, sx, sy, project) {
-    if (this.articulated) return null;
     let best = null, bd = 18;
     for (const p of this.pins || []) {
       const s = project(p.head);
@@ -845,6 +952,13 @@ export class Stage {
       const t = -b - Math.sqrt(disc);
       if (t > 0 && t < bt) { bt = t; best = { type: 'part', id: o.part.part_id }; }
     }
+    for(const {link_id,corners} of this.articulated?.geometry??[]) {
+      const center=this.bodyWorld(lerp3(corners[0],corners[7],.5)), offset=sub(center,ray.o);
+      const depth=dot(offset,ray.d);
+      if(depth>0 && depth<bt && dist(offset,scale(ray.d,depth))<=dist(corners[0],corners[7])/2) {
+        best={type:'link',id:link_id}; bt=depth;
+      }
+    }
     return best;
   }
 
@@ -860,6 +974,7 @@ export class Stage {
   }
 
   cogWorld() {
+    if(this.f?.channels?.com_xyz_m) return this.bodyWorld(this.f.channels.com_xyz_m);
     return this.cog && this.realModel ? xformPoint(this.realModel, this.cog.p) : null;
   }
 

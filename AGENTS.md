@@ -12,7 +12,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 cargo deny --manifest-path crates/core/Cargo.toml check bans
 
-# Python 3D Studio, 30-tool MCP server, bridges, Compatibility Atlas, node client & ocean codecs
+# Python 3D Studio, 32-tool MCP server, bridges, Compatibility Atlas, node client & ocean codecs
 PYTHONPATH=python python3 -m unittest discover -s tests/bench -v
 PYTHONPATH=python python3 -m unittest discover -s python/musubi_mcp/tests -v
 PYTHONPATH=python python3 -m unittest discover -s tests/bridges -v
@@ -21,11 +21,12 @@ PYTHONPATH=python python3 -m unittest discover -s python/musubi_ocean/tests -v
 
 `cargo deny` is scoped to `crates/core/Cargo.toml` on purpose: running it at the workspace root does not scope per crate.
 
-## Source preview 15 checks
+## Source preview 16 checks
 
-- Preserve fixed rigs at `internal_dof == 0`. Test attachment and separation, sampled occlusions and joint poses in Python and Node.js. Report import losses and distinguish F2 calculations from F3 trace comparisons.
-- Keep spatial seals independent of raw quality, preserve P0–P3 recovery order and reject telecommands in the passive telemetry decoder.
-- Keep vault inputs local. Part swaps must retain `instance_id` across graphs. HBOM reports remain advisory and automated evidence grades cannot exceed M4.
+- Keep the Tier-0 3D stage free of nominal floating DOM callouts (`safeRect >= 0.90` at `1440×900`), keep `ui/reflex_kernel.js <= 20,480` bytes and `ui/spatial_ui.js <= 8,192` bytes with zero `eval` or `new Function`, and strip prose from Tier-0 `Musubi SpatialUI` primitives (`TIER0_PROSE_STRIPPED`).
+- Audit external `musubi.sim_trace/1` frames through the Constitutional Physics Referee (`byop_trace.py`), keep flip-on-takeoff positive-feedback checks strictly read-only (`NO_GO` without editing controller gains), and keep `advisory_notch_proposal` separate from `qgc_diff` behind human approval.
+- Preserve fixed rigs at `internal_dof == 0`. Test attachment and separation, sampled occlusions and joint poses in Python and Node.js. Report MJCF/SDFormat import and export losses and distinguish F2 calculations from F3 trace comparisons.
+- Keep spatial seals independent of raw quality, preserve P0–P3 recovery order, reject telecommands in the passive telemetry decoder, keep local vault inputs local, and cap automated evidence grades at M4.
 
 ## Invariants (Do not break)
 
@@ -49,6 +50,6 @@ Never claim in code, UI text, docs or commit messages that:
 ## Subsystems & guides
 
 - **3D Studio & UxV asset catalog (`python/musubi_bench/`, `scripts/musubi_uxv_asset.py`)**: Keep the browser UI single-screen, self-hosted (zero external CDN fetches) and demand-driven (`0%` idle rendering when paused). Body coordinates use FLU (`+X` forward, `+Y` left, `+Z` up); ArduPilot/PX4 exports convert lever arms and board rotations into FRD (`+X` forward, `+Y` right, `+Z` down). Follow [Musubi 3D Studio](docs/musubi-bench.md) and [Add a chassis or sensor](docs/build-a-uxv-asset.md).
-- **MCP server (`python/musubi_mcp/`)**: Thirty stdio tools using only the Python standard library ([guide](docs/mcp-server.md)). Keep node queries read-only and enforce symlink-refusing, root-anchored file access.
+- **MCP server (`python/musubi_mcp/`)**: Thirty-two stdio tools using only the Python standard library ([guide](docs/mcp-server.md)). Keep node queries read-only and enforce symlink-refusing, root-anchored file access.
 - **Node, ocean profiles & adapters**: Exercise `musubi-node` with platform observations, `VerticalProfile` (`0x04`), 168-byte summaries, `--node-id`, `--no-relay` / `hops` / `max_hops`, WAL recovery, and missing-`sigma_m` `DEGRADED` (`field-missing:sigma`). Follow [Build an adapter with AI](docs/build-an-adapter-with-ai.md) for new adapters.
 - **Recorded inputs & northbound exports**: Retain valid prefixes before truncated log tails, account for ArduPilot `FILE` records, preserve observation and receipt clocks in CoT/NVG, keep undeclared domains `Unknown` (`a-u-X`), and emit `hae="9999999.0"` with `m:alt_m` and `m:alt_ref="MSL-assumed"` for uncorrected MSL altitude.

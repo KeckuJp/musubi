@@ -96,6 +96,8 @@ def model_assumptions_for(domain: str, fidelity: str) -> list[str]:
         "Euler angular dynamics I*omega_dot + omega x (I*omega) = tau, cascaded position/angle/rate PID control, "
         "first-order actuator and gyro filter lags, linear mixer allocation around true CoG with per-actuator "
         "saturation, and ohmic battery terminal voltage sag V_term = V_nom - I*R_int.",
+        "Replay vibration uses injected acceleration RMS, high-band zero crossings, actuator lag and clipping-fault duty; "
+        "generic drives share a throttle proxy. These envelopes are not measured spectra.",
     ]
     if domain == "space":
         items.append(
@@ -567,6 +569,7 @@ def analyze_control_allocation(rig: dict, definitions: dict, inertia_info: dict 
 
     if domain == "space":
         wheel_axes: list[list[float]] = []
+        wheel_positions = []
         wheel_torques: list[float] = []
         wheel_momenta: list[float] = []
         mtq_torques: list[float] = []
@@ -581,6 +584,7 @@ def analyze_control_allocation(rig: dict, definitions: dict, inertia_info: dict 
                 h_max = float(p.get("max_momentum_nms", spec.get("max_momentum_nms", DEFAULT_RW_MAX_MOMENTUM_NMS)))
                 for ax in axes:
                     wheel_axes.append(ax)
+                    wheel_positions.append(p['mount_xyz_m'])
                     wheel_torques.append(t_max)
                     wheel_momenta.append(h_max)
             elif _is_magnetorquer(p):
@@ -628,6 +632,7 @@ def analyze_control_allocation(rig: dict, definitions: dict, inertia_info: dict 
             actuator_count=n_wheels + len(mtq_torques) + thruster_count,
             reaction_wheel_count=n_wheels,
             reaction_wheel_axes=wheel_axes,
+            actuator_positions=wheel_positions,
             wheel_max_torques_nm=wheel_torques,
             wheel_max_momenta_nms=wheel_momenta,
             rw_max_torque_nm=rw_t_max,
@@ -694,6 +699,7 @@ def analyze_control_allocation(rig: dict, definitions: dict, inertia_info: dict 
         return dict(
             domain=domain,
             actuator_count=n_act,
+            actuator_positions=[None]*3 if is_torpedo else [mount[0] for mount in mounts],
             effectiveness_matrix=b_mat,
             controllability_rank=rank,
             n_minus_1_controllable=n_minus_1_ok,
@@ -726,6 +732,7 @@ def analyze_control_allocation(rig: dict, definitions: dict, inertia_info: dict 
     return dict(
         domain=domain,
         actuator_count=2,
+        actuator_positions=[[0., -half_track, 0.], [0., half_track, 0.]],
         effectiveness_matrix=b_mat,
         controllability_rank=rank,
         n_minus_1_controllable=False,
@@ -1368,6 +1375,7 @@ def simulate_6dof_screening(
     n_rw = alloc_info.get("reaction_wheel_count", 0) if domain == "space" else 0
     tau_rw_act = [0.0] * n_rw
     h_rw = [0.0] * n_rw
+    envelope = []
     act_generic = [0.0, 0.0, 0.0]
     tau_generic_act = [0.0, 0.0, 0.0]
 
@@ -1662,6 +1670,7 @@ def simulate_6dof_screening(
 
         saturated = False
         max_act_pct = 0.0
+        yaw_scale = 1.0
         rw_pct_now = 0.0
         brownout_now = False
 
@@ -1990,7 +1999,8 @@ def simulate_6dof_screening(
 
                 # Electrical load & terminal voltage sag from actual rotor effort.
                 p_total_w = avionics_w + nominal_prop_w * (p_prop_acc / n_z)
-                v_term = v_ocv - (p_total_w * inv_v_nom) * r_int_ohm
+                current_a = p_total_w * inv_v_nom
+                v_term = v_ocv - current_a * r_int_ohm
                 if v_term < v_floor:
                     v_term = v_floor
                 soc_pct -= p_total_w * inv_3600_cap
@@ -2527,6 +2537,7 @@ def simulate_6dof_screening(
         previous_sample = sample
 
         # Downsampled frame & telemetry trace emission at dt_s.
+        envelope.append((8.0*vibration*n_az, saturated, bool(vibration)))
         if step % steps_per_frame:
             continue
 
@@ -2571,6 +2582,26 @@ def simulate_6dof_screening(
             part_statuses=statuses,
         )
         f["guard_blocked"] = blocked_since_frame
+        levels = [min(1., max(0., throttle))] * alloc_info['actuator_count']
+        if hover_capable:
+            for index, value in zip(z_rot_idx, u_rotors):
+                levels[index] = value
+            for index in x_rot_idx:
+                levels[index] = fx_true / (len(x_rot_idx) * per_rot_n)
+        momentum = [0.] * 3
+        if n_rw:
+            levels = [abs(value)/max(limit, 1e-9) for value, limit in zip(tau_rw_act, wheel_t_max)]
+            momentum = [sum(value*axis[index] for value, axis in zip(h_rw, wheel_axes)) for index in range(3)]
+        f['act'] = dict(u_norm=levels, sat_pct=100*sum(row[1] for row in envelope)/len(envelope),
+                        ceiling_flags=[value >= .999 for value in levels], yaw_scale=yaw_scale,
+                        rw_momentum_nms=momentum, bus_v=v_term, bus_a=current_a)
+        rms = math.sqrt(sum(row[0]**2 for row in envelope)/len(envelope))
+        crossings = sum(left[0]*right[0] < 0 for left, right in zip(envelope, envelope[1:]))
+        frequency = crossings/(2*h*max(1, len(envelope)-1))
+        f['vib'] = dict(rms_mps2=rms, dom_freq_hz=frequency, bands_mps2=[0., 0., rms],
+                        phase_lag_deg=math.degrees(math.atan(2*math.pi*frequency*model['tau'])) if frequency else 0.,
+                        imu_clip_pct=100*sum(row[2] for row in envelope)/len(envelope))
+        envelope.clear()
         if blocked_since_frame:
             statuses[vehicle_part] = "error"
         frames.append(f)

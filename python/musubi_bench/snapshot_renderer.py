@@ -21,6 +21,7 @@ import zlib
 from .catalog_loader import PRIVATE, catalog, rotation_rows
 from .drc import buoyancy_center, run_drc
 from .spatial import PART_OPTIONAL, RIG_OPTIONAL, normalize_rig
+from .spatial_ui import compile_auto_director_scene
 
 SCHEMA = "musubi.studio.snapshot/1"
 VIEWS = ("quad_panel", "iso", "top", "side", "trajectory_compare")
@@ -1355,6 +1356,71 @@ def _sun_vector(ctx: dict) -> tuple[float, float, float] | None:
 # View 1: 3D Isometric Engineering View ("iso")
 # ---------------------------------------------------------------------------
 
+def _spatial_geometry(ctx, canvas, proj, scale):
+    pose = ctx['snapshot_pose']
+    if not pose:
+        return
+    span = ctx['rig']['chassis_span_m']
+    origin = pose['real_xyz_m']
+    inverse = tuple(zip(*rotation_rows(pose.get('real_rpy_deg', [0]*3))))
+    channels = pose.get('channels', {})
+
+    def offset(point, direction, amount=1):
+        return [base+amount*delta for base, delta in zip(point, direction)]
+
+    def stroke(points, color=CYAN, closed=False):
+        canvas.draw_polyline([proj.project(point)[:2] for point in points], color, 1.6, 225, closed)
+
+    def rim(center, axis, radius):
+        side = _vec_norm(_vec_cross(axis, (1,0,0) if abs(axis[2]) > .9 else (0,0,1)))
+        up = _vec_cross(axis, side)
+        return [offset(offset(center, side, radius*math.cos(angle)), up, radius*math.sin(angle))
+                for angle in (math.tau*step/24 for step in range(24))]
+
+    for node in ctx['snapshot_scene']['nodes']:
+        props = node['props']
+        if node['type'] == 'CylinderGauge' and props.get('kind') == 'thrust':
+            values = props.get('values', [])
+            for index, rotor in enumerate(ctx['chassis_def'].get('rotors') or []):
+                if not values or props.get('anchor') not in (None, 'body', 'rotor:*', f'rotor:{index}'):
+                    continue
+                load = min(1, abs(values[index] if index < len(values) else values[0])/max(.001, props.get('ceiling', 1)))
+                if load < props.get('wake', 0):
+                    continue
+                hub = [value*scale for value in rotor['pos_m']]
+                axis = (0,0,1) if rotor['axis'] == 'z' else (1,0,0)
+                radius = rotor['radius_m']*scale*.49
+                cap = rim(offset(hub, axis, span*.45*load), axis, radius)
+                stroke(rim(offset(hub, axis, span*.45), axis, radius), ERROR, True)
+                stroke(cap, ERROR if load >= 1 else CYAN, True)
+                for base, top in zip(rim(hub, axis, radius)[::4], cap[::4]):
+                    stroke([base, top])
+        elif props.get('style') == 'belief' and 'pose' in props:
+            center = _rot_apply(inverse, offset(props['pose'], origin, -1))
+            attitude = rotation_rows(pose.get('ekf', {}).get('belief_rpy_deg', [0]*3))
+            stroke([offset(center, _rot_apply(inverse, _rot_apply(attitude, point)), span)
+                    for point in ((.45,0,0),(-.3,.25,0),(-.15,0,.08),(-.3,-.25,0))], CYAN, True)
+            if 'cov' in props:
+                axes = [max(.008, 5*math.sqrt(max(0, value))) for value in props['cov']]
+                for normal in ((1,0,0),(0,1,0),(0,0,1)):
+                    stroke([offset(center, _rot_apply(inverse, [value*size for value, size in zip(point, axes)]))
+                            for point in rim((0,0,0), normal, 1)], CYAN, True)
+        elif props.get('kind') == 'polygon' and channels.get('support_polygon_xy_m'):
+            floor = channels.get('floor_m', 0)
+            stroke([(*point, floor) for point in channels['support_polygon_xy_m']], CYAN, True)
+            if 'zmp_xy_m' in channels:
+                stroke(rim((*channels['zmp_xy_m'], floor), (0,0,1), span*.035), ERROR, True)
+    cone = pose.get('stopping')
+    if cone and cone['ratio'] >= .7:
+        axis = _rot_apply(inverse, cone['axis'])
+        length = min(span*.55, cone['stopping_cone_length_m'])
+        cap = rim(offset((0,0,0), axis, length), axis, length*cone['stopping_cone_radius_m']/cone['stopping_cone_length_m'])
+        color = ERROR if cone['contact_xyz_m'] else CYAN
+        stroke(cap, color, True)
+        for point in cap[::4]:
+            stroke([(0,0,0), point], color)
+
+
 def _render_iso_viewport(canvas: Canvas, rect: tuple[int, int, int, int], ctx: dict, panel_title: str = "3D ISOMETRIC RIG & DRC OVERLAYS") -> None:
     rx, ry, rw, rh = rect
     canvas.draw_panel(rx, ry, rw, rh, fill=PANEL_BG, border=PANEL_BORDER, radius=6, header_h=22)
@@ -1640,6 +1706,7 @@ def _render_iso_viewport(canvas: Canvas, rect: tuple[int, int, int, int], ctx: d
         canvas.draw_arrow(tx, ty, tx + du, ty - dv, acol, thickness=1.5, head=5.5)
         canvas.draw_text(int(tx + du * 1.25 - 5), int(ty - dv * 1.25 - 3), albl, color=acol, scale=1)
 
+    _spatial_geometry(ctx, canvas, proj, cscale)
     bar_m, bar_lbl = _choose_scale_bar(span, proj.px_per_m)
     bar_px = int(round(bar_m * proj.px_per_m))
     bx, by = rx + 12, ry + rh - 14
@@ -2659,6 +2726,7 @@ def render_snapshot(
     rig_or_run: dict,
     *,
     view: str = "quad_panel",
+    frame_index: int = 0,
     width: int = 1280,
     height: int = 800,
     drc_report: dict | None = None,
@@ -2680,6 +2748,12 @@ def render_snapshot(
         asset_catalog=asset_catalog,
     )
 
+    poses = ctx['frames'] or [{}]
+    if type(frame_index) is not int or not 0 <= frame_index < len(poses):
+        raise ValueError('snapshot frame outside replay')
+    ctx['snapshot_pose'] = poses[frame_index]
+    ctx['snapshot_scene'] = compile_auto_director_scene(dict(ctx['run'] or {}, rig=ctx['rig'], drc_report=ctx['drc']),
+                                                       poses[frame_index], ctx['definitions'])
     if view == "quad_panel":
         _render_quad_panel_view(canvas, ctx, title)
     elif view == "trajectory_compare":
@@ -2726,6 +2800,7 @@ def render_snapshot(
         "byte_length": len(png_bytes),
         "sha256": digest,
         "png_base64": b64,
+        "spatial_scene": ctx['snapshot_scene'],
         "out_path": out_str,
         "caption": caption,
         "egress_bytes": 0,

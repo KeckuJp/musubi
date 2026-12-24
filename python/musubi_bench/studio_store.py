@@ -10,6 +10,10 @@ import shlex
 import tempfile
 
 from .bench_sheet import build_bench_sheet
+from .byop_trace import audit_flip_on_takeoff, audit_sim_trace, build_physics_spec, sim_export
+from .spatial_ui import compile_auto_director_scene
+from .spatial import cage_reasons, event, make_run
+from .shadow_twin import advisory_notch_proposal
 from .catalog_loader import PRIVATE, catalog
 from .drc import build_human_signoff, run_drc
 from .fc_params import audit_fc_params, build_qgc_diff, export_rig_config
@@ -337,9 +341,10 @@ class StudioStore:
                              active_stack=(audit or {}).get("detected_stack", "px4"))
         rev = build_rev_diff(parent or (before["rig"] if before is not None else None), rig, asset_catalog=definitions)
         comparison = build_run_comparison(run, before)
-        run.update(drc_report=drc, qgc_diff=qgc, rev_diff=rev,
+        run.update(drc_report=drc, qgc_diff=qgc, rev_diff=rev, advisory_notch_proposal=advisory_notch_proposal(run['frames']),
                    bench_sheet=build_bench_sheet(rig, asset_catalog=definitions, qgc_diff=qgc, drc_report=drc),
                    run_comparison=comparison, human_signoff_checklist=build_human_signoff(rig, qgc, rev))
+        run['spatial_scene'] = compile_auto_director_scene(run, (run.get('frames') or [{}])[0], definitions)
         if run.get("iteration_diff"):
             run["iteration_diff"].update(comparison_status=comparison["status"],
                                          comparable_drift=comparison["comparable_drift"])
@@ -487,6 +492,57 @@ class StudioStore:
             atomic_json(self.pending, intent)
             self._finish(intent)
         return notes[-1]
+
+    def sim_export(self, run_id=None, *, rig=None, param_text=None):
+        definitions = catalog(self.root)
+        if sum(value is not None for value in (run_id, rig, param_text)) > 1:
+            raise ValueError('choose one rig source')
+        if param_text is not None:
+            rig = reconstruct_rig(param_text, asset_catalog=definitions)['rig']
+        elif rig is None:
+            rig = self.get(run_id)['rig']
+        return sim_export(normalize_rig(rig, asset_catalog=definitions), definitions, param_text)
+
+    def sim_present(self, title, trace_json, *, rig_json=None, run_id=None, scene_sui='',
+                    sim_engine='external_agent', save_in_studio=True):
+        if not isinstance(scene_sui,str) or len(scene_sui.encode()) > 65536 or type(save_in_studio) is not bool:
+            raise ValueError('invalid scene or save flag')
+        definitions = catalog(self.root)
+        if rig_json is not None:
+            if run_id is not None:
+                raise ValueError('choose one rig source')
+            rig = normalize_rig(json.loads(rig_json) if isinstance(rig_json,str) else rig_json, asset_catalog=definitions)
+        else:
+            rig = self.get(run_id)['rig']
+        audit = audit_sim_trace(rig, trace_json, physics_spec=build_physics_spec(rig, definitions), sim_engine=sim_engine)
+        flip = audit_flip_on_takeoff(rig, asset_catalog=definitions)
+        frames = audit.pop('frames')
+        events = []
+        by_time = {pose['t_s']:pose for pose in frames}
+        for warning in audit['warnings']:
+            event(events, by_time[warning['t_s']], warning['code'], None, warning['code'],
+                  'Simulation envelope check', 'Review the source simulation.')
+        if flip['passed'] is False:
+            event(events, frames[0], flip['code'], None, 'NO_GO: positive feedback', ', '.join(flip['inverted_axes']),
+                  'Verify board orientation and rotor order with propulsion disabled.', 'error')
+        previous = None
+        for pose in frames:
+            reasons, contact = cage_reasons(pose, previous, rig['safety_cage'])
+            pose['guard_blocked'] = bool(reasons)
+            if reasons and not (previous and previous['guard_blocked']):
+                event(events, pose, 'SAFETY_CAGE_BLOCK', None, 'Simulation cage breach', ', '.join(reasons),
+                      'Review the source trace.', 'error', contact)
+            previous = pose
+        run = make_run(title, rig, frames, events, headline='External simulation · human review required', asset_catalog=definitions)
+        run.update(physics_audit=audit, flip_audit=flip, spatial_scene_sui=scene_sui)
+        if 'system' in audit:
+            run['system'] = audit.pop('system')
+        scene = compile_auto_director_scene(dict(run, drc_report=run_drc(rig, asset_catalog=definitions)), frames[0], definitions)
+        if save_in_studio:
+            self.save(run)
+        return dict(run_id=run['run_id'] if save_in_studio else None, saved_in_studio=save_in_studio,
+                    physics_audit=audit, flip_audit=flip, verdict=run['verdict'], spatial_scene=scene,
+                    advisory_notch_proposal=advisory_notch_proposal(frames))
 
     def export(self, target="ardupilot", run_id=None):
         definitions = catalog(self.root)

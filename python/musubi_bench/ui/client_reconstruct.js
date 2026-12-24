@@ -2242,6 +2242,21 @@ export function runEntry(run) {
 const ATTACHED = ['drc_report', 'qgc_diff', 'rev_diff', 'bench_sheet', 'run_comparison', 'human_signoff_checklist', 'iteration_diff'];
 
 // The computed review panels the Studio attaches to every run it returns (studio_store._attach).
+import { compileAutoDirectorScene } from './spatial_ui.js';
+import { stoppingCone } from './director.js';
+
+function advisoryNotchProposal(frames) {
+  let peak;
+  for(const {vib} of frames) {
+    if(vib?.dom_freq_hz>0 && (!peak || (vib.rms_mps2??0)>(peak.rms_mps2??0))) peak=vib;
+  }
+  if(!peak) return null;
+  const freq=peak.dom_freq_hz, crossover=Math.min(20,freq/2);
+  return {requires_explicit_human_approval:true,INS_HNTCH_FREQ:freq,IMU_GYRO_DNF_FREQ:freq,
+    phase_lag_penalty_deg:Math.atan2(freq*crossover/5,freq**2-crossover**2)/RAD,crossover_hz:crossover,
+    model_assumptions:['Analog notch Q=5; illustrative crossover, not measured loop phase.']};
+}
+
 export function attachRun(run, catalog, { before = null, parentRig = null } = {}) {
   for (const key of ATTACHED) delete run[key];
   if (before) run.iteration_diff = iterationDiff(before, run);
@@ -2254,7 +2269,9 @@ export function attachRun(run, catalog, { before = null, parentRig = null } = {}
   Object.assign(run, {
     drc_report: drc, qgc_diff: qgc, rev_diff: rev, bench_sheet: buildBenchSheet(rig, catalog, qgc, drc), run_comparison: comparison,
     human_signoff_checklist: buildHumanSignoff(rig, qgc, rev),
+    advisory_notch_proposal: advisoryNotchProposal(run.frames??[]),
   });
+  run.spatial_scene = compileAutoDirectorScene(run, run.frames?.[0] || {}, catalog);
   if (run.iteration_diff) Object.assign(run.iteration_diff, { comparison_status: comparison.status, comparable_drift: comparison.comparable_drift });
   if (run.source === 'rig_inspection' || comparison.is_static_check) {
     run.comparison = { ...run.comparison, status: 'STATIC_CHECK', eligible: false, reason: 'static_bench_pose' };
@@ -2837,6 +2854,7 @@ class LogReport {
     this.defaults = new Set();
     this.tracks = new Map();
     this.attitude = [];
+    this.desired = [];
     this.firstUs = null;
   }
   time(us) {
@@ -2912,11 +2930,15 @@ function readTlog(r, data, stamped) {
           } else if (kind === 9 || kind === 10) r.param(key, float32Value(value));
         }
       } else if (msgid === 33) {
+        r.primarySystem ??= system;
+        if (system !== r.primarySystem) { pos = end; continue; }
         r.position(t, p.getInt32(4, true) / 1e7, p.getInt32(8, true) / 1e7, p.getInt32(12, true) / 1000, 'fused');
       } else if (msgid === 24 && payload[28] >= 3) {
         r.position(t, p.getInt32(8, true) / 1e7, p.getInt32(12, true) / 1e7, p.getInt32(16, true) / 1000, 'gps');
-      } else if (msgid === 30) {
+      } else if (msgid === 30 && component === 1) {
+        const before = r.attitude.length;
         r.attitudeDeg(t, p.getFloat32(4, true) / RAD, p.getFloat32(8, true) / RAD, p.getFloat32(12, true) / RAD);
+        if (r.attitude.length > before) r.attitude.at(-1).push(system);
       }
     }
     pos = end;
@@ -2997,6 +3019,8 @@ function readBin(r, data) {
       } else if (clock && name === 'ATT') {
         const [roll, pitch, yaw] = ['Roll', 'Pitch', 'Yaw'].map((k) => (layout[k] ? binNumber(view, layout[k][0], pos + layout[k][1]) : null));
         if (roll !== null && pitch !== null && yaw !== null) r.attitudeDeg(t, roll, pitch, yaw);
+        const desired = ['DesRoll', 'DesPitch', 'DesYaw'].map(key => layout[key] && binNumber(view, layout[key][0], pos + layout[key][1]));
+        if (desired.every(Number.isFinite)) r.desired.push([t, ...desired]);
       }
     }
     pos += size;
@@ -3095,8 +3119,10 @@ function readUlog(r, data) {
           };
           if (layout.timestamp?.type === 'uint64_t') {
             const t = r.time(read('timestamp'));
-            if (topic === 'vehicle_attitude' && layout.q?.count === 4) {
-              const [w, x, y, z] = [0, 1, 2, 3].map((i) => read('q', i));
+            if (topic === 'vehicle_attitude' && instance === 0 && layout.q?.count === 4) {
+              const quat = [0, 1, 2, 3].map((i) => read('q', i));
+              const norm = Math.sqrt(quat.reduce((sum, value) => sum + value * value, 0));
+              const [w, x, y, z] = quat.map(value => norm >= 1e-9 ? value / norm : NaN);
               const roll = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
               const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x))));
               const yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
@@ -3169,6 +3195,8 @@ function readText(r, data) {
         if (obs[field] !== undefined && obs[field] !== null && Number.isFinite(raw)) { t = r.time(Math.trunc(raw) * scale); break; }
       }
       if (t === null) t = count * 0.2;
+      const timing = Object.fromEntries(['clock_skew_ms','sampling_window_ms'].filter(key=>hasOwn(obs,key)).map(key=>[key,obs[key]]));
+      if(Object.keys(timing).length && Object.values(timing).every(value=>isNum(value)&&Math.abs(value)<=1e9) && !(timing.sampling_window_ms<0)) (r.exposures??={})[t]=timing;
       count += 1;
       r.position(t, Number(obs.lat_deg), Number(obs.lon_deg), Number(obs.alt_m ?? 0), 'gps');
     }
@@ -3216,13 +3244,185 @@ export function decodeLog(buffer, filename = 'capture.log') {
   else readText(r, data);
   const role = ['fused', 'gps', 'gps2'].find((k) => (r.tracks.get(k) || []).length) || null;
   const track = role ? r.tracks.get(role).sort((a, b) => a[0] - b[0]) : [];
-  return { filename: name, format: r.format, params: r.params, param_count: Object.keys(r.params).length, position_role: role, positions: track, attitude: r.attitude.sort((a, b) => a[0] - b[0]) };
+  const attitudes = r.attitude.filter(row => !r.primarySystem || row[4] === r.primarySystem).map(row => row.slice(0, 4)).sort((a,b) => a[0]-b[0]);
+  return { exposures:r.exposures, filename: name, format: r.format, params: r.params, param_count: Object.keys(r.params).length, position_role: role, positions: track, attitude: attitudes, attitudes, desired: r.desired.sort((a,b) => a[0]-b[0]) };
 }
 
 function project(origin, [lat, lon, alt]) {
   const east = (pmod(lon - origin[1] + 180, 360) - 180) * RAD * 6378137 * Math.cos(origin[0] * RAD);
   const north = (lat - origin[0]) * RAD * 6378137;
   return [pyRound(east, 5), pyRound(north, 5), pyRound(alt - origin[2], 5)];
+}
+
+export function simExportClient(rig,catalog,model) {
+  const anchors = ['body','cog','ground', ...(catalog.chassis_defs[rig.chassis].rotors || []).map((_,index) => `rotor:${index}`)];
+  const sensors = [];
+  let nominal_v = null, capacity_wh = 0, r_int_mohm = rig.internal_resistance_mohm ?? null;
+  for (const part of rig.parts) {
+    anchors.push('part:'+part.part_id);
+    const spec = catalog.part_defs[part.kind], volume = spec.sensor_volume;
+    if (spec.category === 'power') {
+      nominal_v ??= part.nominal_voltage_v ?? spec.nominal_voltage_v ?? null;
+      capacity_wh += part.capacity_wh ?? spec.capacity_wh ?? 0;
+      r_int_mohm ??= part.internal_resistance_mohm ?? spec.internal_resistance_mohm ?? null;
+    }
+    if (volume || FC_KINDS.includes(part.kind) || ['navigation','perception'].includes(spec.category)) {
+      anchors.push('sensor:'+part.part_id);
+      sensors.push({part_id:part.part_id,mount_xyz_m:part.mount_xyz_m,mount_rpy_deg:part.mount_rpy_deg,
+        fov_deg:part.fov_deg ?? volume?.default_fov_deg ?? null,range_m:part.range_m ?? volume?.default_range_m ?? null,
+        temporal_contract:{expected_rate_hz:part.metrics.rate_hz ?? null,max_latency_ms:part.metrics.latency_ms ?? null,max_skew_ms:part.metrics.clock_skew_ms ?? null}});
+    }
+  }
+  nominal_v ||= ({space:28,subsurface:14.8})[model.domain] ?? 22.2;
+  capacity_wh ||= model.domain === 'space' ? 40 : 133.2;
+  r_int_mohm ??= Math.max(12,Math.min(180,180/Math.max(.5,capacity_wh/nominal_v)));
+  const {inv,mixer,flip_audit,controlled,liftCount,...spec} = model;
+  const prompt = 'musubi.spatial_ui/1: one name=Primitive(key=value) per line; valid_anchors, $ch.<name>, $vib.*, $act.*, $ekf.*. '+
+    'GhostPose CylinderGauge EnvelopeShape PhaseArc ModalDeform StressRipple RayBundle FrustumField SensorEyePip '+
+    'CometMarker RibbonTrack PokeHandle StrobeLens Scene([names]). Prose only in DrawerSection(kind="note",body="...").';
+  const [[xx,xy,xz],[,yy,yz],[,,zz]] = model.inertia_kgm2;
+  const sites = model.actuators.map((item,index)=>item.pos_m ? `<site name="actuator_${index}" pos="${item.pos_m.join(' ')}"/>` : '').join('');
+  const gravity = model.domain === 'space' ? '<option gravity="0 0 0"/>' : '';
+  const mjcf_xml = `<mujoco>${gravity}<worldbody><body name="base_link"><freejoint/><inertial mass="${model.mass_kg}" pos="${model.cog_xyz_m.join(' ')}" fullinertia="${[xx,yy,zz,xy,xz,yz].join(' ')}"/>${sites}</body></worldbody></mujoco>`;
+  return structuredClone({schema:'musubi.sim_export/1',physics_spec:{...spec,valid_anchors:anchors,sensors,battery:{nominal_v,capacity_wh,r_int_mohm},spatial_ui_grammar_spec:prompt},
+    mjcf_xml,ros2_urdf:urdf(rig,catalog),flip_audit,spatial_ui_prompt:prompt+' FLU, metres, degrees, +Z up. Anchors: '+anchors.join(', ')});
+}
+
+export function simPresentClient(options,rig,catalog,model) {
+  let payload = options.trace_json;
+  if (typeof payload === 'string') {
+    try { payload = JSON.parse(payload); }
+    catch {
+      payload = payload.split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
+      if(payload[0]?.schema && !hasOwn(payload[0],'t_s')) {
+        need(!hasOwn(payload[0],'frames'),'Duplicate trace frames');
+        payload={...payload[0],frames:payload.slice(1)};
+      }
+    }
+  }
+  const scene = options.scene_sui ?? '';
+  need(typeof scene === 'string' && new TextEncoder().encode(scene).length <= 65536,'Invalid scene');
+  need(typeof options.title === 'string' && options.title.trim(),'Missing title');
+  need(!payload.schema || payload.schema === 'musubi.sim_trace/1','Invalid schema');
+  need(!hasOwn(payload,'coordinate_frame') || payload.coordinate_frame==='FLU','Invalid coordinate frame');
+  const rows = Array.isArray(payload) ? payload : payload.frames ?? [payload];
+  const system=hasOwn(payload,'mechanism_id') && hasOwn(REFERENCE_SYSTEMS_JS,payload.mechanism_id)?REFERENCE_SYSTEMS_JS[payload.mechanism_id]:null;
+  need(!hasOwn(payload,'mechanism_id')||system,'Unknown reference mechanism');
+  const joints=system?.joints.filter(joint=>joint.type!=='fixed');
+  need(Array.isArray(rows) && rows.length && rows.length <= 100000,'Invalid trace');
+  const warnings = [], events = [], frames = [];
+  const angles = values => vector(values).map(value => { need(Math.abs(value)<=360,'Invalid rotation'); return value; });
+  const check = value => {
+    if (typeof value === 'number') need(Number.isFinite(value),'Invalid number');
+    if (value && typeof value === 'object') {
+      need(!value.human_signoff && !/^\s*M5/i.test(value.maturity_tier),'Invalid approval');
+      Object.values(value).forEach(check);
+    }
+  };
+  check(payload);
+  for (const row of rows) {
+    const time = row.t_s, prev = frames.at(-1);
+    need(isNum(time) && time >= 0 && (!prev || time > prev.t_s),'Invalid time');
+    const real = vector(row.real_xyz_m), rpy = angles(row.real_rpy_deg ?? [0,0,0]);
+    const pose = frame(time,real,vector(row.ghost_xyz_m ?? real),{real_rpy_deg:rpy,ghost_rpy_deg:angles(row.ghost_rpy_deg ?? rpy)});
+    const warn = code => {
+      warnings.push({code,t_s:time});
+      event(events,pose,code,null,code,'Simulation envelope check','Review the source simulation.');
+    };
+    if (prev && row.impulse !== true && dist(real,prev.real_xyz_m) > 5*model.max_speed_mps*(time-prev.t_s)) warn('KINEMATIC_DISCONTINUITY');
+    if ((row.closed_loop ?? payload.closed_loop) && (row.temporal_delay_ms ?? payload.temporal_delay_ms) === 0 && !warnings.some(item => item.code === 'IDEAL_ZERO_LATENCY_WARN')) warn('IDEAL_ZERO_LATENCY_WARN');
+    for (const key of ['vib','ekf','channels','joints_rad','joint_torque_pct','detached_poses']) {
+      if (row[key] != null) pose[key] = structuredClone(row[key]);
+    }
+    pose.signal_state = row.signal_state ?? 'ok';
+    if(system) need(Object.keys(pose.joints_rad??{}).length===joints.length && joints.every(joint=>isNum(pose.joints_rad[joint.joint_id])),'Incomplete mechanism pose');
+    for(const key of ['clock_skew_ms','sampling_window_ms','harness_bend_ratio','regen_overvolt_pct']) {
+      if(hasOwn(row,key)) {
+        need(!hasOwn(pose.channels??{},key),'Duplicate channel');
+        (pose.channels??={})[key]=row[key];
+      }
+      if(hasOwn(pose.channels??{},key)) {
+        const value=pose.channels[key];
+        need(isNum(value)&&Math.abs(value)<=1e9&&(key==='clock_skew_ms'||value>=0),'Invalid measurement');
+      }
+    }
+    pose.uncertainty_m = row.uncertainty_m ?? 0;
+    need(['ok','silent','degraded'].includes(pose.signal_state) && isNum(pose.uncertainty_m) && pose.uncertainty_m >= 0,'Invalid uncertainty');
+    if (pose.ekf) {
+      const ekf = pose.ekf;
+      vector(ekf.belief_xyz_m); angles(ekf.belief_rpy_deg);
+      need(vector(ekf.cov_xyz_m2).every(value=>value>=0) && isNum(ekf.nis_max) && ekf.nis_max>=0,'Invalid estimate');
+      ekf.rejected_sensors ??= [];
+      need(Array.isArray(ekf.rejected_sensors) && ekf.rejected_sensors.every(value=>typeof value === 'string' && value.trim()),'Invalid sensors');
+    }
+    for (const key of ['vib','channels','joints_rad','joint_torque_pct','detached_poses']) {
+      if (!(key in pose)) continue;
+      need(typeof pose[key] === 'object' && !Array.isArray(pose[key]),'Invalid telemetry');
+      for (const [name,value] of Object.entries(pose[key])) {
+        if (key === 'detached_poses') { vector(value.xyz_m); angles(value.rpy_deg); }
+        else if(key==='channels' && ['angular_rate_rad_s','com_xyz_m','cob_xyz_m','tether_anchor_xyz_m','recoil_impulse_ns','cog_jump_m','sun_xyz','mtq_dipole_am2','tipping_torque_nm','base_delta_omega_rad_s'].includes(name)) vector(value);
+        else if(key==='channels' && ['bus_a','floor_m','child_scale','rw_limit_nms','tether_tension_n','tether_limit_n','cavitation_ratio','occluded','stribeck_spike','plume_impingement','eclipse_snap','gnss_denied','range_m','sun_exclusion_deg','horizon_deg','seafloor_z_m'].includes(name)) need(isNum(value)&&Math.abs(value)<=1e9,'Invalid spatial measurement');
+        else if(key==='channels' && ['support_polygon_xy_m','harness_xyz_m'].includes(name)) {
+          const polygon=name==='support_polygon_xy_m';
+          need(Array.isArray(value)&&value.length>=(polygon?3:2)&&value.length<=64&&value.every(point=>Array.isArray(point)&&point.length===(polygon?2:3)&&point.every(isNum)),'Invalid spatial path');
+        } else if(key==='channels'&&name==='zmp_xy_m') need(Array.isArray(value)&&value.length===2&&value.every(isNum),'Invalid ZMP');
+        else if(key==='channels' && name==='child_corners_m') need(Array.isArray(value)&&value.length&&value.length<=1024&&value.length%24===0&&value.every(isNum),'Invalid detached boxes');
+        else if (key === 'channels' && Array.isArray(value)) need(value.length && value.length<=1024 && value.every(isNum),'Invalid channel');
+        else if (key === 'vib' && name === 'bands_mps2') need(vector(value).every(level=>level>=0),'Invalid bands');
+        else need(isNum(value) && (key !== 'vib' || name === 'phase_lag_deg' || (value>=0 && (name !== 'imu_clip_pct' || value<=100))),'Invalid value');
+      }
+    }
+    if (row.act) {
+      const act = structuredClone(row.act), count = model.actuators.length;
+      const limits=model.actuators.map(item=>item.max_momentum_nms).filter(Boolean);
+      if(limits.length && act.rw_momentum_nms) (pose.channels??={}).rw_limit_nms??=Math.min(...limits);
+      const flags = act.ceiling_flags ?? Array(count).fill(false);
+      need(Array.isArray(flags) && flags.length === count && flags.every(value => typeof value === 'boolean'),'Invalid flags');
+      let exceeded = false;
+      for (const key of ['u_norm','thrust_n','torque_nm','momentum_nms']) {
+        if (!(key in act)) continue;
+        need(Array.isArray(act[key]) && act[key].length === count && act[key].every(isNum),'Invalid actuator array');
+        act[key] = act[key].map((value,index) => {
+          const limit = key === 'u_norm' ? 1 : model.actuators[index]['max_'+key] ?? 0;
+          const bounded = Math.min(limit,Math.max(key === 'u_norm' ? 0 : -limit,value));
+          exceeded ||= bounded !== value;
+          flags[index] ||= bounded !== value || (limit > 0 && Math.abs(value) === limit);
+          return bounded;
+        });
+      }
+      if (act.rw_momentum_nms) act.rw_momentum_nms = vector(act.rw_momentum_nms).map((value,axis) => {
+        const limit = model.actuators.reduce((sum,item) => sum+Math.abs(item.torque_axis[axis])*(item.max_momentum_nms || 0),0);
+        if (Math.abs(value) > limit) {
+          exceeded = true;
+          model.actuators.forEach((item,index)=>{ if (item.torque_axis[axis] && item.max_momentum_nms) flags[index]=true; });
+        }
+        return Math.max(-limit,Math.min(limit,value));
+      });
+      if (exceeded) warn('ACTUATOR_CEILING_EXCEEDED');
+      need(isNum(act.sat_pct ?? 0) && (act.sat_pct ?? 0) >= 0 && (act.sat_pct ?? 0) <= 100,'Invalid saturation');
+      pose.act = {...act,ceiling_flags:flags,sat_pct:Math.max(act.sat_pct ?? 0,100*flags.filter(Boolean).length/(count || 1))};
+    }
+    if(pose.channels?.reference_rpy_deg!=null) vector(pose.channels.reference_rpy_deg);
+    const reverse=pose.channels?.max_reverse_force_n;
+    need(reverse===undefined || (isNum(reverse)&&reverse>=0&&reverse<=1e9),'Invalid braking force');
+    if(prev && prev.signal_state!=='silent' && pose.signal_state!=='silent') {
+      const cone=stoppingCone(pose,real.map((value,index)=>(value-prev.real_xyz_m[index])/(time-prev.t_s)),model,rig.safety_cage);
+      if(cone) pose.stopping=cone;
+    }
+    const [reasons,contact] = cageReasons(pose,prev,rig.safety_cage);
+    pose.guard_blocked = !!reasons.length;
+    if (reasons.length && !prev?.guard_blocked) event(events,pose,'SAFETY_CAGE_BLOCK',null,'Simulation cage breach',reasons.join(', '),'Review the source trace.','error',contact);
+    frames.push(pose);
+  }
+  if (model.flip_audit.passed === false) event(events,frames[0],model.flip_audit.code,null,'NO_GO: positive feedback',model.flip_audit.inverted_axes.join(', '),'Verify orientation.','error');
+  const run = makeRun(options.title,rig,frames,events,catalog,{headline:'External simulation · human review required',
+    comparison:comparisonRow('command_vs_estimate','Simulation','Reference','Difference','External simulation')});
+  run.spatial_scene_sui = scene;
+  if(system) run.system=structuredClone(system);
+  run.flip_audit = model.flip_audit;
+  run.physics_audit = {schema:'musubi.sim_trace/1',sim_engine:options.sim_engine ?? 'external_agent',warnings,passed:!warnings.length,maturity_tier:'M3_AGENT_SIM',human_signoff:false};
+  attachRun(run,catalog);
+  return run;
 }
 
 function trackFrames(decoded, sensorId) {
@@ -3232,26 +3432,44 @@ function trackFrames(decoded, sensorId) {
   const picked = points.filter((_, i) => i % stride === 0);
   if (picked[picked.length - 1] !== points[points.length - 1]) picked.push(points[points.length - 1]);
   const att = decoded.attitude;
-  let j = 0;
+  if (att.some(row => row[0] >= points[0][0] && row[0] <= points.at(-1)[0])) {
+    let stride = 1;
+    while (Math.ceil(points.length/stride) >= 4096) stride *= 2;
+    const fixes = [...new Map(points.filter((_,index)=>index%stride===0 || index===points.length-1)
+      .map(([time,...geo])=>[time,project(origin,geo)])).entries()];
+    const times = [...new Set([...fixes, ...att].map(row => row[0]))].sort((a,b) => a-b);
+    const ticks = times.length <= 2048 ? times : Array.from({length:2048}, (_, index) => times[Math.floor(index*(times.length-1)/2047)]);
+    const sampler = rows => {
+      rows = [...new Map(rows.map(row=>[row[0],row])).values()];
+      let index = 0;
+      return time => {
+        while (index+1 < rows.length && Math.abs(rows[index+1][0]-time) <= Math.abs(rows[index][0]-time)) index++;
+        const [, roll, pitch, yaw] = rows[index];
+        return [roll, pitch, pmod(270-yaw, 360)-180].map(value => pyRound(value, 3));
+      };
+    };
+    const real = sampler(att), ghost = sampler(decoded.desired.length ? decoded.desired : att);
+    let index = 0;
+    return ticks.map(time => {
+      while (index+1 < fixes.length && fixes[index+1][0] <= time) index++;
+      const [start, left] = fixes[index], [end, right] = fixes[index+1] || fixes[index];
+      const ratio = end > start ? Math.max(0, (time-start)/(end-start)) : 0;
+      const xyz = left.map((value, axis) => pyRound(value+(right[axis]-value)*ratio, 5));
+      return frame(time, xyz, null, {real_rpy_deg: real(time), ghost_rpy_deg: ghost(time), part_statuses: {[sensorId]:'ok'}});
+    });
+  }
   const frames = [];
   let lastT = -1;
   for (const [t, ...geo] of picked) {
     if (t <= lastT) continue;
     lastT = t;
     const xyz = project(origin, geo);
-    let rpy;
-    if (att.length) {
-      while (j + 1 < att.length && Math.abs(att[j + 1][0] - t) <= Math.abs(att[j][0] - t)) j++;
-      const [, roll, pitch, yawNed] = att[j];
-      // FRD/NED to the Studio's FLU/ENU: roll and nose-up pitch keep their sign, heading turns counter-clockwise from east.
-      rpy = [roll, pitch, wrap(90 - yawNed)].map((v) => pyRound(v, 3));
-    } else {
-      const prev = frames[frames.length - 1];
-      const yaw = prev && (xyz[0] !== prev.real_xyz_m[0] || xyz[1] !== prev.real_xyz_m[1])
-        ? Math.atan2(xyz[1] - prev.real_xyz_m[1], xyz[0] - prev.real_xyz_m[0]) / RAD : prev ? prev.real_rpy_deg[2] : 0;
-      rpy = [0, 0, pyRound(yaw, 3)];
-    }
+    const prev = frames[frames.length - 1];
+    const yaw = prev && (xyz[0] !== prev.real_xyz_m[0] || xyz[1] !== prev.real_xyz_m[1])
+      ? Math.atan2(xyz[1] - prev.real_xyz_m[1], xyz[0] - prev.real_xyz_m[0]) / RAD : prev ? prev.real_rpy_deg[2] : 0;
+    const rpy = [0, 0, pyRound(yaw, 3)];
     frames.push(frame(t, xyz, null, { real_rpy_deg: rpy, ghost_rpy_deg: [...rpy], part_statuses: { [sensorId]: 'ok' } }));
+    if(decoded.exposures?.[t]) frames.at(-1).channels=decoded.exposures[t];
   }
   return frames;
 }
@@ -3451,9 +3669,9 @@ export const SAMPLE_PARAMS = [
   },
 ];
 
-// Offline snapshots of mechanism_graph.reference_systems, checked against every named pose.
 export const REFERENCE_SYSTEMS_JS = {
   mobile_manipulator_arm_eye: {
+    support_margin_m:.02, model_assumptions:['Synthetic cuboids and ratings for screening'],
     schema: "musubi.system/1",
     links: [
       {"link_id": "cart", "instance_id": "cart", "mass_g": 2500, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.02877083333333334, 0, 0], [0, 0.04502083333333333, 0], [0, 0, 0.06441666666666668]], "primitives": [{"size_xyz_m": [0.44, 0.34, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
@@ -3493,11 +3711,14 @@ export const REFERENCE_SYSTEMS_JS = {
       {"gravity_m_s2": [0, 0, -9.80665]}
     ],
     internal_dof: 5,
+    dc_bus:{capacitance_f:.002,nominal_v:24,max_v:30,brake_j:.1},
+    braking_velocities:{shoulder:1,elbow:1},
     harness_routes: [
       {"route_id": "tool-power", "waypoints": [["cart", [0.0, 0.0, 0.0]], ["shoulder", [0.25, 0.04, 0]], ["wrist", [0.1, 0.04, 0]]], "available_length_m": 0.8, "min_bend_radius_m": 0.04, "resistance_ohm_per_m": 0.08, "current_a": 4, "max_drop_v": 0.2}
     ],
   },
   cubesat_6u_deployable_wings: {
+    eclipse_load_wh:12, model_assumptions:['Synthetic cuboids and ratings for screening'],
     schema: "musubi.system/1",
     links: [
       {"link_id": "bus", "instance_id": "bus", "mass_g": 5800, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.04833333333333334, 0, 0], [0, 0.06283333333333334, 0], [0, 0, 0.024166666666666673]], "primitives": [{"size_xyz_m": [0.2, 0.1, 0.3], "center_xyz_m": [0.0, 0.0, 0.0]}]},
@@ -3537,9 +3758,319 @@ export const REFERENCE_SYSTEMS_JS = {
       {"route_id": "panel-right", "waypoints": [["bus", [0.08, 0, 0.12]], ["right", [0.08, 0, 0]]], "available_length_m": 0.1, "min_bend_radius_m": 0.005, "resistance_ohm_per_m": 0.05, "current_a": 1}
     ],
   },
+  dual_arm_wheeled_manipulator: {
+    schema: "musubi.system/1",
+    links: [
+      {"link_id": "base", "instance_id": "base", "mass_g": 24000, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.585, 0, 0], [0, 0.6799999999999999, 0], [0, 0, 0.905]], "primitives": [{"size_xyz_m": [0.5, 0.45, 0.3], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_shoulder", "instance_id": "left_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_elbow", "instance_id": "left_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_wrist", "instance_id": "left_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_roll", "instance_id": "left_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_gripper", "instance_id": "left_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_shoulder", "instance_id": "right_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_elbow", "instance_id": "right_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_wrist", "instance_id": "right_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_roll", "instance_id": "right_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_gripper", "instance_id": "right_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "pan", "instance_id": "pan", "mass_g": 200, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0005333333333333334, 0, 0], [0, 0.0005333333333333334, 0], [0, 0, 0.00021333333333333333]], "primitives": [{"size_xyz_m": [0.08, 0.08, 0.16], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "tilt", "instance_id": "tilt", "mass_g": 150, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0003812500000000001, 0, 0], [0, 0.00014125000000000002, 0], [0, 0, 0.0004]], "primitives": [{"size_xyz_m": [0.08, 0.16, 0.07], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_front_wheel", "instance_id": "left_front_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_rear_wheel", "instance_id": "left_rear_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_front_wheel", "instance_id": "right_front_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_rear_wheel", "instance_id": "right_rear_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+    ],
+    joints: [
+      {"joint_id": "left_shoulder", "parent": "base", "child": "left_shoulder", "type": "revolute", "origin_xyz_m": [0.1, 0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_elbow", "parent": "left_shoulder", "child": "left_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_wrist", "parent": "left_elbow", "child": "left_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_roll", "parent": "left_wrist", "child": "left_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_gripper", "parent": "left_roll", "child": "left_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "right_shoulder", "parent": "base", "child": "right_shoulder", "type": "revolute", "origin_xyz_m": [0.1, -0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_elbow", "parent": "right_shoulder", "child": "right_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_wrist", "parent": "right_elbow", "child": "right_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_roll", "parent": "right_wrist", "child": "right_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_gripper", "parent": "right_roll", "child": "right_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "pan", "parent": "base", "child": "pan", "type": "revolute", "origin_xyz_m": [0, 0, 0.25], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "tilt", "parent": "pan", "child": "tilt", "type": "revolute", "origin_xyz_m": [0, 0, 0.24], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_front_wheel", "parent": "base", "child": "left_front_wheel", "type": "revolute", "origin_xyz_m": [0.2, 0.29, -0.15], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_rear_wheel", "parent": "base", "child": "left_rear_wheel", "type": "revolute", "origin_xyz_m": [-0.2, 0.29, -0.15], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_front_wheel", "parent": "base", "child": "right_front_wheel", "type": "revolute", "origin_xyz_m": [0.2, -0.29, -0.15], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_rear_wheel", "parent": "base", "child": "right_rear_wheel", "type": "revolute", "origin_xyz_m": [-0.2, -0.29, -0.15], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+    ],
+    internal_dof: 14,
+    configurations: {"home": {"left_shoulder": 0.0, "left_elbow": 0.0, "left_wrist": 0.0, "left_roll": 0.0, "right_shoulder": 0.0, "right_elbow": 0.0, "right_wrist": 0.0, "right_roll": 0.0, "pan": 0.0, "tilt": 0.0, "left_front_wheel": 0.0, "left_rear_wheel": 0.0, "right_front_wheel": 0.0, "right_rear_wheel": 0.0}, "working": {"left_shoulder": -0.25, "left_elbow": 0.45, "left_wrist": 0.15, "left_roll": 0.25, "right_shoulder": -0.25, "right_elbow": 0.45, "right_wrist": -0.15, "right_roll": 0.25, "pan": 0.25, "tilt": -0.15, "left_front_wheel": 0.0, "left_rear_wheel": 0.0, "right_front_wheel": 0.0, "right_rear_wheel": 0.0}},
+    environment_fields: [
+      {"gravity_m_s2": [0, 0, -9.80665]},
+    ],
+    transducers: [
+      {"type": "joint_effort", "link_id": "left_shoulder", "joint_id": "left_shoulder"},
+      {"type": "joint_effort", "link_id": "left_elbow", "joint_id": "left_elbow"},
+      {"type": "joint_effort", "link_id": "left_wrist", "joint_id": "left_wrist"},
+      {"type": "joint_effort", "link_id": "left_roll", "joint_id": "left_roll"},
+      {"type": "joint_effort", "link_id": "right_shoulder", "joint_id": "right_shoulder"},
+      {"type": "joint_effort", "link_id": "right_elbow", "joint_id": "right_elbow"},
+      {"type": "joint_effort", "link_id": "right_wrist", "joint_id": "right_wrist"},
+      {"type": "joint_effort", "link_id": "right_roll", "joint_id": "right_roll"},
+      {"type": "joint_effort", "link_id": "pan", "joint_id": "pan"},
+      {"type": "joint_effort", "link_id": "tilt", "joint_id": "tilt"},
+      {"type": "joint_effort", "link_id": "left_front_wheel", "joint_id": "left_front_wheel"},
+      {"type": "rolling_contact", "link_id": "left_front_wheel", "xyz_m": [0, 0, -0.075]},
+      {"type": "joint_effort", "link_id": "left_rear_wheel", "joint_id": "left_rear_wheel"},
+      {"type": "rolling_contact", "link_id": "left_rear_wheel", "xyz_m": [0, 0, -0.075]},
+      {"type": "joint_effort", "link_id": "right_front_wheel", "joint_id": "right_front_wheel"},
+      {"type": "rolling_contact", "link_id": "right_front_wheel", "xyz_m": [0, 0, -0.075]},
+      {"type": "joint_effort", "link_id": "right_rear_wheel", "joint_id": "right_rear_wheel"},
+      {"type": "rolling_contact", "link_id": "right_rear_wheel", "xyz_m": [0, 0, -0.075]},
+    ],
+    harness_routes: [
+      {"route_id": "left", "waypoints": [["base", [0.0, 0.0, 0.0]], ["left_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+      {"route_id": "right", "waypoints": [["base", [0.0, 0.0, 0.0]], ["right_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+    ],
+    sensors: [
+      {"sensor_id": "tilt0", "link_id": "tilt", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]], "xyz_m": [0, -0.05, 0]},
+      {"sensor_id": "tilt1", "link_id": "tilt", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]], "xyz_m": [0, 0.05, 0]},
+    ],
+    temporal_contract: {"sample_period_s": 0.02, "max_age_s": 0.1},
+    model_assumptions: [
+      "Synthetic dimensions and limits, idealized box links",
+      "Only gravity enters the rigid body load calculation",
+    ],
+    hbom: {"components": [{"instance_id": "base", "parent_instance": null, "mass_g": 24000}, {"instance_id": "left_shoulder", "parent_instance": "base", "mass_g": 420}, {"instance_id": "left_elbow", "parent_instance": "left_shoulder", "mass_g": 420}, {"instance_id": "left_wrist", "parent_instance": "left_elbow", "mass_g": 420}, {"instance_id": "left_roll", "parent_instance": "left_wrist", "mass_g": 420}, {"instance_id": "left_gripper", "parent_instance": "left_roll", "mass_g": 250}, {"instance_id": "right_shoulder", "parent_instance": "base", "mass_g": 420}, {"instance_id": "right_elbow", "parent_instance": "right_shoulder", "mass_g": 420}, {"instance_id": "right_wrist", "parent_instance": "right_elbow", "mass_g": 420}, {"instance_id": "right_roll", "parent_instance": "right_wrist", "mass_g": 420}, {"instance_id": "right_gripper", "parent_instance": "right_roll", "mass_g": 250}, {"instance_id": "pan", "parent_instance": "base", "mass_g": 200}, {"instance_id": "tilt", "parent_instance": "pan", "mass_g": 150}, {"instance_id": "left_front_wheel", "parent_instance": "base", "mass_g": 450}, {"instance_id": "left_rear_wheel", "parent_instance": "base", "mass_g": 450}, {"instance_id": "right_front_wheel", "parent_instance": "base", "mass_g": 450}, {"instance_id": "right_rear_wheel", "parent_instance": "base", "mass_g": 450}]},
+  },
+  legged_wheeled_humanoid: {
+    schema: "musubi.system/1",
+    links: [
+      {"link_id": "pelvis", "instance_id": "pelvis", "mass_g": 17000, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.414375, 0, 0], [0, 0.48166666666666663, 0], [0, 0, 0.6410416666666667]], "primitives": [{"size_xyz_m": [0.5, 0.45, 0.3], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "torso", "instance_id": "torso", "mass_g": 5500, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.12558333333333332, 0, 0], [0, 0.10633333333333332, 0], [0, 0, 0.11311666666666667]], "primitives": [{"size_xyz_m": [0.32, 0.38, 0.36], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_shoulder", "instance_id": "left_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_elbow", "instance_id": "left_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_wrist", "instance_id": "left_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_roll", "instance_id": "left_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_gripper", "instance_id": "left_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_shoulder", "instance_id": "right_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_elbow", "instance_id": "right_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_wrist", "instance_id": "right_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_roll", "instance_id": "right_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_gripper", "instance_id": "right_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "head_mount", "instance_id": "head_mount", "mass_g": 150, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0003812500000000001, 0, 0], [0, 0.00014125000000000002, 0], [0, 0, 0.0004]], "primitives": [{"size_xyz_m": [0.08, 0.16, 0.07], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_hip", "instance_id": "left_hip", "mass_g": 1800, "com_xyz_m": [0, 0, -0.13], "inertia_kg_m2": [[0.0111, 0, 0], [0, 0.0111, 0], [0, 0, 0.00192]], "primitives": [{"size_xyz_m": [0.08, 0.08, 0.26], "center_xyz_m": [0, 0, -0.13]}]},
+      {"link_id": "left_knee", "instance_id": "left_knee", "mass_g": 1400, "com_xyz_m": [0, 0, -0.13], "inertia_kg_m2": [[0.008633333333333335, 0, 0], [0, 0.008633333333333335, 0], [0, 0, 0.0014933333333333335]], "primitives": [{"size_xyz_m": [0.08, 0.08, 0.26], "center_xyz_m": [0, 0, -0.13]}]},
+      {"link_id": "left_ankle", "instance_id": "left_ankle", "mass_g": 550, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.00032999999999999994, 0, 0], [0, 0.004858333333333333, 0], [0, 0, 0.004858333333333333]], "primitives": [{"size_xyz_m": [0.32, 0.06, 0.06], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_front_wheel", "instance_id": "left_front_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_rear_wheel", "instance_id": "left_rear_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_hip", "instance_id": "right_hip", "mass_g": 1800, "com_xyz_m": [0, 0, -0.13], "inertia_kg_m2": [[0.0111, 0, 0], [0, 0.0111, 0], [0, 0, 0.00192]], "primitives": [{"size_xyz_m": [0.08, 0.08, 0.26], "center_xyz_m": [0, 0, -0.13]}]},
+      {"link_id": "right_knee", "instance_id": "right_knee", "mass_g": 1400, "com_xyz_m": [0, 0, -0.13], "inertia_kg_m2": [[0.008633333333333335, 0, 0], [0, 0.008633333333333335, 0], [0, 0, 0.0014933333333333335]], "primitives": [{"size_xyz_m": [0.08, 0.08, 0.26], "center_xyz_m": [0, 0, -0.13]}]},
+      {"link_id": "right_ankle", "instance_id": "right_ankle", "mass_g": 550, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.00032999999999999994, 0, 0], [0, 0.004858333333333333, 0], [0, 0, 0.004858333333333333]], "primitives": [{"size_xyz_m": [0.32, 0.06, 0.06], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_front_wheel", "instance_id": "right_front_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_rear_wheel", "instance_id": "right_rear_wheel", "mass_g": 450, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0009787499999999998, 0, 0], [0, 0.0016875, 0], [0, 0, 0.0009787499999999998]], "primitives": [{"size_xyz_m": [0.15, 0.06, 0.15], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+    ],
+    joints: [
+      {"joint_id": "torso", "parent": "pelvis", "child": "torso", "type": "revolute", "origin_xyz_m": [0, 0, 0.36], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_shoulder", "parent": "torso", "child": "left_shoulder", "type": "revolute", "origin_xyz_m": [0.1, 0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_elbow", "parent": "left_shoulder", "child": "left_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_wrist", "parent": "left_elbow", "child": "left_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_roll", "parent": "left_wrist", "child": "left_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_gripper", "parent": "left_roll", "child": "left_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "right_shoulder", "parent": "torso", "child": "right_shoulder", "type": "revolute", "origin_xyz_m": [0.1, -0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_elbow", "parent": "right_shoulder", "child": "right_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_wrist", "parent": "right_elbow", "child": "right_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_roll", "parent": "right_wrist", "child": "right_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_gripper", "parent": "right_roll", "child": "right_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "head_mount", "parent": "torso", "child": "head_mount", "type": "revolute", "origin_xyz_m": [0, 0, 0.24], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_hip", "parent": "pelvis", "child": "left_hip", "type": "revolute", "origin_xyz_m": [0, 0.15, -0.18], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_knee", "parent": "left_hip", "child": "left_knee", "type": "revolute", "origin_xyz_m": [0, 0, -0.3], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_ankle", "parent": "left_knee", "child": "left_ankle", "type": "revolute", "origin_xyz_m": [0, 0, -0.32], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_front_wheel", "parent": "left_ankle", "child": "left_front_wheel", "type": "revolute", "origin_xyz_m": [0.2, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_rear_wheel", "parent": "left_ankle", "child": "left_rear_wheel", "type": "revolute", "origin_xyz_m": [-0.2, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_hip", "parent": "pelvis", "child": "right_hip", "type": "revolute", "origin_xyz_m": [0, -0.15, -0.18], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_knee", "parent": "right_hip", "child": "right_knee", "type": "revolute", "origin_xyz_m": [0, 0, -0.3], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_ankle", "parent": "right_knee", "child": "right_ankle", "type": "revolute", "origin_xyz_m": [0, 0, -0.32], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_front_wheel", "parent": "right_ankle", "child": "right_front_wheel", "type": "revolute", "origin_xyz_m": [0.2, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_rear_wheel", "parent": "right_ankle", "child": "right_rear_wheel", "type": "revolute", "origin_xyz_m": [-0.2, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+    ],
+    internal_dof: 20,
+    configurations: {"home": {"torso": 0.0, "left_shoulder": 0.0, "left_elbow": 0.0, "left_wrist": 0.0, "left_roll": 0.0, "right_shoulder": 0.0, "right_elbow": 0.0, "right_wrist": 0.0, "right_roll": 0.0, "head_mount": 0.0, "left_hip": 0.0, "left_knee": 0.0, "left_ankle": 0.0, "left_front_wheel": 0.0, "left_rear_wheel": 0.0, "right_hip": 0.0, "right_knee": 0.0, "right_ankle": 0.0, "right_front_wheel": 0.0, "right_rear_wheel": 0.0}, "working": {"torso": 0.0, "left_shoulder": -0.25, "left_elbow": 0.45, "left_wrist": 0.15, "left_roll": 0.25, "right_shoulder": -0.25, "right_elbow": 0.45, "right_wrist": -0.15, "right_roll": 0.25, "head_mount": -0.15, "left_hip": 0.1, "left_knee": -0.2, "left_ankle": 0.1, "left_front_wheel": 0.0, "left_rear_wheel": 0.0, "right_hip": 0.1, "right_knee": -0.2, "right_ankle": 0.1, "right_front_wheel": 0.0, "right_rear_wheel": 0.0}},
+    environment_fields: [
+      {"gravity_m_s2": [0, 0, -9.80665]},
+    ],
+    transducers: [
+      {"type": "joint_effort", "link_id": "torso", "joint_id": "torso"},
+      {"type": "joint_effort", "link_id": "left_shoulder", "joint_id": "left_shoulder"},
+      {"type": "joint_effort", "link_id": "left_elbow", "joint_id": "left_elbow"},
+      {"type": "joint_effort", "link_id": "left_wrist", "joint_id": "left_wrist"},
+      {"type": "joint_effort", "link_id": "left_roll", "joint_id": "left_roll"},
+      {"type": "joint_effort", "link_id": "right_shoulder", "joint_id": "right_shoulder"},
+      {"type": "joint_effort", "link_id": "right_elbow", "joint_id": "right_elbow"},
+      {"type": "joint_effort", "link_id": "right_wrist", "joint_id": "right_wrist"},
+      {"type": "joint_effort", "link_id": "right_roll", "joint_id": "right_roll"},
+      {"type": "joint_effort", "link_id": "head_mount", "joint_id": "head_mount"},
+      {"type": "joint_effort", "link_id": "left_hip", "joint_id": "left_hip"},
+      {"type": "joint_effort", "link_id": "left_knee", "joint_id": "left_knee"},
+      {"type": "joint_effort", "link_id": "left_ankle", "joint_id": "left_ankle"},
+      {"type": "joint_effort", "link_id": "left_front_wheel", "joint_id": "left_front_wheel"},
+      {"type": "rolling_contact", "link_id": "left_front_wheel", "xyz_m": [0, 0, -0.075]},
+      {"type": "joint_effort", "link_id": "left_rear_wheel", "joint_id": "left_rear_wheel"},
+      {"type": "rolling_contact", "link_id": "left_rear_wheel", "xyz_m": [0, 0, -0.075]},
+      {"type": "joint_effort", "link_id": "right_hip", "joint_id": "right_hip"},
+      {"type": "joint_effort", "link_id": "right_knee", "joint_id": "right_knee"},
+      {"type": "joint_effort", "link_id": "right_ankle", "joint_id": "right_ankle"},
+      {"type": "joint_effort", "link_id": "right_front_wheel", "joint_id": "right_front_wheel"},
+      {"type": "rolling_contact", "link_id": "right_front_wheel", "xyz_m": [0, 0, -0.075]},
+      {"type": "joint_effort", "link_id": "right_rear_wheel", "joint_id": "right_rear_wheel"},
+      {"type": "rolling_contact", "link_id": "right_rear_wheel", "xyz_m": [0, 0, -0.075]},
+    ],
+    harness_routes: [
+      {"route_id": "left", "waypoints": [["torso", [0.0, 0.0, 0.0]], ["left_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+      {"route_id": "right", "waypoints": [["torso", [0.0, 0.0, 0.0]], ["right_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+    ],
+    sensors: [
+      {"sensor_id": "head_mount0", "link_id": "head_mount", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]], "xyz_m": [0, 0, 0]},
+    ],
+    temporal_contract: {"sample_period_s": 0.02, "max_age_s": 0.1},
+    model_assumptions: [
+      "Synthetic dimensions and limits, idealized box links",
+      "Only gravity enters the rigid body load calculation",
+    ],
+    hbom: {"components": [{"instance_id": "pelvis", "parent_instance": null, "mass_g": 17000}, {"instance_id": "torso", "parent_instance": "pelvis", "mass_g": 5500}, {"instance_id": "left_shoulder", "parent_instance": "torso", "mass_g": 420}, {"instance_id": "left_elbow", "parent_instance": "left_shoulder", "mass_g": 420}, {"instance_id": "left_wrist", "parent_instance": "left_elbow", "mass_g": 420}, {"instance_id": "left_roll", "parent_instance": "left_wrist", "mass_g": 420}, {"instance_id": "left_gripper", "parent_instance": "left_roll", "mass_g": 250}, {"instance_id": "right_shoulder", "parent_instance": "torso", "mass_g": 420}, {"instance_id": "right_elbow", "parent_instance": "right_shoulder", "mass_g": 420}, {"instance_id": "right_wrist", "parent_instance": "right_elbow", "mass_g": 420}, {"instance_id": "right_roll", "parent_instance": "right_wrist", "mass_g": 420}, {"instance_id": "right_gripper", "parent_instance": "right_roll", "mass_g": 250}, {"instance_id": "head_mount", "parent_instance": "torso", "mass_g": 150}, {"instance_id": "left_hip", "parent_instance": "pelvis", "mass_g": 1800}, {"instance_id": "left_knee", "parent_instance": "left_hip", "mass_g": 1400}, {"instance_id": "left_ankle", "parent_instance": "left_knee", "mass_g": 550}, {"instance_id": "left_front_wheel", "parent_instance": "left_ankle", "mass_g": 450}, {"instance_id": "left_rear_wheel", "parent_instance": "left_ankle", "mass_g": 450}, {"instance_id": "right_hip", "parent_instance": "pelvis", "mass_g": 1800}, {"instance_id": "right_knee", "parent_instance": "right_hip", "mass_g": 1400}, {"instance_id": "right_ankle", "parent_instance": "right_knee", "mass_g": 550}, {"instance_id": "right_front_wheel", "parent_instance": "right_ankle", "mass_g": 450}, {"instance_id": "right_rear_wheel", "parent_instance": "right_ankle", "mass_g": 450}]},
+  },
+  dual_arm_subsea_rov: {
+    schema: "musubi.system/1",
+    links: [
+      {"link_id": "hull", "instance_id": "hull", "mass_g": 32000, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.7799999999999999, 0, 0], [0, 0.9066666666666665, 0], [0, 0, 1.2066666666666666]], "primitives": [{"size_xyz_m": [0.5, 0.45, 0.3], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_shoulder", "instance_id": "left_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_elbow", "instance_id": "left_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_wrist", "instance_id": "left_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_roll", "instance_id": "left_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_gripper", "instance_id": "left_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_shoulder", "instance_id": "right_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_elbow", "instance_id": "right_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_wrist", "instance_id": "right_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_roll", "instance_id": "right_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_gripper", "instance_id": "right_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "hd_tilt", "instance_id": "hd_tilt", "mass_g": 150, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0003812500000000001, 0, 0], [0, 0.00014125000000000002, 0], [0, 0, 0.0004]], "primitives": [{"size_xyz_m": [0.08, 0.16, 0.07], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+    ],
+    joints: [
+      {"joint_id": "left_shoulder", "parent": "hull", "child": "left_shoulder", "type": "revolute", "origin_xyz_m": [0.1, 0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_elbow", "parent": "left_shoulder", "child": "left_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_wrist", "parent": "left_elbow", "child": "left_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_roll", "parent": "left_wrist", "child": "left_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_gripper", "parent": "left_roll", "child": "left_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "right_shoulder", "parent": "hull", "child": "right_shoulder", "type": "revolute", "origin_xyz_m": [0.1, -0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_elbow", "parent": "right_shoulder", "child": "right_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_wrist", "parent": "right_elbow", "child": "right_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_roll", "parent": "right_wrist", "child": "right_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_gripper", "parent": "right_roll", "child": "right_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "hd_tilt", "parent": "hull", "child": "hd_tilt", "type": "revolute", "origin_xyz_m": [0, 0, 0.24], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+    ],
+    internal_dof: 9,
+    configurations: {"home": {"left_shoulder": 0.0, "left_elbow": 0.0, "left_wrist": 0.0, "left_roll": 0.0, "right_shoulder": 0.0, "right_elbow": 0.0, "right_wrist": 0.0, "right_roll": 0.0, "hd_tilt": 0.0}, "working": {"left_shoulder": -0.25, "left_elbow": 0.45, "left_wrist": 0.15, "left_roll": 0.25, "right_shoulder": -0.25, "right_elbow": 0.45, "right_wrist": -0.15, "right_roll": 0.25, "hd_tilt": -0.15}},
+    environment_fields: [
+      {"gravity_m_s2": [0, 0, -9.80665]},
+      {"fluid_density_kg_m3": 1025, "displaced_volume_m3": 0.035, "buoyancy_center_xyz_m": [0, 0, 0.04]},
+    ],
+    transducers: [
+      {"type": "joint_effort", "link_id": "left_shoulder", "joint_id": "left_shoulder"},
+      {"type": "joint_effort", "link_id": "left_elbow", "joint_id": "left_elbow"},
+      {"type": "joint_effort", "link_id": "left_wrist", "joint_id": "left_wrist"},
+      {"type": "joint_effort", "link_id": "left_roll", "joint_id": "left_roll"},
+      {"type": "joint_effort", "link_id": "right_shoulder", "joint_id": "right_shoulder"},
+      {"type": "joint_effort", "link_id": "right_elbow", "joint_id": "right_elbow"},
+      {"type": "joint_effort", "link_id": "right_wrist", "joint_id": "right_wrist"},
+      {"type": "joint_effort", "link_id": "right_roll", "joint_id": "right_roll"},
+      {"type": "joint_effort", "link_id": "hd_tilt", "joint_id": "hd_tilt"},
+      {"type": "fluid_reaction", "link_id": "hull", "xyz_m": [0.0, -0.21, 0.0], "direction_xyz": [1, 0, 0], "reversible": true},
+      {"type": "fluid_reaction", "link_id": "hull", "xyz_m": [0.0, 0.21, 0.0], "direction_xyz": [1, 0, 0], "reversible": true},
+      {"type": "fluid_reaction", "link_id": "hull", "xyz_m": [0.0, 0.0, -0.21], "direction_xyz": [0, 1, 0], "reversible": true},
+      {"type": "fluid_reaction", "link_id": "hull", "xyz_m": [0.0, 0.0, 0.21], "direction_xyz": [0, 1, 0], "reversible": true},
+      {"type": "fluid_reaction", "link_id": "hull", "xyz_m": [-0.21, 0.0, 0.0], "direction_xyz": [0, 0, 1], "reversible": true},
+      {"type": "fluid_reaction", "link_id": "hull", "xyz_m": [0.21, 0.0, 0.0], "direction_xyz": [0, 0, 1], "reversible": true},
+    ],
+    harness_routes: [
+      {"route_id": "left", "waypoints": [["hull", [0.0, 0.0, 0.0]], ["left_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+      {"route_id": "right", "waypoints": [["hull", [0.0, 0.0, 0.0]], ["right_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+      {"route_id": "tether", "waypoints": [["hull", [-0.25, 0, 0]], ["hd_tilt", [0.0, 0.0, 0.0]]], "available_length_m": 0.6, "min_bend_radius_m": 0.03, "resistance_ohm_per_m": 0.02, "current_a": 3.0, "max_drop_v": 0.2},
+    ],
+    sensors: [
+      {"sensor_id": "hd_tilt0", "link_id": "hd_tilt", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]], "xyz_m": [0, 0, 0]},
+    ],
+    temporal_contract: {"sample_period_s": 0.02, "max_age_s": 0.1},
+    model_assumptions: [
+      "Synthetic dimensions and limits, idealized box links",
+      "Only gravity enters the rigid body load calculation",
+      "Buoyancy, drag and tether tension require supplied external loads",
+    ],
+    hbom: {"components": [{"instance_id": "hull", "parent_instance": null, "mass_g": 32000}, {"instance_id": "left_shoulder", "parent_instance": "hull", "mass_g": 420}, {"instance_id": "left_elbow", "parent_instance": "left_shoulder", "mass_g": 420}, {"instance_id": "left_wrist", "parent_instance": "left_elbow", "mass_g": 420}, {"instance_id": "left_roll", "parent_instance": "left_wrist", "mass_g": 420}, {"instance_id": "left_gripper", "parent_instance": "left_roll", "mass_g": 250}, {"instance_id": "right_shoulder", "parent_instance": "hull", "mass_g": 420}, {"instance_id": "right_elbow", "parent_instance": "right_shoulder", "mass_g": 420}, {"instance_id": "right_wrist", "parent_instance": "right_elbow", "mass_g": 420}, {"instance_id": "right_roll", "parent_instance": "right_wrist", "mass_g": 420}, {"instance_id": "right_gripper", "parent_instance": "right_roll", "mass_g": 250}, {"instance_id": "hd_tilt", "parent_instance": "hull", "mass_g": 150}]},
+  },
+  orbital_servicing_osam_sat: {
+    schema: "musubi.system/1",
+    links: [
+      {"link_id": "bus", "instance_id": "bus", "mass_g": 44000, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[1.0724999999999998, 0, 0], [0, 1.2466666666666666, 0], [0, 0, 1.6591666666666667]], "primitives": [{"size_xyz_m": [0.5, 0.45, 0.3], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_shoulder", "instance_id": "left_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_elbow", "instance_id": "left_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_wrist", "instance_id": "left_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_roll", "instance_id": "left_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "left_gripper", "instance_id": "left_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "right_shoulder", "instance_id": "right_shoulder", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_elbow", "instance_id": "right_elbow", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_wrist", "instance_id": "right_wrist", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_roll", "instance_id": "right_roll", "mass_g": 420, "com_xyz_m": [0.08, 0, 0], "inertia_kg_m2": [[0.00021175000000000002, 0, 0], [0, 0.0010018750000000002, 0], [0, 0, 0.0010018750000000002]], "primitives": [{"size_xyz_m": [0.16, 0.055, 0.055], "center_xyz_m": [0.08, 0, 0]}]},
+      {"link_id": "right_gripper", "instance_id": "right_gripper", "mass_g": 250, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0002666666666666667, 0, 0], [0, 0.0003020833333333333, 0], [0, 0, 0.0003020833333333333]], "primitives": [{"size_xyz_m": [0.09, 0.08, 0.08], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "left_wing", "instance_id": "left_wing", "mass_g": 900, "com_xyz_m": [0, 0.33, 0], "inertia_kg_m2": [[0.031704375, 0, 0], [0, 0.0007668750000000001, 0], [0, 0, 0.0324375]], "primitives": [{"size_xyz_m": [0.1, 0.65, 0.015], "center_xyz_m": [0, 0.33, 0]}]},
+      {"link_id": "right_wing", "instance_id": "right_wing", "mass_g": 900, "com_xyz_m": [0, -0.33, 0], "inertia_kg_m2": [[0.031704375, 0, 0], [0, 0.0007668750000000001, 0], [0, 0, 0.0324375]], "primitives": [{"size_xyz_m": [0.1, 0.65, 0.015], "center_xyz_m": [0, -0.33, 0]}]},
+      {"link_id": "star_tracker", "instance_id": "star_tracker", "mass_g": 150, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[6.250000000000001e-05, 0, 0], [0, 6.250000000000001e-05, 0], [0, 0, 6.250000000000001e-05]], "primitives": [{"size_xyz_m": [0.05, 0.05, 0.05], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+      {"link_id": "hall_thruster", "instance_id": "hall_thruster", "mass_g": 600, "com_xyz_m": [0.0, 0.0, 0.0], "inertia_kg_m2": [[0.0010000000000000002, 0, 0], [0, 0.0010000000000000002, 0], [0, 0, 0.0010000000000000002]], "primitives": [{"size_xyz_m": [0.1, 0.1, 0.1], "center_xyz_m": [0.0, 0.0, 0.0]}]},
+    ],
+    joints: [
+      {"joint_id": "left_shoulder", "parent": "bus", "child": "left_shoulder", "type": "revolute", "origin_xyz_m": [0.1, 0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_elbow", "parent": "left_shoulder", "child": "left_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_wrist", "parent": "left_elbow", "child": "left_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_roll", "parent": "left_wrist", "child": "left_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "left_gripper", "parent": "left_roll", "child": "left_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "right_shoulder", "parent": "bus", "child": "right_shoulder", "type": "revolute", "origin_xyz_m": [0.1, -0.32, 0.2], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_elbow", "parent": "right_shoulder", "child": "right_elbow", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_wrist", "parent": "right_elbow", "child": "right_wrist", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 0, 1], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_roll", "parent": "right_wrist", "child": "right_roll", "type": "revolute", "origin_xyz_m": [0.18, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_gripper", "parent": "right_roll", "child": "right_gripper", "type": "fixed", "origin_xyz_m": [0.22, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "left_wing", "parent": "bus", "child": "left_wing", "type": "revolute", "origin_xyz_m": [-0.18, 0.26, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "right_wing", "parent": "bus", "child": "right_wing", "type": "revolute", "origin_xyz_m": [-0.18, -0.26, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [1, 0, 0], "lower": -3.141592653589793, "upper": 3.141592653589793, "max_effort_nm": 100.0, "max_velocity_rad_s": 2.0, "brake_mode": "hold", "continuous_effort_nm": 60.0},
+      {"joint_id": "star_tracker", "parent": "bus", "child": "star_tracker", "type": "fixed", "origin_xyz_m": [0, 0.32, 0.4], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+      {"joint_id": "hall_thruster", "parent": "bus", "child": "hall_thruster", "type": "fixed", "origin_xyz_m": [-0.32, 0, 0], "origin_rpy_deg": [0.0, 0.0, 0.0], "axis_xyz": [0, 1, 0], "lower": null, "upper": null, "max_effort_nm": null, "max_velocity_rad_s": null, "brake_mode": "unknown"},
+    ],
+    internal_dof: 10,
+    configurations: {"home": {"left_shoulder": 0.0, "left_elbow": 0.0, "left_wrist": 0.0, "left_roll": 0.0, "right_shoulder": 0.0, "right_elbow": 0.0, "right_wrist": 0.0, "right_roll": 0.0, "left_wing": 0.0, "right_wing": 0.0}, "working": {"left_shoulder": -0.25, "left_elbow": 0.45, "left_wrist": 0.15, "left_roll": 0.25, "right_shoulder": -0.25, "right_elbow": 0.45, "right_wrist": -0.15, "right_roll": 0.25, "left_wing": 1.3, "right_wing": -1.3}},
+    environment_fields: [
+      {"gravity_m_s2": [0.0, 0.0, 0.0]},
+    ],
+    transducers: [
+      {"type": "joint_effort", "link_id": "left_shoulder", "joint_id": "left_shoulder"},
+      {"type": "joint_effort", "link_id": "left_elbow", "joint_id": "left_elbow"},
+      {"type": "joint_effort", "link_id": "left_wrist", "joint_id": "left_wrist"},
+      {"type": "joint_effort", "link_id": "left_roll", "joint_id": "left_roll"},
+      {"type": "joint_effort", "link_id": "right_shoulder", "joint_id": "right_shoulder"},
+      {"type": "joint_effort", "link_id": "right_elbow", "joint_id": "right_elbow"},
+      {"type": "joint_effort", "link_id": "right_wrist", "joint_id": "right_wrist"},
+      {"type": "joint_effort", "link_id": "right_roll", "joint_id": "right_roll"},
+      {"type": "joint_effort", "link_id": "left_wing", "joint_id": "left_wing"},
+      {"type": "joint_effort", "link_id": "right_wing", "joint_id": "right_wing"},
+      {"type": "mass_expulsion", "link_id": "hall_thruster", "xyz_m": [0.0, 0.0, 0.0], "direction_xyz": [1, 0, 0]},
+    ],
+    harness_routes: [
+      {"route_id": "left", "waypoints": [["bus", [0.0, 0.0, 0.0]], ["left_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+      {"route_id": "right", "waypoints": [["bus", [0.0, 0.0, 0.0]], ["right_gripper", [0.0, 0.0, 0.0]]], "available_length_m": 1.5, "min_bend_radius_m": 0.02, "resistance_ohm_per_m": 0.02, "current_a": 2.0, "max_drop_v": 0.2},
+    ],
+    sensors: [
+      {"sensor_id": "star_tracker", "link_id": "star_tracker", "rays": [[1, -0.03, -0.03], [1, -0.03, 0], [1, -0.03, 0.03], [1, 0, -0.03], [1, 0, 0], [1, 0, 0.03], [1, 0.03, -0.03], [1, 0.03, 0], [1, 0.03, 0.03]]},
+    ],
+    temporal_contract: {"sample_period_s": 0.02, "max_age_s": 0.1},
+    model_assumptions: [
+      "Synthetic dimensions and limits, idealized box links",
+      "Only gravity enters the rigid body load calculation",
+    ],
+    hbom: {"components": [{"instance_id": "bus", "parent_instance": null, "mass_g": 44000}, {"instance_id": "left_shoulder", "parent_instance": "bus", "mass_g": 420}, {"instance_id": "left_elbow", "parent_instance": "left_shoulder", "mass_g": 420}, {"instance_id": "left_wrist", "parent_instance": "left_elbow", "mass_g": 420}, {"instance_id": "left_roll", "parent_instance": "left_wrist", "mass_g": 420}, {"instance_id": "left_gripper", "parent_instance": "left_roll", "mass_g": 250}, {"instance_id": "right_shoulder", "parent_instance": "bus", "mass_g": 420}, {"instance_id": "right_elbow", "parent_instance": "right_shoulder", "mass_g": 420}, {"instance_id": "right_wrist", "parent_instance": "right_elbow", "mass_g": 420}, {"instance_id": "right_roll", "parent_instance": "right_wrist", "mass_g": 420}, {"instance_id": "right_gripper", "parent_instance": "right_roll", "mass_g": 250}, {"instance_id": "left_wing", "parent_instance": "bus", "mass_g": 900}, {"instance_id": "right_wing", "parent_instance": "bus", "mass_g": 900}, {"instance_id": "star_tracker", "parent_instance": "bus", "mass_g": 150}, {"instance_id": "hall_thruster", "parent_instance": "bus", "mass_g": 600}]},
+  },
 };
 
-function contactMargin(points, p) {
+function contactMargin(points, p, polygon) {
   if (!points.length) return null;
   const turn = (a, b, c) => (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
   const chain = (seq) => {
@@ -3553,6 +4084,7 @@ function contactMargin(points, p) {
   points.sort((a,b) => a[0]-b[0] || a[1]-b[1]);
   const hull = [...chain(points), ...chain(points.reverse())];
   if (hull.length < 3) throw Error('Degenerate support');
+  polygon.push(...hull.map(point=>point.slice(0,2)));
   let inside = true, margin = Infinity;
   hull.forEach((a,i) => {
     const b = hull[(i+1)%hull.length];
@@ -3583,6 +4115,7 @@ export function evaluateArticulatedPoseJs(system, configOrJoints) {
   if (!q || roots.length !== 1 || ids.size !== links.length || children.size !== joints.length ||
       new Set(joints.map(j => j.joint_id)).size !== joints.length) throw Error('Invalid pose tree');
   const poses = Object.create(null);
+  const jointAxes = new Map();
   poses[roots[0]] = [zero,identity];
   let todo = joints;
   while (todo.length) {
@@ -3594,6 +4127,7 @@ export function evaluateArticulatedPoseJs(system, configOrJoints) {
       let p = point(parent,j.origin_xyz_m), r = mm(parent[1],rotationRows(j.origin_rpy_deg || zero));
       if (j.type !== 'fixed') {
         const a = direction(j.axis_xyz), v = q[j.joint_id];
+        jointAxes.set(j.child,{...j,axis:mv(r,a),origin:p});
         if (!isNum(v)) throw Error('Incomplete pose');
         if (j.type === 'prismatic') p = plus(p,mv(r,a),v);
         else if (['revolute','continuous'].includes(j.type)) {
@@ -3649,7 +4183,17 @@ export function evaluateArticulatedPoseJs(system, configOrJoints) {
       blockers:[...blockers].sort()};
   });
   const segments = joints.map(j => [poses[j.parent][0],poses[j.child][0]]);
-  return {poses,segments,com_xyz_m:com,support_margin_m:contactMargin(contacts,com),visibility,geometry,rays};
+  const support_polygon_xy_m=[], parents=new Map(joints.map(joint=>[joint.child,joint.parent]));
+  const bodies=links.map(link=>{
+    const [pos,orient]=poses[link.link_id], path=[];
+    for(let id=link.link_id;parents.has(id);id=parents.get(id)) if(jointAxes.has(id)) path.push(jointAxes.get(id));
+    const tensor=mm(mm(orient,link.inertia_kg_m2??identity.map(()=>zero)),identity.map((_,index)=>orient.map(row=>row[index])));
+    return {id:link.link_id,mass:link.mass_g/1000,center:point([pos,orient],link.com_xyz_m),tensor,path};
+  });
+  return {poses,segments,boxes,com_xyz_m:com,support_margin_m:contactMargin(contacts,com,support_polygon_xy_m),support_polygon_xy_m,
+    floor_m:contacts[0]?.[2],visibility,geometry,rays,system,q:{...q},mass_kg:mass,
+    bodies,
+    routes:(system.harness_routes??[]).map(route=>({...route,points:route.waypoints.map(([key,pos])=>point(poses[key],pos))}))};
 }
 
 function inventorySummary(components) {

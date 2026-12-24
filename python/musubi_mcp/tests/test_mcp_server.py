@@ -42,7 +42,8 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 30)
+        self.assertEqual(len(listing["result"]["tools"]), 32)
+        self.assertLessEqual({'musubi_sim_export','musubi_sim_present'}, set(tools.TOOLS))
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
 
@@ -107,6 +108,15 @@ class ToolTest(unittest.TestCase):
 
     def rejected(self, tool_name, **args):
         self.assertTrue(self.invoke(tool_name, **args)["isError"], (tool_name, args.keys()))
+
+    def test_simulation_exchange(self):
+        spec = self.success('sim_export')['physics_spec']
+        self.assertIn('rotor:0', spec['valid_anchors'])
+        pose = dict(t_s=0, real_xyz_m=[0, 0, .5])
+        result = self.success('sim_present', title='Preview', trace_json=[pose], save_in_studio=False)
+        self.assertIsNone(result['run_id'])
+        self.rejected('sim_present', title='Preview', trace_json=dict(frames=[pose], human_signoff=True))
+        self.rejected('sim_export', rig_path='../outside.json')
 
     def test_assembly_replay(self):
         from musubi_bench.system_assembly import create_assembly, client_target_cubesat

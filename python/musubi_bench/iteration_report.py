@@ -268,7 +268,7 @@ def _replay_metrics_and_score(run: dict, rig: dict, drc_report: dict) -> tuple[f
         "max_attitude_error_deg": round(max_att, 3),
         "safety_cage_breaches": breaches,
         "safety_cage_breach_s": round(breach_s, 3),
-        "motor_saturation_pct": 0.0,
+        "motor_saturation_pct": max((item.get('act', {}).get('sat_pct', 0.) for item in frames), default=0.),
     }
     fidelity = str(run.get("physics_fidelity") or "recorded_telemetry_replay_and_static_drc")
     assumptions = list(run.get("model_assumptions") or _DEFAULT_REPLAY_ASSUMPTIONS)

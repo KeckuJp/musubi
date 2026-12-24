@@ -43,7 +43,7 @@ export class Timeline {
   setRun(run, frames, limit, hasSec = true) {
     const dur = Math.max(run.duration_s || 0, frames.at(-1)?.t_s || 0);
     const div = frames.map((f) => (hasSec && f.ghost_xyz_m ? dist(f.real_xyz_m, f.ghost_xyz_m) : 0));
-    const maxDiv = Math.max(0, ...div);
+    const maxDiv = div.reduce((peak,value)=>Math.max(peak,value),0);
     const bands = [];
     let open = null;
     for (const f of frames) {
@@ -125,12 +125,52 @@ export class Timeline {
     this.onScrub(t);
   }
 
-  draw(t, selId, dpr) {
+  ribbon(geometry,tracks,dpr) {
+    const data=this.data, {W,H}=geometry;
+    const key=[this.epoch,W,H,dpr,...tracks].join('|');
+    if(this.ribbonKey!==key) {
+      this.ribbonKey=key;
+      const canvas=this.strip=document.createElement('canvas');
+      canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+      const ctx=canvas.getContext('2d'), height=H/4;
+      ctx.scale(dpr,dpr);
+      const initial=data.frames.find(frame=>frame.act?.bus_v>0)?.act.bus_v;
+      tracks.forEach((track,row)=>{
+        const top=row*height;
+        ctx.fillStyle='#19303b';ctx.fillRect(10,top,W-20,height-1);
+        ctx.beginPath();
+        data.frames.forEach((frame,index)=>{
+          const left=this._tx(frame.t_s,geometry), width=Math.max(1,this._tx(data.frames[index+1]?.t_s??data.dur,geometry)-left);
+          if(track==='divergence') {
+            const angles=frame.ekf?.belief_rpy_deg??frame.ghost_rpy_deg;
+            const angle=angles?Math.max(...angles.map((value,axis)=>Math.abs(Math.sin((value-(frame.real_rpy_deg?.[axis]??0))*Math.PI/360)))):0;
+            const gap=frame.ekf?dist(frame.real_xyz_m,frame.ekf.belief_xyz_m):data.div[index];
+            ctx.lineTo(left,top+height-1-Math.max(angle,Math.min(1,gap/Math.max(.1,data.maxDiv)))*(height-2));
+          } else if(track==='vib_spectrum') {
+            const levels=frame.vib?.bands_mps2??[frame.vib?.rms_mps2??0];
+            levels.forEach((level,band)=>{
+              ctx.fillStyle=`rgba(255,155,40,${Math.min(1,level/4)})`;
+              ctx.fillRect(left,top+band*height/levels.length,width,height/levels.length);
+            });
+          } else if(track==='saturation' && (frame.act?.sat_pct>0 || frame.act?.ceiling_flags?.some(Boolean) || frame.act?.bus_v<initial*.85)) {
+            ctx.fillStyle='#ff334e';ctx.fillRect(left,top,Math.min(2,width),height-1);
+          } else if(track==='link_state' && frame.signal_state==='silent') {
+            ctx.fillStyle='#020408';ctx.fillRect(left,top,width,height);
+          }
+        });
+        ctx.strokeStyle='#93eeff';ctx.stroke();
+      });
+    }
+    this.g.drawImage(this.strip,0,0,W,H);
+  }
+
+  draw(t, selId, dpr, nodes=[]) {
     const cv = this.cv, g = this.g;
     const r = this.rect || cv.getBoundingClientRect();
     const W = Math.max(1, r.width), H = Math.max(1, r.height);
     this.tNow = t;
-    const key = `${this.epoch}|${this.data?.runId ?? ''}|${Math.round(t * 1000)}|${selId ?? ''}|${hid(this.hover)}|${W}|${H}|${dpr}`;
+    const tracks=nodes.filter(node=>node.type==='RibbonTrack').flatMap(node=>node.props.bands);
+    const key = `${tracks}|${this.epoch}|${this.data?.runId ?? ''}|${Math.round(t * 1000)}|${selId ?? ''}|${hid(this.hover)}|${W}|${H}|${dpr}`;
     if (key === this.key) return false;
     this.key = key;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -140,6 +180,8 @@ export class Timeline {
     if (!d) return;
     const G = { W, H, x0: 10, x1: W - 10 };
     const yTrack = H - 12, top = 22, spH = yTrack - top - 4;
+    if(tracks.length) this.ribbon(G,tracks,dpr);
+    else {
     // bands
     for (const b of d.bands) {
       const a = this._tx(b.a, G), c = Math.max(this._tx(b.b, G), a + 2);
@@ -180,6 +222,7 @@ export class Timeline {
         g.beginPath(); g.moveTo(G.x0, y(d.limit) + 0.5); g.lineTo(G.x1, y(d.limit) + 0.5); g.stroke();
         g.setLineDash([]);
       }
+    }
     }
     // track
     g.fillStyle = 'rgba(255,255,255,0.08)';

@@ -132,6 +132,8 @@ PAIRINGS = (
 
 class Report:
     def __init__(self, data, filename):
+        self.exposures = {}
+        self.twin_samples = {}
         self.summary = dict(
             records_total=0,
             crc_verified=0,
@@ -152,6 +154,8 @@ class Report:
         self.data = data
         self.filename = filename
         self.primary = Track(None, None)
+        self.attitudes = []
+        self.desired_attitudes = []
         self.climb_reference = []
         self.tracks = {}
         self.group = None
@@ -693,6 +697,8 @@ class Report:
             byte_length=len(self.data),
             position_source=self.primary.source, coordinate_frame=self.primary.coordinates,
             positions=self.primary.points(), climb_reference=self.climb_reference,
+            attitudes=sorted((row for group, row in self.attitudes if group in (None, self.group)), key=lambda row: row[0]),
+            desired_attitudes=sorted(self.desired_attitudes, key=lambda row: row[0]),
             secondary_positions=secondary, secondary_frame=coordinates, comparison_hint=hint,
             subsystem_events=subsystem_events, field_events=field_events,
             sha256="sha256:" + hashlib.sha256(self.data).hexdigest(),
@@ -706,6 +712,11 @@ class Report:
             extracted_params=dict(self.extracted_params),
             extracted_param_count=len(self.extracted_params),
         )
+        if self.exposures:
+            report['exposures'] = [[tick, values] for (source, tick), values in self.exposures.items() if source == self.primary.source]
+        if self.twin_samples:
+            report['twin_samples'] = [[tick, values] for (source, tick), values in self.twin_samples.items()
+                                      if source == self.primary.source]
         # Final guard: whatever a corrupt capture carried, the report stays strict-JSON (allow_nan=False).
         dropped = [0]
         report = json_safe(report, dropped)
@@ -893,6 +904,12 @@ def read_tlog(r, stamped=True):
                 if system == clock_system and (msgid != 2 or boot_ms):
                     t = r.time(boot_ms * 1000)
                     r.summary["clock_basis"] = "onboard_boot"
+            if payload is not None and msgid == 30 and component == 1:
+                angles = struct.unpack_from('<3f', payload, 4)
+                if all(map(math.isfinite, angles)):
+                    r.attitudes.append((system, (t, *map(math.degrees, angles))))
+                else:
+                    r.nonfinite_sample(t)
             if payload is not None and msgid == 22 and component == 1:
                 # Autopilot parameters from the first system that reports any.
                 param_system = system if param_system is None else param_system
@@ -1046,6 +1063,14 @@ def read_bin(r):
             t = r.time(us)
             r.summary["clock_basis"] = "onboard_boot"
             layout = gps_fields[msgid]
+            if name == 'ATT':
+                for prefix in ('', 'Des'):
+                    angles = [bin_value(r, t, data, pos, layout, prefix + axis) for axis in ('Roll', 'Pitch', 'Yaw')]
+                    if None not in angles:
+                        if prefix:
+                            r.desired_attitudes.append((t, *angles))
+                        else:
+                            r.attitudes.append((None, (t, *angles)))
             if name in ("GPS", "GPS2", "POS"):
                 read_bin_fix(r, t, msgid, name, data, pos, layout)
             elif name in ("CTUN", "BAT", "CURR", "VIBE", "MSG", "ERR", "MAG", "MAG2", "MAG3"):
@@ -1242,6 +1267,17 @@ def ulog_position(r, topic, ident, t, layout, payload, instance=0):
             raise ValueError("expected numeric position field")
         return v
 
+    if topic == 'vehicle_attitude' and instance == 0 and all(f'q[{index}]' in layout for index in range(4)):
+        quat = [value(f'q[{index}]') for index in range(4)]
+        norm = math.sqrt(sum(item * item for item in quat))
+        if not math.isfinite(norm) or norm < 1e-9:
+            r.nonfinite_sample(t)
+            return
+        qw, qx, qy, qz = [item / norm for item in quat]
+        angles = (math.atan2(2*(qw*qx+qy*qz), 1-2*(qx*qx+qy*qy)),
+                  math.asin(max(-1, min(1, 2*(qw*qy-qz*qx)))),
+                  math.atan2(2*(qw*qz+qx*qy), 1-2*(qy*qy+qz*qz)))
+        r.attitudes.append((None, (t, *map(math.degrees, angles))))
     if topic == "battery_status" and "warning" in layout:
         level = value("warning")
         if level >= 2:
@@ -1587,6 +1623,25 @@ def record_observation(r, obs, byte_offset):
         elif t - previous >= 2:
             r.issue(byte_offset, t, "ABSENCE_WINDOW", f"No position records for {t - previous:.3f}s",
                     start_s=previous, channel=source)
+    timing = {key: obs[key] for key in ('clock_skew_ms', 'sampling_window_ms') if key in obs}
+    if timing:
+        if any(finite(value) is None or abs(value) > 1e9 for value in timing.values()) or timing.get('sampling_window_ms', 0) < 0:
+            r.issue(byte_offset, t, 'INVALID_EXPOSURE', 'Invalid sensor timing')
+        elif len(r.exposures) < 100000:
+            r.exposures[source, t] = timing
+        else:
+            r.truncated(byte_offset, t, 1)
+    if 'twin_sample' in obs:
+        sample = obs['twin_sample']
+        if len(r.twin_samples) >= 100000:
+            r.truncated(byte_offset, t, 1)
+        elif (not isinstance(sample, dict) or not sample or set(sample)-{'real_rpy_deg','u_norm','thrust_n'}
+              or any(not isinstance(values, list) or not 1 <= len(values) <= 64 or
+                     any(type(value) not in (float,int) or not -1e9 <= value <= 1e9 for value in values)
+                     for values in sample.values())):
+            r.issue(byte_offset, t, 'INVALID_OBSERVATION', 'Invalid twin sample', 'error')
+        else:
+            r.twin_samples[source, t] = sample
     r.position(t, obs.get("lat_deg"), obs.get("lon_deg"), obs.get("alt_m"), source)
     r.record(str(name)[:160], t)
 

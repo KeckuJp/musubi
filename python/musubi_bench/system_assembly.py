@@ -540,6 +540,68 @@ def cross_morphology_archetypes():
     }
 
 
+def separation_trace(assembly, attachment_id, impulse_ns):
+    """One latch, at rest, impulse on child in world axes, no external forces."""
+    import re
+    from .catalog_loader import rotation_rows
+    from .mechanism_graph import evaluate_configuration_space_drc, mv, point, sub
+
+    if (not isinstance(impulse_ns, (tuple, list)) or len(impulse_ns) != 3
+            or any(type(v) not in (int, float) or not -1e15 <= v <= 1e15 for v in impulse_ns)):
+        raise ValueError("expected 3 coordinates")
+    impulse = [float(v) for v in impulse_ns]
+    released = separate_members(assembly, attachment_id)
+    edge = next(item for item in assembly['attachments'] if item['attachment_id'] == attachment_id)
+    child = edge['child_member']
+    if not isinstance(child, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", child):
+        raise ValueError("expected a simple identifier")
+    active = _component(released, released['root_member'])
+    if child in active or edge['parent_member'] not in active:
+        raise ValueError('expected release from the parent component')
+
+    def initial(snapshot):
+        system = compile_assembly_to_system(snapshot)
+        return evaluate_configuration_space_drc(system, transitions=[])['samples'][0]
+
+    before, after = initial(assembly), initial(released)
+    parent_mass = after['mass_g']/1000
+    child_mass = (before['mass_g']-after['mass_g'])/1000
+    if min(parent_mass, child_mass) <= 0:
+        raise ValueError('positive component masses required')
+    start, axes = before['poses'][child+'::'+edge['child_link']]
+    inverse = list(zip(*axes))
+    corners = []
+    for member in sorted(_component(released, child)):
+        for link in assembly['members'][member]['links']:
+            pose = before['poses'][member+'::'+link['link_id']]
+            for box in link.get('primitives', []):
+                local = box['center_xyz_m'], rotation_rows(box.get('rpy_deg', Z))
+                for mask in range(8):
+                    offset = [size*(.5 if mask & (1 << axis) else -.5) for axis, size in enumerate(box['size_xyz_m'])]
+                    corners.extend(mv(inverse, sub(point(pose, point(local, offset)), start)))
+                if len(corners) > 1024:
+                    raise ValueError('detached geometry exceeds preview budget')
+    angles = [math.degrees(angle) for angle in (math.atan2(axes[2][1], axes[2][2]),
+              math.asin(max(-1, min(1, axes[2][0]))), math.atan2(axes[1][0], axes[0][0]))]
+    frames = []
+    for index in range(61):
+        elapsed = max(0, (index-1)/60)
+        channels = {'com_xyz_m': (after if index else before)['com_xyz_m'],
+                    'child_scale': (child_mass/parent_mass)**(1/3)}
+        if index == 1:
+            channels['recoil_impulse_ns'] = [-value for value in impulse]
+        if index:
+            if corners:
+                channels['child_corners_m'] = corners.copy()
+            channels['cog_jump_m'] = [(old-new)*math.exp(-5*elapsed)*math.cos(24*elapsed)
+                                      for old, new in zip(before['com_xyz_m'], after['com_xyz_m'])]
+        frames.append(dict(t_s=index/60, real_xyz_m=[-elapsed*value/parent_mass for value in impulse],
+                           real_rpy_deg=list(Z), impulse=index == 1, channels=channels,
+                           detached_poses={child: dict(xyz_m=[pos+elapsed*value/child_mass for pos, value in zip(start, impulse)],
+                                                      rpy_deg=angles)} if index else {}))
+    return {'schema': 'musubi.sim_trace/1', 'frames': frames}
+
+
 def evaluate_system_assembly(assembly, events=(), state=None, evidence=None):
     """Replay ordered events, then screen the final snapshot without granting authority."""
     from .maturity_ladder import evaluate_evidence_maturity
@@ -548,7 +610,7 @@ def evaluate_system_assembly(assembly, events=(), state=None, evidence=None):
 
     if not isinstance(events, (list, tuple)) or len(events) > 100:
         raise ValueError("expected at most 100 events")
-    history = []
+    history, previews = [], []
     for event in events:
         if not isinstance(event, dict):
             raise TypeError("expected event object")
@@ -557,6 +619,8 @@ def evaluate_system_assembly(assembly, events=(), state=None, evidence=None):
         if operation == "dock":
             assembly = dock_members(assembly, **args)
         elif operation == "separate":
+            if 'impulse_ns' in args:
+                previews.append(separation_trace(assembly, args['attachment_id'], args.pop('impulse_ns')))
             assembly = separate_members(assembly, **args)
         else:
             raise ValueError("unknown assembly operation")
@@ -591,6 +655,7 @@ def evaluate_system_assembly(assembly, events=(), state=None, evidence=None):
     return {
         "assembly": assembly,
         "events": history,
+        "separation_traces": previews,
         "system": system,
         "drc": drc,
         "rnea": rnea,
