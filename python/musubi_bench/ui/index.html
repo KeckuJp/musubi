@@ -9,9 +9,13 @@
   <script type="module" src="main.js"></script>
 </head>
 <body>
+  <button id="railSpineBtn" aria-controls="rail" aria-expanded="false" aria-label="Runs and parts" title="Runs and parts"></button>
+  <button id="auditDrawerBtn" aria-controls="card" aria-expanded="false" aria-label="Audit drawer" title="Audit · hold Alt for X-ray"></button>
   <canvas id="stage" aria-label="3D spatial stage: vehicle, reference and compared trajectories, rotor keep-out, Safety Cage"></canvas>
   <div id="vignette" aria-hidden="true"></div>
   <canvas id="leaders" aria-hidden="true"></canvas>
+  <canvas id="sensorPip" class="sensor-wipe" hidden aria-hidden="true"></canvas>
+  <canvas id="sensorPip2" class="sensor-wipe" hidden aria-hidden="true"></canvas>
   <div id="labels" aria-live="off"></div>
 
   <header id="topbar" class="panel">
@@ -37,12 +41,14 @@
       <button data-layer="baseline" aria-pressed="true"><i class="dot base"></i>Baseline</button>
     </div>
     <div class="right">
+      <button class="mini" id="eyeBtn" aria-label="Synthetic sensor view" aria-pressed="false">◉</button>
+      <button class="mini" id="soundBtn" aria-label="Diagnostic sound" aria-pressed="false">♪</button>
       <span class="badge" id="badge"><i></i><span id="badgeText">SIM / REPLAY</span></span>
       <button class="btn ghostbtn" id="dropBtn" title="Drop Flight Log or FC .params — flight logs (.tlog .bin .ulg .nc .jsonl .raw) replay on your composed rig, or rebuild a 3D rig from their embedded PX4 / ArduPilot parameters when none is composed; FC parameter files (.param .params) are audited against your rig, or rebuild a 3D rig while the sample rig is active">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.4 8 10.6l3.2-3.2M2.5 12.5v1h11v-1"/></svg>
         <span>Drop Log<span class="dl2"> / .params</span></span>
       </button>
-      <input type="file" id="fileInput" accept=".tlog,.bin,.ulg,.nc,.jsonl,.raw,.param,.params" hidden>
+      <input type="file" id="fileInput" accept=".tlog,.bin,.ulg,.nc,.jsonl,.raw,.param,.params,.sui" hidden>
       <input type="file" id="reconstructInput" accept=".param,.params" hidden>
     </div>
   </header>
@@ -83,7 +89,14 @@
     </section>
   </section>
 
+  <div id="pokeTools" hidden>
+    <button data-poke="rail_slide" title="Drag a part · Shift-drag rotates" aria-label="Move or rotate"><svg viewBox="0 0 20 20"><path d="M2 10h16M10 2v16M5 7l-3 3 3 3M15 7l3 3-3 3M7 5l3-3 3 3M7 15l3 3 3-3"/></svg></button>
+    <button data-poke="hbom_ring" title="Cycle replacement preview" aria-label="Preview replacement"><svg viewBox="0 0 20 20"><path d="M3 9a7 7 0 0 1 13-3l1 2m0-5v5h-5M17 11a7 7 0 0 1-13 3l-1-2m0 5v-5h5"/></svg></button>
+    <button data-poke="force_drag" title="Drag wind or current · Shift-drag impulse · Alt-click payload" aria-label="Disturbance or payload"><svg viewBox="0 0 20 20"><path d="M2 7h11a2 2 0 1 0-2-2M2 10h15M4 13h7a2 2 0 1 1-2 2"/></svg></button>
+    <button data-poke="fault_toggle" title="Click rotor or wheel · Shift-click denies GNSS" aria-label="Toggle fault"><svg viewBox="0 0 20 20"><path d="M12 1 4 11h6l-2 8 8-11h-6Z"/></svg></button>
+  </div>
   <footer id="timeline" class="panel">
+    <button id="reflexBtn" class="mini" aria-pressed="false" title="Local simulated motion, not recorded data" hidden>Reflex</button>
     <div class="transport">
       <button class="icon" id="stepBack" title="Step back ( , )" aria-label="Step back">
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 3v10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13 3.2v9.6L6 8z" fill="currentColor"/></svg>
@@ -131,6 +144,7 @@
     <div class="dz">
       <div class="dzring"></div>
       <h2>Drop Flight Log or FC .params</h2>
+      <p>.sui — preview a local spatial scene on the current rig</p>
       <p>.tlog · .bin · .ulg · .nc · .jsonl · .raw — parsed locally into a 3D run on your composed rig</p>
       <p>.param · .params — audited against the 3D rig (FLU → FRD), or rebuilt into a 3D rig while the sample rig is active</p>
     </div>

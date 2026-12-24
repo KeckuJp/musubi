@@ -927,7 +927,7 @@ class SitlDomains(unittest.TestCase):
                     ("ugv_quadruped", ugv()), ("auv_torpedo", rov())]
         for chassis, rig in variants:
             with self.subTest(chassis):
-                card = run_sitl_verification(dict(rig, chassis=chassis), duration_s=40.)
+                card = run_sitl_verification(dict(rig, chassis=chassis), physics_mode="point_mass_legacy", duration_s=40.)
                 self.assertTrue(card["closed_loop_passed"], card["metrics"])
                 self.assertEqual(card["chassis"], chassis)
 
@@ -1065,20 +1065,20 @@ class SitlCouplings(unittest.TestCase):
     def test_cog_offset_costs_attitude_headroom(self):
         side = part("side_payload", "thermal_gimbal", [0, .2, -.04], connected_to="fc", binding="uart://telem2",
                     mass_g=600)
-        clean, card = run_sitl_verification(quad()), run_sitl_verification(quad(extra=[side]))
+        clean, card = run_sitl_verification(quad(), physics_mode="point_mass_legacy"), run_sitl_verification(quad(extra=[side]), physics_mode="point_mass_legacy")
         self.assertIn("DRC_COG_OFFSET", {c["code"] for c in card["couplings"]})
         self.assertGreater(card["metrics"]["max_attitude_error_deg"], 4 * clean["metrics"]["max_attitude_error_deg"])
         self.assertFalse(card["passed"])
 
     def test_underwater_buoyancy_inversion_and_deficit(self):
-        clean = run_sitl_verification(rov())
-        inverted = run_sitl_verification(rov(battery_z=.14))
+        clean = run_sitl_verification(rov(), physics_mode="point_mass_legacy")
+        inverted = run_sitl_verification(rov(battery_z=.14), physics_mode="point_mass_legacy")
         coupling = next(c for c in inverted["couplings"] if c["code"] == "SITL_BUOYANCY_INVERSION")
         self.assertLess(coupling["metacentric_height_m"], 0)
         self.assertGreater(inverted["metrics"]["max_attitude_error_deg"], 35.)
         self.assertGreater(inverted["metrics"]["safety_cage_breaches"], 0)
         bottle = part("bottle", "compute_subsea_bottle", [0, 0, -.02])
-        heavy = run_sitl_verification(rov(extra=[bottle]))
+        heavy = run_sitl_verification(rov(extra=[bottle]), physics_mode="point_mass_legacy")
         self.assertIn("SITL_BUOYANCY_DEFICIT", {c["code"] for c in heavy["couplings"]})
         self.assertGreater(heavy["metrics"]["max_vertical_error_m"], 5.)
         self.assertGreater(heavy["metrics"]["motor_saturation_pct"], 50.)
@@ -1127,21 +1127,21 @@ class SitlFaults(unittest.TestCase):
                 self.assertGreater(card["metrics"][metric], base["metrics"][metric])
 
     def test_fault_physics_moves_the_metrics(self):
-        base = run_sitl_verification(quad())["metrics"]
-        spike = run_sitl_verification(quad(), faults=[dict(kind="compass_emi_spike", start_s=20, end_s=30,
+        base = run_sitl_verification(quad(), physics_mode="point_mass_legacy")["metrics"]
+        spike = run_sitl_verification(quad(), physics_mode="point_mass_legacy", faults=[dict(kind="compass_emi_spike", start_s=20, end_s=30,
                                                            severity=.8)])["metrics"]
         self.assertGreater(spike["max_heading_error_deg"], 25.)
         self.assertGreater(spike["rms_position_error_m"], 2 * base["rms_position_error_m"])
-        dropout = run_sitl_verification(quad(), faults=[dict(kind="gnss_dropout", start_s=20, end_s=35)])["metrics"]
+        dropout = run_sitl_verification(quad(), physics_mode="point_mass_legacy", faults=[dict(kind="gnss_dropout", start_s=20, end_s=35)])["metrics"]
         self.assertGreater(dropout["rms_estimation_error_m"], 1.5 * base["rms_estimation_error_m"])
-        vibe = run_sitl_verification(quad(), faults=[dict(kind="imu_vibration_clipping", start_s=20, end_s=30,
+        vibe = run_sitl_verification(quad(), physics_mode="point_mass_legacy", faults=[dict(kind="imu_vibration_clipping", start_s=20, end_s=30,
                                                           severity=.6)])["metrics"]
         self.assertGreater(vibe["max_vertical_error_m"], 3 * base["max_vertical_error_m"])
         # Severity s removes 70 % x s of the thrust. This quad (thrust-to-weight 3.04) keeps 1.12 at s = 0.9 and
         # flies the figure-8 inside that margin; at s = 0.95 (1.02) and 1.0 (0.91) it saturates and sags.
         degraded = {}
         for severity in (.9, .95, 1.):
-            card = run_sitl_verification(quad(), faults=[dict(kind="actuator_degradation", start_s=20, end_s=40,
+            card = run_sitl_verification(quad(), physics_mode="point_mass_legacy", faults=[dict(kind="actuator_degradation", start_s=20, end_s=40,
                                                               severity=severity)])
             degraded[severity] = card
             self.assertAlmostEqual(card["faults"][0]["remaining_authority_share"], 1 - .7 * severity, places=4)
@@ -1163,12 +1163,12 @@ class SitlFaults(unittest.TestCase):
                            degraded[.95]["metrics"]["rms_position_error_m"])
         # Ground and marine drives lose authority in proportion and show it at the default severity.
         for rig in (ugv(), usv(), rov()):
-            base = run_sitl_verification(rig)["metrics"]
-            card = run_sitl_verification(rig, faults=[dict(kind="actuator_degradation", start_s=20, end_s=40)])
+            base = run_sitl_verification(rig, physics_mode="point_mass_legacy")["metrics"]
+            card = run_sitl_verification(rig, physics_mode="point_mass_legacy", faults=[dict(kind="actuator_degradation", start_s=20, end_s=40)])
             self.assertNotIn("remaining_thrust_to_weight", card["faults"][0])
             self.assertGreater(card["metrics"]["motor_saturation_pct"], base["motor_saturation_pct"] + 5.)
-        rov_base = run_sitl_verification(rov())["metrics"]
-        lost = run_sitl_verification(rov(), faults=[dict(kind="dvl_bottom_lock_loss", start_s=20,
+        rov_base = run_sitl_verification(rov(), physics_mode="point_mass_legacy")["metrics"]
+        lost = run_sitl_verification(rov(), physics_mode="point_mass_legacy", faults=[dict(kind="dvl_bottom_lock_loss", start_s=20,
                                                          end_s=40)])["metrics"]
         self.assertGreater(lost["rms_position_error_m"], 2 * rov_base["rms_position_error_m"])
         self.assertEqual(base["motor_saturation_pct"], 0.)
@@ -1275,7 +1275,7 @@ class SitlEvidence(Scratch):
                     dict(rov(), chassis="auv_torpedo")):
             for seed in (0, 2, 18, 21):
                 with self.subTest(chassis=rig["chassis"], seed=seed):
-                    card = run_sitl_verification(rig, seed=seed, duration_s=30.)
+                    card = run_sitl_verification(rig, physics_mode="point_mass_legacy", seed=seed, duration_s=30.)
                     self.assertTrue(card["passed"], card["metrics"])
                     self.assertEqual(card["observation_check"]["studio_replay"]["verdict"], "NOMINAL")
                     first = json.loads(card["observations_jsonl"].splitlines()[0])

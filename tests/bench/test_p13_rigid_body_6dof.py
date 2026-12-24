@@ -645,7 +645,7 @@ class CrossDomain6DofAndHygieneTests(unittest.TestCase):
         }
         for domain, rig in (("air", quad_rig()), ("ground", ugv_rig()), ("surface", usv_rig()), ("subsurface", rov_rig())):
             with self.subTest(domain=domain):
-                legacy = run_sitl_verification(rig, duration_s=30.0)
+                legacy = run_sitl_verification(rig, physics_mode="point_mass_legacy", duration_s=30.0)
                 self.assertEqual(legacy["physics_fidelity"], PHYSICS_FIDELITY_LEGACY)
                 self.assertEqual(set(legacy["telemetry_trace"]), trace_keys)
                 self.assertTrue(legacy["model_assumptions"])

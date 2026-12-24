@@ -328,7 +328,7 @@ def visibility_assessment(sensor, poses, boxes):
     }
 
 
-def _margin(points, p):
+def _support_hull(points):
     def turn(a, b, c):
         return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
@@ -344,12 +344,17 @@ def _margin(points, p):
     h = chain(pts) + chain(reversed(pts))
     if len(h) < 3:
         raise ValueError("degenerate support")
+    return [list(vertex) for vertex in h]
+
+
+def _margin(points, p):
+    h = _support_hull(points)
     inside = True
     dist = m.inf
     for a, b in pairwise(h + h[:1]):
         v = sub(b, a)
         u = sub(p[:2], a)
-        inside &= turn(a, b, p) >= 0
+        inside &= v[0]*u[1] >= v[1]*u[0]
         dist = min(dist, m.dist(u, scale(v, max(0, min(1, dot(u, v) / dot(v, v))))))
     return dist if inside else -dist
 
@@ -373,6 +378,8 @@ def _harness(route, poses):
     return {
         "length_m": sum(lengths),
         "bend_radius_m": min(radii, default=None),
+        "bend_ratio": min(radii) / route["min_bend_radius_m"] if radii and route["min_bend_radius_m"] else None,
+        "points_m": points,
         "voltage_drop_v": drop,
         "violation": sum(lengths) > route["available_length_m"]
         or min(radii, default=m.inf) < route["min_bend_radius_m"]
@@ -536,6 +543,8 @@ def evaluate_configuration_space_drc(system, transition_steps=4, transitions=Non
                 "joint_effort": effort,
                 "regen_j": energy,
                 "regen_margin_j": headroom,
+                "regen_overvolt_pct": 100 * max(0, m.sqrt(bus["nominal_v"]**2 + 2 * max(0, energy-bus.get("brake_j", 0)) / bus["capacitance_f"]) / bus["max_v"] - 1) if bus and bus["capacitance_f"] and bus["max_v"] else None,
+                "harness_bend_ratio": min((route["bend_ratio"] for route in harness.values() if route["bend_ratio"] is not None), default=None),
                 "visibility": visibility,
                 "harness": harness,
             }

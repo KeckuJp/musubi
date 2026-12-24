@@ -3,10 +3,12 @@
 from copy import deepcopy
 from math import atan2, degrees, floor
 
+from .byop_trace import actuator_state, angles as checked_angles, build_physics_spec
 from .catalog_loader import catalog
 from .log_xray import Timeline, inspect_log, project
 from .provenance import comparison, observation_comparison
 from .rig_reconstruct import can_reconstruct_from_params, reconstruct_rig
+from .shadow_twin import attach_stopping_cones, shadow_twin
 from .spatial import cage_reasons, event, frame, make_run, normalize_rig, part
 
 # Catalog models that play the same role as the generic flight controller and receivers.
@@ -41,6 +43,12 @@ def local_track(points, coordinates, primary_frame, origin):
         return Timeline([(t, *project(origin, xyz)) for t, *xyz in points])
     offset = origin if primary_frame == "local_enu" else (0., 0., 0.)
     return Timeline([(t, *(a-b for a, b in zip(xyz, offset))) for t, *xyz in points])
+
+
+def sampled_angles(track, tick):
+    left, right = track.bracket(tick)
+    roll, pitch, yaw = track.fixes[right if right-tick <= tick-left else left]
+    return [round(angle, 3) for angle in (roll, pitch, (270-yaw) % 360 - 180)]
 
 
 def log_run(data, filename, rig=None, *, studio_dir=None):
@@ -126,20 +134,47 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
                     silent_edges[end] = silent_edges.get(end, 0) - 1
         frames = []
         silent = 0
-        for t in sorted(ticks):
+        attitude = Timeline(report['attitudes'])
+        desired = Timeline(report['desired_attitudes'])
+        ordered = sorted(ticks)
+        if any(ref.times[0] <= tick <= ref.times[-1] for tick in attitude.times):
+            ticks = set(ref.times) | {tick for tick in attitude.times if 0 <= tick <= duration}
+            ordered = sorted(ticks)
+            if len(ordered) > 2048:
+                ordered = [ordered[index * (len(ordered)-1) // 2047] for index in range(2048)]
+        else:
+            attitude = None
+        samples = dict(report.get('twin_samples', [])) if bound else {}
+        spec = build_physics_spec(rig, definitions) if bound and (samples or len(ordered) >= 3) else None
+        measured = set()
+        edges = iter(sorted(silent_edges.items()))
+        edge = next(edges, None)
+        for t in ordered:
             start, end = ref.bracket(t)
             a, b = ref.fixes[start], ref.fixes[end]
             yaw = degrees(atan2(b[1] - a[1], b[0] - a[0])) if a != b else (frames[-1]["real_rpy_deg"][2] if frames else 0.)
-            silent += silent_edges.get(t, 0)
+            while edge and edge[0] <= t:
+                silent += edge[1]
+                edge = next(edges, None)
+            angles = sampled_angles(attitude, t) if attitude else [0, 0, yaw]
             paired = aux and max(ref.times[0], aux.times[0]) <= t <= min(ref.times[-1], aux.times[-1])
-            f = frame(t, climb.at(t) if climb and paired else ref.at(t), aux.at(t) if paired else None, real_rpy_deg=[0, 0, yaw],
-                      ghost_rpy_deg=[0, 0, yaw], signal_state="silent" if silent else "ok",
+            f = frame(t, climb.at(t) if climb and paired else ref.at(t), aux.at(t) if paired else None, real_rpy_deg=angles,
+                      ghost_rpy_deg=sampled_angles(desired, t) if attitude and desired.times else list(angles), signal_state="silent" if silent else "ok",
                       part_statuses={sensor["part_id"]: "silent" if silent else "ok"})
             if aux:
                 f["comparison_valid"] = bool(paired)
             if climb:
                 f["vertical_source"] = "CTUN.Alt" if paired else "position"
             if bound:
+                sample = samples.get(t, {})
+                if 'real_rpy_deg' in sample:
+                    f['real_rpy_deg'] = checked_angles(sample['real_rpy_deg'])
+                    measured.add(t)
+                loads = {key: sample[key] for key in ('u_norm', 'thrust_n') if key in sample}
+                if loads:
+                    f['act'], exceeded = actuator_state(loads, spec['actuators'])
+                    if exceeded:
+                        raise ValueError('log actuator outside bound rig envelope')
                 prev = frames[-1] if frames else None
                 reasons, contact = cage_reasons(f, prev, rig["safety_cage"], observed=True)
                 f["guard_blocked"] = bool(reasons)
@@ -166,9 +201,13 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
     if unplaced:
         kinds = ", ".join(dict.fromkeys(e["kind"] for e in unplaced))
         headline += f" {len(unplaced)} field pathology finding(s) ({kinds}) need a bound rig to place in 3D."
+    timing = dict(report.get('exposures', []))
+    for pose in frames:
+        if pose['t_s'] in timing:
+            pose['channels'] = timing[pose['t_s']]
     by_time = {f["t_s"]: f for f in frames}
     for issue in issues:
-        f = by_time.get(max(0., issue["time_s"]), frames[0])
+        f = by_time.get(max(0., issue["time_s"])) or min(frames, key=lambda pose: abs(pose['t_s']-issue['time_s']))
         owner = target_part(parts, issue["target_role"]) if issue.get("target_role") else sensor
         event(events, f, issue["kind"], owner["part_id"], issue["kind"].replace("_", " ").title(),
               f"Byte {issue['offset_bytes']}: {issue['detail']}",
@@ -176,7 +215,7 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
         if points and issue["channel"] in (None, report["position_source"]) and f["signal_state"] == "ok":
             f["signal_state"] = "degraded"
     for issue in systems + pathologies:
-        f = by_time[max(0., issue["time_s"])]
+        f = by_time.get(max(0., issue["time_s"])) or min(frames, key=lambda pose: abs(pose['t_s']-issue['time_s']))
         owner = target_part(parts, issue["target_role"])
         event(events, f, issue["kind"], owner["part_id"], issue["title"], issue["detail"], issue["fix_hint"], issue["severity"])
     if points:
@@ -191,6 +230,16 @@ def log_run(data, filename, rig=None, *, studio_dir=None):
                     owner.update(status=item["severity"], issue_title=item["title"], issue_detail=item["detail"])
     run = make_run(report["filename"], rig, frames, events, source="log_drop", headline=headline,
                    asset_catalog=definitions, comparison=measurement, verdict=None if points else "ADAPTER_NEEDED")
+    if bound and len(frames) >= 3:
+        twin = shadow_twin(run, rig, definitions, physics_spec=spec)
+        by_tick = {item['t_s']: item for item in twin.pop('residuals')}
+        for index, pose in enumerate(frames):
+            if pose['t_s'] in by_tick:
+                pose['shadow'] = by_tick[pose['t_s']]
+                if not attitude and not all(item['t_s'] in measured for item in frames[index-2:index+1]):
+                    pose['shadow'].update(rpy_deg=None, inferred_cog_shift_xyz_m=None, shifted_cog_m=None)
+        run['shadow_twin'] = twin
+        attach_stopping_cones(frames, rig, spec)
     if reconstruction and bound:
         run["reconstruction"] = reconstruction
     summary = report["summary"]

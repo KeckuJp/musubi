@@ -10,6 +10,7 @@ from .mechanism_graph import (
     _joint,
     _kinematics,
     _margin,
+    _support_hull,
     _system,
     _tree,
     add,
@@ -40,6 +41,34 @@ def _vector(v):
 
 def _transport(acc, omega, alpha, offset):
     return add(acc, add(cross(alpha, offset), cross(omega, cross(omega, offset))))
+
+
+def _reaction(poses, bodies, joints, axes, dq, center):
+    velocities = {}
+    for joint in joints:
+        parent, child, key = joint['parent'], joint['child'], joint['joint_id']
+        linear, spin = velocities.get(parent, (Z, Z))
+        linear = add(linear, cross(spin, sub(poses[child][0], poses[parent][0])))
+        if key in axes:
+            rate = scale(axes[key][1], dq.get(key, 0))
+            if joint['type'] == 'prismatic':
+                linear = add(linear, rate)
+            else:
+                spin = add(spin, rate)
+        velocities[child] = linear, spin
+    locked = [[0.] * 3 for _ in D]
+    momentum = Z
+    for key, (weight, pos, tensor) in bodies.items():
+        linear, spin = velocities.get(key, (Z, Z))
+        speed = add(linear, cross(spin, sub(pos, poses[key][0])))
+        arm = sub(pos, center)
+        momentum = add(momentum, add(mv(tensor, spin), cross(arm, scale(speed, weight))))
+        for row in D:
+            for col in D:
+                locked[row][col] += tensor[row][col] + weight*((row == col)*dot(arm, arm)-arm[row]*arm[col])
+    cofactors = [cross(locked[(axis+1)%3], locked[(axis+2)%3]) for axis in D]
+    determinant = dot(locked[0], cofactors[0])
+    return scale(mv(cofactors, momentum), -1/determinant) if determinant > 0 else None
 
 
 def compute_rnea_inverse_dynamics(
@@ -148,15 +177,21 @@ def compute_rnea_inverse_dynamics(
         if c["type"] in ("rolling_contact", "intermittent_contact")
         and c.get("active", True)
     ]
-    margin = None
+    margin = zmp = None
+    polygon = _support_hull(contacts) if contacts and math.hypot(*gravity) else []
+    tipping = list(Z)
     if contacts and math.hypot(*gravity):
         z = contacts[0][2]
         if any(abs(c[2] - z) > 1e-7 for c in contacts):
             raise ValueError("ZMP requires horizontal support")
         if f[2] > 1e-10:
-            margin = _margin(
-                contacts, [(z * f[0] - t[1]) / f[2], (z * f[1] + t[0]) / f[2]]
-            )
+            zmp = [(z*f[0]-t[1])/f[2], (z*f[1]+t[0])/f[2]]
+            margin = _margin(contacts, zmp)
+            for start, end in zip(polygon, polygon[1:]+polygon[:1]):
+                edge = sub(end, start)
+                outside = (zmp[0]-start[0])*edge[1]-(zmp[1]-start[1])*edge[0]
+                if outside > 0:
+                    tipping = add(tipping, scale([*edge, 0], f[2]*outside/dot(edge, edge)))
         if margin is None or margin < 0:
             findings.append(dict(code="DRC_DYNAMIC_ZMP_OUTSIDE_SUPPORT", subject=root))
     result = dict(
@@ -165,11 +200,15 @@ def compute_rnea_inverse_dynamics(
         human_review_required=True,
         joint_generalized_forces=efforts,
         joint_effort_utilization=usage,
+        joint_torque_pct={key: 100*ratio for key, ratio in usage.items() if ratio is not None},
+        support_polygon_xy_m=polygon, zmp_xy_m=zmp, tipping_torque_nm=tipping,
+        base_delta_omega_rad_s=None if contacts else _reaction(poses, bodies, joints, axes, dq, scale(first, 1/mass)),
         com_xyz_m=scale(first, 1 / mass),
         base_reaction_wrench=dict(force_xyz_n=f, torque_xyz_nm=t),
         dynamic_zmp_margin_m=margin,
         findings=findings,
         model_assumptions=[
+            "Instantaneous zero-momentum reaction about combined CoM without contacts; edge torques precede contact re-solve",
             "Rigid links, ideal joints without friction or backlash",
             "Prescribed base motion, world-frame loads at link origins",
             "Unspecified joint coordinates and rates in state maps are zero",

@@ -7,6 +7,7 @@
 // client_reconstruct.js in this page's memory: no server, no stream, no upload.
 
 import * as client from './client_reconstruct.js';
+import { buildReflexModel } from './reflex_kernel.js';
 
 const ROOT = '/api/v1/';
 const STATIC_SRC = document.querySelector('meta[name="musubi-static-demo"]')?.getAttribute('content') || '';
@@ -28,6 +29,8 @@ const json = (obj) => ({ method: 'POST', headers: { 'Content-Type': 'application
 
 const serverApi = {
   staticDemo: false,
+  simExport: runId => req('sim-export' + (runId ? '?run_id='+encodeURIComponent(runId) : '')),
+  simPresent: options => req('sim-present', json(options)),
   meta: () => req('meta'),
   state: () => req('state'),
   select: (runId, compareId) => req('runs/select', json(compareId === undefined ? { run_id: runId } : { run_id: runId, compare_run_id: compareId })),
@@ -133,6 +136,24 @@ function staticApi(src) {
   };
   return {
     staticDemo: true,
+    async simExport(runId) {
+      const bundle = await load(), catalog = catalogOf(bundle), rig = runOf(bundle,runId || view.active)?.rig;
+      if (!rig) throw Error('Unknown run');
+      const model = buildReflexModel(rig,catalog);
+      return client.simExportClient(rig,catalog,model);
+    },
+    async simPresent(options) {
+      const bundle = await load(), catalog = catalogOf(bundle);
+      if (options.rig_json != null && options.run_id != null) throw Error('Choose one rig source');
+      const raw = typeof options.rig_json === 'string' ? JSON.parse(options.rig_json) : options.rig_json;
+      const rig = raw ? client.normalizeRig(raw,catalog) : runOf(bundle,options.run_id || view.active)?.rig;
+      if (!rig) throw Error('Unknown rig');
+      const run = client.simPresentClient(options,rig,catalog,buildReflexModel(rig,catalog));
+      const save = options.save_in_studio ?? true;
+      if (typeof save !== 'boolean') throw Error('Invalid save flag');
+      if (save) record(bundle,run);
+      return {run_id:save ? run.run_id : null,saved_in_studio:save,physics_audit:run.physics_audit,flip_audit:run.flip_audit,verdict:run.verdict,spatial_scene:run.spatial_scene,advisory_notch_proposal:run.advisory_notch_proposal};
+    },
     meta: async () => structuredClone((await load()).meta),
     state: async () => compose(await load()),
     async select(runId, compareId) {

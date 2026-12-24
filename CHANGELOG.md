@@ -9,6 +9,12 @@ version against.
 Source-preview updates. These entries describe available source and authored
 regressions, without a device-compatibility or production-readiness promise.
 
+### Source preview 16
+
+- Calm Zero-Text Tier-0 3D stage (`>90%` viewport `safeRect` at `1440×900`, zero nominal DOM callouts) with on-demand Tier-2 Audit Drawer, four-band micro-waveform timeline, offline WebAudio vibration synthesis, and interactive 3D `PokeHandle` disturbance tools backed by a `<20 KiB` pure-JS WebWorker reflex kernel (`ui/reflex_kernel.js`).
+- Bounded streaming 3D scene grammar `Musubi SpatialUI` (`musubi.spatial_ui/1`, twelve spatial primitives, zero `eval`, proximity wake and zero prose on the 3D stage) across Python, WebGL2 Studio and headless PNG snapshots.
+- Bring-Your-Own-Physics (`musubi.sim_trace/1`) coding-agent co-simulation (`musubi_sim_export` and `musubi_sim_present`, 32 MCP tools total), Constitutional Physics Referee, loss-transparent `MJCF` export (`python/musubi_bench/mjcf_export.py`) and optional MuJoCo F2↔F3 correlation harness, Shadow Sim-to-Real residual twin with 3D dynamic stopping cones, read-only flip-on-takeoff positive-feedback `NO_GO` screening, and separated `advisory_notch_proposal`.
+
 ### Source preview 15
 
 - Compose and separate articulated systems, preview poses, and check self-occlusion, joint loads and stability. Fixed rigs retain zero internal degrees of freedom.

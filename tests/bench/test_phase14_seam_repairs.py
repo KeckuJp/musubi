@@ -93,7 +93,8 @@ console.log(JSON.stringify(cases.map(args => {
   return [metrics, groundChecks(...args, metrics)];
 })));
 """
-        out = subprocess.check_output(["node", "--input-type=module", "-", json.dumps(cases)], input=source, text=True)
+        out = subprocess.check_output(["node", "--input-type=module", "-", json.dumps(cases)], input=source, text=True,
+                                      cwd=ROOT / 'python/musubi_bench/ui')
         self.assertEqual(json.loads(out), expected)
 
     def test_d_failsafe_default_and_explicit(self):

@@ -6,12 +6,17 @@
 // entirely (body[data-render-idle="1"]) and nothing is drawn.
 
 import { api, STATIC_DEMO_NOTICE } from './api.js';
+import { synthesizeReflexFrames, buildReflexModel, stepReflex } from './reflex_kernel.js';
+import { simulationAuditHtml } from './ui.js';
 import { SAMPLE_PARAMS, PRESET_DOMAINS, REFERENCE_SYSTEMS_JS, evaluateArticulatedPoseJs, previewHbomSwapJs } from './client_reconstruct.js';
 import { Renderer } from './gl.js';
 import { Stage, statusAt, SEV } from './scene.js';
 import { OrbitCamera } from './camera.js';
 import { Labels } from './labels.js';
 import { Timeline } from './timeline.js';
+import { physicalSynth } from './audio_synth.js';
+import { sensorWipes } from './sensor_eye.js';
+import { spatialStream } from './spatial_ui.js';
 import { count, clamp, add, scale, xformPoint, smoothstep } from './m3.js';
 import {
   poseControlsHtml, esc, rich, ICON, iconFor, chassisLabel, VERDICT, STATUS_LABEL, humanKind, fmt, vec, shortTag, detailHtml, comparisonView, clip,
@@ -24,7 +29,9 @@ const $ = (id) => document.getElementById(id);
 const BG = [0.027, 0.035, 0.05];
 const FOG = [0.034, 0.044, 0.06];
 
+document.body.classList.add('calm-stage');
 const S = {
+  calmMode: true, railDrawerOpen: false, auditDrawerOpen: false, xrayHeld: false, reflex: false,
   meta: null, st: null, run: null, rigKey: '', compareKey: '', catalog: null, cmp: comparisonView(null),
   t: 0, playing: false, speed: 1, mode: 'world', focusPart: null, sel: null, hover: null,
   layers: { ghost: true, cage: true, cones: true, baseline: true, keepout: true, revGhost: true },
@@ -44,6 +51,8 @@ const PRESETS = SAMPLE_PARAMS.map((x) => ({ ...x, domain: PRESET_DOMAINS[x.id] |
 
 let R = null, stage = null;
 const cam = new OrbitCamera();
+const sound = physicalSynth($('soundBtn'),invalidate);
+const wipes = sensorWipes([$('sensorPip'),$('sensorPip2')],$('eyeBtn'),invalidate);
 try {
   R = new Renderer($('stage'));
   stage = new Stage(R);
@@ -81,6 +90,10 @@ function measure() {
   for (const id of PANELS) {
     const el = $(id);
     const r = el.getBoundingClientRect();
+    if (S.calmMode && ['rail','card'].includes(id) && !el.classList.contains('drawer-open')) {
+      rects[id] = {shown:false, width:0, right:0, left:window.innerWidth};
+      continue;
+    }
     rects[id] = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, shown: !el.hidden && r.width > 0 };
   }
   tl.setRect(rects.tl);
@@ -90,7 +103,25 @@ function measure() {
 const ro = new ResizeObserver(() => measure());
 for (const id of PANELS) ro.observe($(id));
 window.addEventListener('resize', () => measure());
-measure();
+function drawers() {
+  for (const [panel, button, open] of [['rail','railSpineBtn',S.railDrawerOpen], ['card','auditDrawerBtn',S.auditDrawerOpen || S.xrayHeld]]) {
+    $(panel).classList.toggle('drawer-open', open);
+    $(panel).inert = !open;
+    $(button).setAttribute('aria-expanded', String(open));
+  }
+  measure();
+}
+$('railSpineBtn').onclick = () => { S.railDrawerOpen = !S.railDrawerOpen; drawers(); };
+$('auditDrawerBtn').onclick = () => { S.auditDrawerOpen = !S.auditDrawerOpen; drawers(); };
+for (const id of ['rail','card']) $(id).addEventListener('transitionend', measure);
+window.addEventListener('keydown', event => {
+  if (event.key === 'Alt' && !event.repeat) { S.xrayHeld = true; drawers(); }
+  if (event.key === 'Escape' && !S.benchOpen) { S.auditDrawerOpen = S.railDrawerOpen = false; drawers(); }
+});
+function releaseXray() { if (S.xrayHeld) { S.xrayHeld = false; drawers(); } }
+window.addEventListener('keyup', event => { if (event.key === 'Alt') releaseXray(); });
+window.addEventListener('blur', releaseXray);
+drawers();
 
 function avoidRects() {
   const out = [];
@@ -111,7 +142,7 @@ function setText(id, s) {
 
 // ---------------- helpers ----------------
 const frames = () => stage?.frames || (S.run?.frames || []).filter((f) => Array.isArray(f.real_xyz_m));
-const duration = () => Math.max(S.run?.duration_s || 0, frames().at(-1)?.t_s || 0);
+const duration = () => stage?.poke?.until??Math.max(S.run?.duration_s || 0, frames().at(-1)?.t_s || 0);
 const events = () => (S.run?.events || []).filter((e) => e && typeof e.t_s === 'number');
 const partById = (id) => (S.run?.rig?.parts || []).find((p) => p.part_id === id);
 const partDef = (kind) => S.catalog?.part_defs?.[kind] || null;
@@ -166,6 +197,7 @@ function mountPose(run) {
   picker.replaceChildren(...Object.keys(systems).map(k => new Option(k === 'run' ? 'Current rig' : k.replaceAll('_',' '), k)));
   const body = $('poseControls');
   function refresh() {
+    if(stage?.poke) delete stage.poke.target;
     stage?.setArticulatedPose(null);
     S.epoch++;
     invalidate();
@@ -200,7 +232,8 @@ function mountPose(run) {
       const out = $('poseResult');
       try {
         const result = evaluateArticulatedPoseJs(system,q);
-        stage?.setArticulatedPose(result);
+        if(stage?.poke && stage.articulated?.system===system) stage.poke.target=result;
+        else stage?.setArticulatedPose(result);
         const margin = result.support_margin_m;
         const hits = result.visibility.filter(v => v.occlusion_fraction > 0);
         out.dataset.alert = String(margin < 0 || hits.length > 0);
@@ -213,11 +246,18 @@ function mountPose(run) {
       }
       invalidate();
     }
+    function animatePose() {
+      if(!stage || $('reflexBtn').hidden) return;
+      if(!stage.poke) startPoke(null);
+      resumePoke();
+    }
     for (const pill of pills) pill.onclick = () => {
+      animatePose();
       q = {...system.configurations[pill.dataset.pose]};
       draw(pill.dataset.pose);
     };
     for (const slider of sliders) slider.oninput = () => {
+      animatePose();
       q[slider.dataset.joint] = slider.valueAsNumber;
       draw(null);
     };
@@ -257,6 +297,9 @@ function applyState(st) {
   renderRuns();
   renderSamples();
   const run = st.active_run;
+  $('reflexBtn').hidden = !['rig_inspection','agent_sim'].includes(run?.source) || !S.catalog?.chassis_defs?.[run?.rig?.chassis];
+  $('auditDrawerBtn').dataset.status = run?.verdict || '';
+  $('auditDrawerBtn').setAttribute('aria-label', `Audit drawer: ${run?.verdict || 'no run'}`);
   if (!run) {
     S.run = null;
     mountPose(null);
@@ -270,12 +313,19 @@ function applyState(st) {
   const isNew = run.run_id !== S.run?.run_id;
   const rigKey = JSON.stringify(run.rig || {}) + '|' + count(run.frames || []) + '|' + JSON.stringify(run.events || []) + '|' + JSON.stringify(run.comparison || null) + '|' + catalogKey(run.rig);
   S.run = run;
-  S.cmp = comparisonView(run);
+  S.cmp = comparisonView(S.reflex && !isNew ? stage.run : run);
   if (rigKey !== S.rigKey) S.rigExports = new Map(); // FC exports follow the rig
   S.review = { drc: drcView(run, S.catalog), rev: revDiffView(run, st.compare_run) };
   const reviewKey = JSON.stringify([S.review.drc?.cones || [], S.review.drc?.keepouts || [], S.review.rev.diffs, S.review.rev.fromRev, S.review.rev.toRev]);
   const rebuild = !!stage && (isNew || rigKey !== S.rigKey);
+  if (!$('reflexBtn').hidden && run.source==='rig_inspection') {
+    run.flip_audit ??= rebuild ? buildReflexModel(run.rig,S.catalog).flip_audit : stage?.run?.flip_audit;
+    if (run.flip_audit?.passed === false) $('auditDrawerBtn').dataset.status = 'ISSUES_FOUND';
+  }
   if (rebuild) {
+    S.reflex = false;
+    S.cmp = comparisonView(run);
+    $('reflexBtn').setAttribute('aria-pressed','false');
     stage.setRun(run, st.compare_run, S.catalog);
     S.compareKey = st.compare_run?.run_id || '';
     S.sceneB = stage.bounds(true);
@@ -300,7 +350,7 @@ function applyState(st) {
     S.t = defaultTime(run);
     // First open lands on the headline event, selected, so the stage pin, the timeline
     // marker and the verdict card name the same moment. Still paused: nothing plays.
-    const h = S.first && run.verdict !== 'NOMINAL' ? headlineEvent(run) : null;
+    const h = !S.calmMode && S.first && run.verdict !== 'NOMINAL' ? headlineEvent(run) : null;
     if (h) {
       S.sel = { type: 'event', id: h.event_id };
       S.intro = h.event_id;
@@ -337,6 +387,7 @@ async function act(promise, okMsg) {
 
 // ---------------- top bar ----------------
 function renderTop() {
+  $('pokeTools').hidden=!S.run || $('reflexBtn').hidden || !['inspect','follow'].includes(S.mode);
   const run = S.run, rig = run?.rig || {}, cmp = S.cmp;
   $('vname').textContent = rig.name || run?.title || '—';
   $('vname').title = rig.name || '';
@@ -348,7 +399,7 @@ function renderTop() {
     $('vrev').title = rig.parent_rig_id ? `Rig revision ${rev} · iterated from ${rig.parent_rig_id}` : `Rig revision ${rev}`;
   }
   const live = !!S.meta?.live_connected;
-  const text = api.staticDemo ? 'DEMO · SYNTHETIC' : run?.mode_badge || (live ? 'GUARDED LIVE' : 'SIM / REPLAY');
+  const text = stage?.poke ? 'SIM / PREVIEW' : api.staticDemo ? 'DEMO · SYNTHETIC' : run?.mode_badge || (live ? 'GUARDED LIVE' : 'SIM / REPLAY');
   $('badgeText').textContent = text;
   $('badge').title = api.staticDemo ? STATIC_DEMO_NOTICE : '';
   $('badge').classList.toggle('live', /LIVE/.test(text));
@@ -711,7 +762,10 @@ function renderCard() {
       else html = `<div class="chead"><span class="pill ${v.cls}">${esc(v.label)}</span>${back}</div><h1>${esc(run.title || 'Run')}</h1><p>${rich(summary.headline || '')}</p>${closedLoopHtml(run)}${basisHtml()}${briefButtons(true)}`;
     }
   }
-  card.innerHTML = html;
+  const scene = stage?.previewScene ?? run.spatial_scene;
+  const notes = (scene?.drawer ?? []).map(note=>`<p>${esc(note)}</p>`).join('');
+  const warnings = [...new Set(scene?.warnings ?? [])].map(code=>`<code>${esc(code)}</code>`).join(' ');
+  card.innerHTML = simulationAuditHtml(run) + notes + warnings + html;
   renderNotes();
   if (S.briefOpen) {
     getBrief().then((b) => { const pre = $('briefPre'); if (pre) pre.textContent = briefText(b); })
@@ -889,7 +943,8 @@ function heading(f) { return ((f?.real_rpy_deg?.[2] || 0) * Math.PI) / 180; }
 
 function safeRect(W, H) {
   const rail = rects.rail, card = rects.card, top = rects.topbar, bot = rects.timeline;
-  const l = rail.right + 12, r = card.left - 12, t = top.bottom + 8, b = bot.top - 8;
+  const l = rail.shown ? rail.right + 12 : 0, r = card.shown ? card.left - 12 : W;
+  const t = top.bottom + 4, b = bot.top - 4;
   return { l, r, t, b, w: Math.max(100, r - l), h: Math.max(100, b - t), W, H };
 }
 
@@ -950,6 +1005,16 @@ function buildLabels(W, H) {
   const out = [];
   if (!stage || !stage.realModel) return out;
   const f = stage.f, c = S.cmp, L = viewLayers();
+  if (S.calmMode && !S.xrayHeld && !S.auditDrawerOpen) {
+    const target = S.hover || S.sel;
+    if (!target || S.run?.verdict === 'NOMINAL') return [];
+    const part = target.type === 'part' && partById(target.id);
+    const pin = target.type === 'event' && stage.pins?.find(item => item.ev.event_id === target.id);
+    const status = part ? statusAt(part,f) : pin?.ev.severity;
+    if (!['warn','error','silent','degraded'].includes(status)) return [];
+    return [{id:'alert',p:part ? stage.partWorld(target.id) : pin.head, text:String(part ? part.issue_title || part.label : pin.ev.kind).slice(0,18),
+      cls:'part '+status,pri:100,dir:[1,-1],r0:22}];
+  }
   const vc = cam.project(vehicleCenter());
   const dirFrom = (p) => { const s = cam.project(p); return [s.x - vc.x || 1, s.y - vc.y || -1]; };
   if (S.mode === 'inspect' && stage.detail > 0.5) {
@@ -1105,10 +1170,26 @@ $('speed').addEventListener('click', (e) => {
   renderTop();
 });
 $('playBtn').addEventListener('click', () => togglePlay());
+$('reflexBtn').onclick = () => {
+  if (!stage || !S.run || $('reflexBtn').hidden) return;
+  S.reflex = !S.reflex;
+  $('reflexBtn').setAttribute('aria-pressed',String(S.reflex));
+  const preview = S.reflex ? {...S.run, frames:synthesizeReflexFrames(S.run.rig,S.catalog), comparison:{has_secondary:true}} : S.run;
+  S.cmp = comparisonView(preview);
+  stage.setRun(preview,S.st.compare_run,S.catalog);
+  renderTop();
+  for(const button of $('pokeTools').children) button.setAttribute('aria-pressed','false');
+  stage.setReview({cones:S.review.drc?.cones || [],keepouts:S.review.drc?.keepouts || [],diffs:S.review.rev.diffs});
+  S.t = 0;
+  S.epoch++;
+  tl.setRun({...preview,duration_s:duration()},frames(),S.run.rig.safety_cage?.max_divergence_m,S.cmp.hasSec);
+  setPlaying(S.reflex);
+};
 $('stepBack').addEventListener('click', () => step(-1));
 $('stepFwd').addEventListener('click', () => step(1));
 
 function togglePlay() {
+  if(stage?.poke && !S.playing) return resumePoke();
   if (!S.playing && S.t >= duration() - 1e-3) S.t = 0;
   setPlaying(!S.playing);
 }
@@ -1278,8 +1359,32 @@ function pickReconstruct() {
 }
 // The bundled sample and capture-only rigs are not the builder's own, so a dropped backup rebuilds a rig.
 const unauthoredRig = () => ['studio', 'log'].includes(S.run?.rig?.authored_by);
+async function previewSpatial(file) {
+  if (!stage || !S.run || file.size>65536) return toast('Select a rig and a scene up to 64 KiB','err');
+  const run=stage.run, ticket=stage.previewTicket=Symbol();
+  stage.previewSource=null;
+  const feed=spatialStream(run.rig,stage.frameAt(S.t),stage.catalog);
+  const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let source='';
+  try {
+    while(true) {
+      const {value='',done}=await reader.read();
+      if(stage.run!==run || stage.previewTicket!==ticket) return;
+      source+=value;
+      stage.previewScene=feed(value,done);
+      invalidate();
+      if(done) break;
+    }
+    stage.previewSource=source;
+    renderCard();
+  } finally { await reader.cancel(); }
+}
 function upload(file) {
   if (!file) return;
+  if (/\.sui$/i.test(file.name)) {
+    previewSpatial(file).catch(()=>toast('Cannot preview scene','err'));
+    return;
+  }
   if (!ACCEPT.test(file.name)) { toast('Unsupported file type — use .tlog .bin .ulg .nc .jsonl .nmea .raw .param or .params', 'err'); return; }
   if (PARAMS.test(file.name)) {
     if (unauthoredRig()) reconstructParams(file);
@@ -1330,6 +1435,122 @@ window.addEventListener('keydown', (e) => {
 
 // stage pointer: orbit / pan / zoom / pick
 const cv = $('stage');
+function resumePoke() {
+  S.t=stage.live.t_s;
+  stage.poke.until=S.t+3;
+  setPlaying(true);
+}
+
+function startPoke(tool) {
+  if(!stage.poke) {
+    const pose=stage.articulated, rig=structuredClone(S.run.rig), model=buildReflexModel(rig,S.catalog);
+    const live={...stage.frameAt(S.t),t_s:S.t,index:0,reaction:pose?stage.staticReaction:undefined};
+    live.act??={u_norm:model.actuators.map(()=>0)};
+    stage.setRun({...S.run,rig,frames:[live],comparison:{has_secondary:true}},null,S.catalog);
+    stage.setArticulatedPose(pose);
+    stage.live=live;
+    const channels={};
+    for(const key of ['cob_xyz_m','tether_anchor_xyz_m','tether_tension_n','tether_limit_n','cavitation_ratio','clock_skew_ms','sampling_window_ms','sun_xyz','sun_exclusion_deg','seafloor_z_m','range_m','horizon_deg']) {
+      if(live.channels[key]!=null) channels[key]=live.channels[key];
+    }
+    if(stage.water && S.run.drc_report?.metrics?.cb_xyz_m) channels.cob_xyz_m??=S.run.drc_report.metrics.cb_xyz_m;
+    stage.poke={model,disturbance:{actuator_fault_mask:[],channels},until:S.t+3};
+    S.reflex=true;
+    $('reflexBtn').setAttribute('aria-pressed','true');
+    renderTop();
+  }
+  stage.poke.tool=tool;
+  stage.poke.anchor=S.sel?.type==='part'?'part:'+S.sel.id:'body';
+  if(tool!=='hbom_ring' && stage.swap) {
+    stage.swap=null;
+    stage.poke.model=buildReflexModel(stage.rig,S.catalog);
+    resumePoke();
+  }
+  for(const button of $('pokeTools').children) button.setAttribute('aria-pressed',String(button.dataset.poke===tool));
+  invalidate();
+}
+
+function previewRing(id) {
+  const rig=stage.rig, part=stage.byId[id].part, defs=S.catalog.part_defs, base=defs[part.kind];
+  const choices=Object.keys(defs).filter(kind=>kind!==part.kind && defs[kind].category===base.category && defs[kind].bus_kind===base.bus_kind && defs[kind].sensor_volume?.kind===base.sensor_volume?.kind).slice(0,8);
+  if(!choices.length) return toast('No matching catalog alternative','err');
+  const index=stage.swap?.id===id?(stage.swap.index+1)%choices.length:0;
+  const hbom=S.run.hbom??rig.hbom??{components:rig.parts.map(item=>({instance_id:item.instance_id??item.part_id,mass_g:item.mass_g??defs[item.kind].mass_g}))};
+  const replacement=defs[choices[index]];
+  let preview;
+  try { preview=previewHbomSwapJs(hbom,part.instance_id??id,replacement); }
+  catch(error) { return toast(error.message,'err'); }
+  stage.swap={id,index,choices,preview};
+  const parts=rig.parts.map(item=>item===part?{...item,kind:choices[index],mass_g:replacement.mass_g,half_extents_m:replacement.half_extents_m}:item);
+  stage.poke.model=buildReflexModel({...rig,parts},S.catalog);
+  resumePoke();
+}
+
+$('pokeTools').onclick=event=>{
+  const tool=event.target.closest('button')?.dataset.poke;
+  if(!tool || !stage || $('pokeTools').hidden) return;
+  const repeat=stage.poke?.tool===tool;
+  startPoke(repeat && tool!=='hbom_ring'?null:tool);
+  if(tool==='hbom_ring' && S.sel?.type==='part') previewRing(S.sel.id);
+};
+
+function pokeGesture(event) {
+  const poke=stage?.poke;
+  if(!poke?.tool || $('pokeTools').hidden || event.button!==0) return;
+  const hit=stage.pick(cam.ray(event.clientX,event.clientY),event.clientX,event.clientY,point=>cam.project(point));
+  const id=hit?.type==='part'?hit.id:S.sel?.type==='part'?S.sel.id:null;
+  const part=stage.byId[id]?.part, disturbance=poke.disturbance;
+  if(hit?.type==='link') poke.anchor='link:'+hit.id;
+  else if(part) poke.anchor='part:'+id;
+  if(poke.tool==='rail_slide' && part) {
+    drag.mount={id,origin:part.mount_xyz_m,rotation:part.mount_rpy_deg??[0,0,0],rotate:event.shiftKey};
+  } else if(poke.tool==='hbom_ring' && part) previewRing(id);
+  else if(poke.tool==='force_drag' && (event.altKey||hit?.type==='link')) {
+    disturbance.tip_link=hit?.type==='link'?hit.id:undefined;
+    disturbance.tip_payload_kg=disturbance.tip_payload_kg?0:1;
+  } else if(poke.tool==='force_drag') drag.force=true;
+  else if(poke.tool==='fault_toggle') {
+    if(event.shiftKey) disturbance.gnss_denied=!disturbance.gnss_denied;
+    else {
+      const slots=poke.model.actuators.map((item,index)=>{
+        const offset=item.max_momentum_nms?scale(item.torque_axis,stage.span*.15):[0,0,0];
+        const point=cam.project(stage.bodyWorld(add(item.pos_m??[0,0,0],offset)));
+        return {index,distance:Math.hypot(point.x-event.clientX,point.y-event.clientY)};
+      }).sort((left,right)=>left.distance-right.distance);
+      if(!slots.length) return;
+      const slot=slots[0].index;
+      disturbance.actuator_fault_mask[slot]=!disturbance.actuator_fault_mask[slot];
+    }
+  } else return;
+  drag.poke=true;
+  resumePoke();
+}
+
+function advancePoke(dt) {
+  const {model,disturbance,target}=stage.poke;
+  if(target && stage.articulated?.system===target.system) {
+    const values={...target.q};
+    let moving=false;
+    for(const joint of target.system.joints) {
+      if(joint.type==='fixed') continue;
+      const key=joint.joint_id, prior=stage.articulated.q[key], delta=values[key]-prior;
+      const limit=(joint.max_velocity_rad_s||joint.max_velocity_m_s||1)*dt;
+      if(Math.abs(delta)>limit) { values[key]=prior+Math.sign(delta)*limit; moving=true; }
+    }
+    stage.setArticulatedPose(moving?evaluateArticulatedPoseJs(target.system,values):target);
+    if(moving) stage.poke.until=S.t+3;
+    else delete stage.poke.target;
+  }
+  const next=stepReflex(model,stage.live,dt,{...disturbance,pose:stage.articulated});
+  delete disturbance.impulse_nm;
+  next.channels.com_xyz_m??=model.cog_xyz_m;
+  stage.frames.push(next);
+  if(stage.frames.length>240) stage.frames.shift();
+  next.index=stage.frames.length-1;
+  stage.live=next;
+  S.t=next.t_s;
+  tl.setRun({...stage.run,duration_s:duration()},stage.frames,stage.rig.safety_cage?.max_divergence_m,true);
+}
 let hoverQueued = false, lastMove = null, prevHitKey = '';
 const hitKeyOf = (hit) => (hit ? hit.type + ':' + hit.id : '');
 function setHover(hit) {
@@ -1337,6 +1558,7 @@ function setHover(hit) {
   if (key === prevHitKey) return; // pointer moved over the same thing (or empty space): no redraw
   prevHitKey = key;
   S.hover = hit;
+  S.epoch++;
   cv.classList.toggle('hot', !!hit);
   invalidate();
 }
@@ -1344,6 +1566,7 @@ cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey, moved: false, btn: e.button };
   cv.setPointerCapture(e.pointerId);
+  pokeGesture(e);
   cv.classList.add('dragging');
   invalidate();
 });
@@ -1354,6 +1577,19 @@ cv.addEventListener('pointermove', (e) => {
     drag.y = e.clientY;
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
     if (!drag.moved) return;
+    if(drag.poke) {
+      const moveX=e.clientX-drag.sx, moveY=e.clientY-drag.sy;
+      if(drag.mount) {
+        const {id,origin,rotation,rotate}=drag.mount;
+        stage.moveMount(id,origin,rotation,moveX,moveY,rotate,cam);
+      } else if(drag.force) {
+        const disturbance=stage.poke.disturbance;
+        if(e.shiftKey) disturbance.impulse_nm=scale([dy,dx,0],.0001);
+        else disturbance.wind_xyz_mps=scale([moveX,-moveY,0],.025);
+      }
+      resumePoke();
+      return;
+    }
     if (drag.pan) cam.pan(dx, dy);
     else if (S.mode === 'follow') { S.followYaw -= dx * 0.0062; cam.orbit(0, dy); }
     else cam.orbit(dx, dy);
@@ -1378,7 +1614,7 @@ cv.addEventListener('pointerup', (e) => {
   cv.classList.remove('dragging');
   try { cv.releasePointerCapture(e.pointerId); } catch { /* released */ }
   invalidate();
-  if (d.moved || d.btn !== 0 || !stage || !S.run) return;
+  if (d.poke || d.moved || d.btn !== 0 || !stage || !S.run) return;
   const hit = stage.pick(cam.ray(e.clientX, e.clientY), e.clientX, e.clientY, (p) => cam.project(p));
   if (hit?.type === 'part') selectPart(hit.id);
   else if (hit?.type === 'event') selectEvent(hit.id);
@@ -1405,7 +1641,8 @@ function render(now) {
   const dpr = Math.min(devicePixelRatio || 1, (S.playing || drag) ? 1.35 : 1.65);
   const dur = duration();
   if (S.playing) {
-    S.t += dt * S.speed;
+    if(stage?.poke && dt>0) advancePoke(Math.min(.05,dt*S.speed));
+    else S.t += dt * S.speed;
     if (S.t >= dur) { S.t = dur; setPlaying(false); }
   }
   let settled = true;
@@ -1449,7 +1686,10 @@ function render(now) {
     setText('divNow', `${fmt(stage.divNow, 2)} m`);
     renderParts();
   }
-  tl.draw(S.t, S.sel?.type === 'event' ? S.sel.id : null, dpr);
+  const nodes = stage?.spatial?.nodes || [];
+  wipes(nodes,S.t,dpr);
+  sound(S.playing ? stage?.f : null, stage?.divNow);
+  tl.draw(S.t, S.sel?.type === 'event' ? S.sel.id : null, dpr, nodes);
   setText('tNow', pad(S.t) + 's');
   setText('tDur', pad(dur) + 's');
   if (S.run && !$('notes').hidden) setText('noteAt', noteAtText());

@@ -57,6 +57,12 @@ def tool(description, properties, required=()):
 
 DOCUMENT = {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}
 TOOLS = {
+    'musubi_sim_export': tool('Export offline physics, MJCF, URDF and feedback screening.',
+                              {'run_id': STRING, 'rig_path': STRING, 'param_text': DOCUMENT}),
+    'musubi_sim_present': tool('Audit JSON or NDJSON simulation frames and optionally select a local replay.',
+                               {'title': STRING, 'trace_json': {'type':['string','object','array']}, 'rig_json': {'type':['string','object']},
+                                'run_id':STRING, 'scene_sui':{'type':'string', MAX_SIZE:65536}, 'sim_engine':STRING,
+                                'save_in_studio':{'type':'boolean','default':True}}, ('title','trace_json')),
     "musubi_evaluate_system_assembly": tool("Replay offline rigid attachments and screen the final assembly and evidence.",
         {"assembly_json": DOCUMENT, "events_json": DOCUMENT, "state_json": DOCUMENT,
          "evidence_json": DOCUMENT}, ("assembly_json",)),
@@ -181,6 +187,7 @@ TOOLS = {
                                    "Studio run, a checkout-relative rig JSON file, or inline param_text.", {
         "run_id": STRING, "rig_path": STRING, "param_text": {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT},
         "view": choice(*SNAPSHOT_VIEWS),
+        "frame_index": {"type": "integer", "minimum": 0, "maximum": 99999},
         "width": {"type": "integer", "minimum": 128, "maximum": 2560},
         "height": {"type": "integer", "minimum": 128, "maximum": 1920},
         "run_sitl": {"type": "boolean"},
@@ -220,6 +227,11 @@ def validate(name, args):
         rule = fields[key]
         kind = rule["type"]
         types = {"string": (str,), "integer": (int,), "number": (int, float), "boolean": (bool,)}
+        if isinstance(kind,list):
+            encoded = value if isinstance(value, str) else json.dumps(value, allow_nan=False, ensure_ascii=False)
+            if {str:'string', dict:'object', list:'array'}.get(type(value)) not in kind or len(encoded.encode()) > LIMIT:
+                raise ValueError(f'invalid {key}')
+            continue
         if type(value) not in types[kind]:
             raise ValueError(f"invalid type for {key}")
         if kind == "string":
@@ -621,6 +633,13 @@ def call(root, name, args, studio_dir=None):
                                          domain=args.get("domain", "ground"),
                                          endian=args.get("endian", "little"))
     studio_dir = studio_dir or os.environ.get("MUSUBI_STUDIO_DIR") or root / ".musubi-studio"
+    if name == 'musubi_sim_export':
+        options = dict(args)
+        if 'rig_path' in options:
+            options['rig'] = _load_checkout_rig(root, options.pop('rig_path'), catalog(studio_dir))
+        return StudioStore(studio_dir).sim_export(**options)
+    if name == 'musubi_sim_present':
+        return StudioStore(studio_dir).sim_present(**args)
     if name == "musubi_triage_field_log":
         if ("path" in args) == ("sample_text" in args):
             raise ValueError("provide path or sample_text")
@@ -720,6 +739,7 @@ def call(root, name, args, studio_dir=None):
             target = sitl_card
         out_file = _checked_checkout_output_file(root, args["out_path"]) if "out_path" in args else None
         res = render_snapshot(target, view=args.get("view", "quad_panel"), width=args.get("width", 1280),
+                              frame_index=args.get('frame_index', 0),
                               height=args.get("height", 800), sitl_card=sitl_card, asset_catalog=definitions,
                               out_path=out_file)
         if out_file is not None:

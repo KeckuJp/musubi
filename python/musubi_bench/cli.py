@@ -362,9 +362,16 @@ def main(argv=None):
                         help="--snapshot: viewport layout (default: quad_panel)")
     parser.add_argument("--iteration-report", metavar="PATH",
                         help="generate a self-contained Before (--iteration-report) vs After (--compare-rig) visual human report")
+    modes.add_argument('--sim-export', action='store_true', help='Export active simulation specification as JSON')
+    modes.add_argument('--sim-present', type=Path, help='Audit and select a JSON or NDJSON trace')
+    parser.add_argument('--sim-title', default='External simulation')
+    parser.add_argument('--sim-engine', default='external_agent')
+    parser.add_argument('--scene-sui', type=Path)
     args = parser.parse_args(argv)
     p11_actions = [flag for flag, val in (
         ("--reconstruct", args.reconstruct),
+        ('--sim-export', args.sim_export or None),
+        ('--sim-present', args.sim_present),
         ("--field-triage", args.field_triage),
         ("--import-urdf", args.import_urdf),
         ("--import-mesh", args.import_mesh),
@@ -374,6 +381,23 @@ def main(argv=None):
     ) if val is not None]
     if len(p11_actions) > 1:
         parser.error(f"choose only one of {', '.join(p11_actions)}")
+    if args.sim_export or args.sim_present:
+        from .studio_store import StudioStore
+        try:
+            store = StudioStore(args.studio_dir or '.musubi-studio')
+            rig = json.loads(read_text(args.rig)) if args.rig else None
+            if args.sim_export:
+                result = store.sim_export(args.run_id, rig=rig, param_text=read_text(args.params) if args.params else None)
+            else:
+                if args.params:
+                    parser.error('--sim-present takes --rig or --run-id, not --params')
+                result = store.sim_present(args.sim_title, args.sim_present.read_text(), run_id=args.run_id,
+                                           rig_json=rig, sim_engine=args.sim_engine,
+                                           scene_sui=args.scene_sui.read_text() if args.scene_sui else '')
+            print(json.dumps(result, allow_nan=False))
+            return 0
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     if args.snapshot is not None:
         try:
             return snapshot_cmd(args)

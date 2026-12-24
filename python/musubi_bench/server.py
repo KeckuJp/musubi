@@ -26,8 +26,8 @@ FALLBACK = b"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Musub
 <a href="/api/v1/state">Inspect the active run</a></html>"""
 ROOT = "/api/v1/"
 BODY_SIZE = "Content-Length"
-POST_PATHS = {"runs/select", "log-drop", "log-sample", "runs/note", "param-audit", "rig-reconstruct"}
-GET_PATHS = {"meta", "state", "stream", "agent-brief", "rig-export"}
+POST_PATHS = {"runs/select", "log-drop", "log-sample", "runs/note", "param-audit", "rig-reconstruct", "sim-present"}
+GET_PATHS = {"meta", "state", "stream", "agent-brief", "rig-export", "sim-export"}
 
 
 class HTTPError(ValueError):
@@ -134,7 +134,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise HTTPError(405, "use POST for this route")
             if key == "stream":
                 return self.stream()
-            if key == "rig-export":
+            if key == 'sim-export':
+                query = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=1)
+                if query.keys() - {'run_id'}:
+                    raise ValueError('unexpected export parameters')
+                result = engine.store.sim_export(query.get('run_id', [None])[0])
+            elif key == "rig-export":
                 query = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=2)
                 if query.keys() - {"target", "run_id"} or any(len(v) != 1 for v in query.values()):
                     raise ValueError("unexpected export parameters")
@@ -158,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
         engine = self.server.engine
         is_json = self.headers.get_content_type() == "application/json"
         limit = 65536
-        if key in ("param-audit", "rig-reconstruct"):
+        if key in ("param-audit", "rig-reconstruct", "sim-present"):
             limit = 6 * 1024 * 1024 + 65536
         if key == "log-drop":
             limit = ((MAX_LOG + 2) // 3) * 4 + 65536 if is_json else MAX_LOG
@@ -192,6 +197,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError(f"expected a nonempty {name} string")
             return value
 
+        if key == 'sim-present':
+            if args.keys() - {'title','trace_json','run_id','rig_json','scene_sui','sim_engine','save_in_studio'} or 'trace_json' not in args:
+                raise ValueError('invalid simulation request')
+            string('title')
+            return engine.store.sim_present(**args)
         if key == "runs/note":
             engine.store.add_note(string("run_id"), string("text"), args.get("t_s", 0.), args.get("part_id"))
             return engine.store.state()

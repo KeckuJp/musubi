@@ -6,6 +6,16 @@
 import { count, ident, mul, translation, rotX, rotY, rotZ, xformPoint, xformDir, unit, cross, sub, add, scale, dot, norm, DEG } from './m3.js';
 import { LineBatch, FillBatch } from './gl.js';
 
+export function spatialRing(center, radii, plane = 2, sweep = 2 * Math.PI, steps = 32, start = 0) {
+  return Array.from({length:steps+1}, (_,index) => {
+    const point = [...center], angle = start+sweep*index/steps;
+    const first = (plane+1)%3, second = (plane+2)%3;
+    point[first] += radii[first]*Math.cos(angle);
+    point[second] += radii[second]*Math.sin(angle);
+    return point;
+  });
+}
+
 // ---------- palette (albedo) ----------
 export const C = {
   graphite: [0.2, 0.225, 0.26],
@@ -846,7 +856,7 @@ const PART_PRESET = {
   flight_controller(g) {
     g.box(0.046, 0.046, 0.02, C.bone, SATIN, 0.006);
     g.at(0, 0, 0.0105).box(0.034, 0.034, 0.002, C.anod, SATIN, 0.004).pop();
-    g.at(0.006, 0, 0.012).box(0.014, 0.004, 0.0015, C.white, GLOW, 0.0004).pop();
+    g.at(-0.001, 0, 0.012).box(0.028, 0.004, 0.0015, C.white, GLOW, 0.0004).pop();
     g.push(mul(translation(0.009, 0.004, 0.012), rotZ(-40 * DEG))).box(0.009, 0.003, 0.0015, C.white, GLOW, 0.0004).pop();
     g.push(mul(translation(0.009, -0.004, 0.012), rotZ(40 * DEG))).box(0.009, 0.003, 0.0015, C.white, GLOW, 0.0004).pop();
     for (const y of [-0.016, -0.008, 0, 0.008, 0.016]) g.at(-0.0235, y, -0.004).box(0.003, 0.005, 0.006, C.alu, METAL, 0.0005).pop();
@@ -899,7 +909,7 @@ const PART_PRESET = {
     g.box(0.03, 0.03, 0.013, C.alu, METAL, 0.003);
     g.at(0, 0, 0.0068).box(0.022, 0.022, 0.001, C.anod, SATIN, 0.002).pop();
     g.at(0.004, 0, 0.0078).box(0.012, 0.003, 0.0008, C.white, GLOW, 0.0003).pop();
-    g.at(0.009, 0, 0.0078).box(0.003, 0.007, 0.0008, C.white, GLOW, 0.0003).pop();
+    for(const sign of [-1,1]) g.push(mul(translation(.006,sign*.003,.0078),rotZ(-sign*40*DEG))).box(.009,.002,.0008,C.white,GLOW,.0003).pop();
     return [0.015, 0.015, 0.007];
   },
   radio(g) {
