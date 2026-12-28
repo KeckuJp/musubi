@@ -158,6 +158,22 @@ fn decode<T: DeserializeOwned>(line: &[u8]) -> io::Result<T> {
     }
     serde_json::from_str(&rec.payload).map_err(invalid)
 }
+
+#[cfg(unix)]
+fn sync_dir(dir: &Path) -> io::Result<()> {
+    File::open(dir)?.sync_all()
+}
+
+// Windows cannot open directories as ordinary files. Only file contents are flushed.
+#[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "match the Unix sync_dir interface"
+)]
+const fn sync_dir(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 struct FileLock(File);
 
 impl FileLock {
@@ -209,7 +225,7 @@ impl DurableStoreAndForward {
         if !dir.exists() {
             fs::create_dir(dir)?;
             let parent = dir.canonicalize()?;
-            File::open(parent.parent().ok_or_else(|| invalid("missing parent"))?)?.sync_all()?;
+            sync_dir(parent.parent().ok_or_else(|| invalid("missing parent"))?)?;
         }
         let lock = FileLock::acquire(open_file(&dir.join("store.lock"))?)?;
         let snap = dir.join("snapshot.json");
@@ -641,10 +657,24 @@ impl DurableStoreAndForward {
         let mut f = File::create(&tmp)?;
         f.write_all(&data)?;
         f.sync_all()?;
+        drop(f);
         fs::rename(tmp, d.dir.join("snapshot.json"))?;
-        File::open(&d.dir)?.sync_all()?;
-        d.wal.set_len(0)?;
-        d.wal.sync_all()?;
+        sync_dir(&d.dir)?;
+        #[cfg(unix)]
+        {
+            d.wal.set_len(0)?;
+            d.wal.sync_all()?;
+        }
+        #[cfg(not(unix))]
+        {
+            // Windows append handles lack FILE_WRITE_DATA for SetEndOfFile.
+            // Keep the append handle for future writes at the new end of file.
+            let truncate = OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(d.dir.join("wal.ndjson"))?;
+            truncate.sync_all()?;
+        }
         self.failed = false;
         Ok(())
     }

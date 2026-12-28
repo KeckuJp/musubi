@@ -657,10 +657,12 @@ fn deliver(peer: &mut NodeState, batch: &Value, outcome: &str) -> io::Result<Val
         } else {
             "receive"
         };
-        let ack = call(
-            peer,
-            &json!({"op":op,"envelope":item["envelope"],"vc":item["vc"],"relay":!profile}),
-        );
+        let mut request =
+            json!({"op":op,"envelope":item["envelope"],"vc":item["vc"],"relay":!profile});
+        if let Some(priority) = item.get("priority") {
+            request["priority"] = priority.clone();
+        }
+        let ack = call(peer, &request);
         assert_eq!(ack["outcome"], outcome, "{ack}");
         assert_eq!(ack["receipt_node_id"], "peer");
         assert_eq!(ack["content_digest"], item["content_digest"]);
@@ -1137,5 +1139,206 @@ fn concurrent_subprocess_spawn_does_not_block_store_reopen()
     }
     done.store(true, Ordering::Relaxed);
     spawner.join().map_err(|_| "spawner thread panicked")??;
+    Ok(())
+}
+
+fn concurrent_capture_requests() -> [Value; 6] {
+    let mut bulk = obs(1);
+    bulk["mode"] = json!("bulk".repeat(1024));
+    bulk["priority"] = json!(3);
+    let mut frame = obs(1);
+    frame["spatial_keyframe"] = json!({
+        "keyframe_id":"current","subject_id":"rig","sensor_id":"eye","modality":"optical_rgb",
+        "sof_monotonic_ns":23,"clock_synced":true,"captured_utc_ms":100,"clock_max_error_ms":1,
+        "lat_deg":12.5,"lon_deg":5,"alt_m":20,"vertical_datum":"relative_home",
+        "roll_deg":0,"pitch_deg":0,"yaw_deg":5,"mount_roll_deg":0,"mount_pitch_deg":-90,
+        "mount_yaw_deg":0,"hfov_deg":70,"vfov_deg":45,"pos_sigma_m":0.5,"alt_sigma_m":1,
+        "att_sigma_deg":0.1,"artifact_sha256_hex":"ab".repeat(32),"artifact_length_bytes":4096
+    });
+    let mut conclusion = obs(1);
+    conclusion["observability"] = json!({
+        "subject_id":"rig","sensor_id":"eye","modality":"optical_rgb","pipeline_modality":"optical_rgb",
+        "radiometric_basis":"not_applicable","requires_quantitative_temperature":false,
+        "nuc_state":"not_applicable","sof_monotonic_ns":23,"time_coupled":true,
+        "thermal_contrast_collapsed":false,"window_fouling_or_wetting":false,"self_occluded":false,
+        "candidate_count":0,"disposition":"abstain"
+    });
+    let mut diff = obs(1);
+    diff["spatial_diff"] = json!({
+        "region_id":"cell","region_kind":"area_cell","observability":conclusion["observability"],
+        "baseline":{"baseline_id":"old","source_kind":"prior_survey","edition":"v1","sha256_hex":"01".repeat(32)},
+        "observed_coverage_permille":500,"shadow_or_seasonal_ambiguity":false,
+        "baseline_staleness_suspected":false,"change_candidate_count":0,"disposition":"abstain"
+    });
+    let mut loss = obs(1);
+    loss["keyframe_eviction"] = json!({
+        "spool_id":"spool","subject_id":"rig","sensor_id":"eye","evicted_ids":["a","b"],
+        "evicted_count":2,"window_start_monotonic_ns":1,"window_end_monotonic_ns":22,
+        "freed_bytes":8192,"reason":"retention-ttl-expired"
+    });
+    let mut alarm = obs(2);
+    alarm["priority"] = json!(0);
+    let mut requests = [bulk, frame, conclusion, diff, loss, alarm];
+    for (i, q) in requests.iter_mut().enumerate() {
+        // Independent producers: lane priority only orders causally ready items.
+        q["vc"] = json!({i.to_string():1});
+        q["time_confidence"] = json!(1);
+        q["sigma_m"] = json!(1);
+    }
+    requests
+}
+
+fn crash_after_capture(dir: &Dir) -> Result<(), Box<dyn std::error::Error>> {
+    use std::{
+        io::{BufRead, BufReader},
+        process::{Command, Stdio},
+    };
+    let mut child = Command::new(env!("CARGO_BIN_EXE_musubi-node"))
+        .args([
+            "--stdio",
+            "--capacity",
+            "8",
+            "--replay-window-cap",
+            "16",
+            "--state-dir",
+        ])
+        .arg(&dir.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut input = child.stdin.take().ok_or("missing stdin")?;
+    let mut output = BufReader::new(child.stdout.take().ok_or("missing stdout")?);
+    for q in
+        std::iter::once(json!({"op":"link","state":"down"})).chain(concurrent_capture_requests())
+    {
+        writeln!(input, "{q}")?;
+        let mut line = String::new();
+        output.read_line(&mut line)?;
+        let result: Value = serde_json::from_str(&line)?;
+        assert_eq!(result["ok"], true, "{result}");
+    }
+    child.kill()?;
+    child.wait()?;
+    Ok(())
+}
+
+fn capture_node(dir: &Dir, id: &str) -> io::Result<NodeState> {
+    let store = DurableStoreAndForward::open(
+        Some(&dir.0),
+        Config {
+            capacity: 8,
+            replay_window_cap: 16,
+            retention_ms: None,
+        },
+    )?;
+    Ok(NodeState::configured(store, id.into(), true))
+}
+
+#[test]
+fn budgeted_capture_replays_loss_once_after_crash_and_lost_receipts()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = Dir::new()?;
+    let dest = Dir::new()?;
+    crash_after_capture(&dir)?;
+    let mut sender = capture_node(&dir, "source")?;
+    let mut peer = capture_node(&dest, "peer")?;
+    let one_item = json!({"op":"peek_drain","max_items":1});
+    assert_eq!(ok(&mut sender, &one_item)["items"], json!([]));
+    ok(&mut sender, &json!({"op":"link","state":"up"}));
+    for (id, lane, field) in [
+        (6, 0, "platform_id"),
+        (3, 1, "observability"),
+        (4, 1, "spatial_diff"),
+        (5, 1, "keyframe_eviction"),
+        (2, 2, "spatial_keyframe"),
+        (1, 3, "mode"),
+    ] {
+        let batch = ok(&mut sender, &one_item);
+        assert_eq!(batch["items"].as_array().map(Vec::len), Some(1));
+        let item = &batch["items"][0];
+        assert_eq!(item["wal_item_id"], id);
+        assert_eq!(item["priority"].as_u64().unwrap_or(2), lane);
+        let env = &item["envelope"];
+        assert!(env["observation"].get(field).is_some());
+        let bytes = serde_json::to_vec(item)?.len();
+        let short = ok(&mut sender, &json!({"op":"peek_drain","max_bytes":bytes-1}));
+        assert_eq!(short["items"], json!([]));
+        assert_eq!(
+            ok(&mut sender, &json!({"op":"peek_drain","max_bytes":bytes})),
+            batch
+        );
+        if lane == 2 || field == "keyframe_eviction" {
+            let mut forged = env.clone();
+            if lane == 2 {
+                forged["observation"][field]["hfov_deg"] = json!(71);
+            } else {
+                assert_eq!(env["mark"]["reason_code"], "keyframe-p3-evicted");
+                forged["observation"][field]["freed_bytes"] = json!(1);
+            }
+            let r = call(
+                &mut peer,
+                &json!({"op":"receive","envelope":forged,"vc":item["vc"]}),
+            );
+            assert_eq!(r["error"], "MARK mismatch");
+        }
+        let lost = deliver(&mut peer, &batch, "accepted")?;
+        drop(sender);
+        drop(peer);
+        sender = capture_node(&dir, "source")?;
+        peer = capture_node(&dest, "peer")?;
+        let retry = ok(&mut sender, &one_item);
+        assert_eq!(retry, batch);
+        let ack = deliver(&mut peer, &retry, "rejected_duplicate")?;
+        assert_eq!(ack, lost);
+        assert_eq!(ok(&mut sender, &ack)["committed_count"], 1);
+        assert_eq!(ok(&mut sender, &ack)["already_committed_count"], 1);
+    }
+    assert_eq!(sender.store.stats()["pending_len"], 0);
+    assert_eq!(peer.store.stats()["duplicates_rejected"], 6);
+    let received = ok(&mut peer, &json!({"op":"peek_drain"}));
+    let rows = received["items"]
+        .as_array()
+        .ok_or("missing received rows")?;
+    assert_eq!(rows.len(), 6);
+    assert_eq!(
+        rows.iter()
+            .map(|row| row["priority"].as_u64().unwrap_or(2))
+            .collect::<Vec<_>>(),
+        [0, 1, 1, 1, 2, 3]
+    );
+    let losses: Vec<_> = rows
+        .iter()
+        .filter_map(|item| item["envelope"]["observation"].get("keyframe_eviction"))
+        .collect();
+    assert_eq!(losses.len(), 1);
+    assert_eq!(losses[0]["evicted_count"], 2);
+    assert_eq!(losses[0]["freed_bytes"], 8192);
+    Ok(())
+}
+
+#[test]
+fn exclusive_store_reopens_and_appends_at_zero_after_compaction() -> io::Result<()> {
+    let parent = Dir::new()?;
+    let dir = Dir(parent.0.join("new-store"));
+    let mut node = dir.open(None)?;
+    assert!(dir.0.join("store.lock").is_file());
+    let error = dir
+        .open(None)
+        .err()
+        .ok_or_else(|| io::Error::other("second writer admitted"))?;
+    assert!(error.to_string().contains("cannot lock state directory"));
+    let wal = dir.0.join("wal.ndjson");
+    ok(&mut node, &obs(1));
+    assert!(fs::metadata(&wal)?.len() > 0);
+    ok(&mut node, &json!({"op":"compact"}));
+    assert_eq!(fs::metadata(&wal)?.len(), 0);
+    ok(&mut node, &obs(2));
+    assert!(fs::read(&wal)?.starts_with(b"{"));
+    drop(node);
+    let mut reopened = dir.open(None)?;
+    assert_eq!(reopened.store.stats()["pending_len"], 2);
+    ok(&mut reopened, &json!({"op":"compact"}));
+    drop(reopened);
+    assert_eq!(dir.open(None)?.store.stats()["pending_len"], 2);
     Ok(())
 }

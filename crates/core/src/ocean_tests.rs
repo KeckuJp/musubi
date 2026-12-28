@@ -180,7 +180,10 @@ fn causal_drain_deduplicates_reobserved_receipts() {
     buffer.set_link(LinkState::Up);
     let drained = buffer.drain();
     assert_eq!(
-        drained.iter().map(|d| d.envelope()).collect::<Vec<_>>(),
+        drained
+            .iter()
+            .map(super::super::store_and_forward::DrainedItem::envelope)
+            .collect::<Vec<_>>(),
         [&first, &second]
     );
     assert!(drained.iter().all(|item| !item.order_unknown));

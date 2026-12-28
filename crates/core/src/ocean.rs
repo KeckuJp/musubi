@@ -64,7 +64,7 @@ fn push_profile(
     }
 }
 
-fn suspect(qc: QualityFlag) -> bool {
+const fn suspect(qc: QualityFlag) -> bool {
     matches!(
         qc,
         QualityFlag::ProbablyBad

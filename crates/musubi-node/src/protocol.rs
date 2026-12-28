@@ -2,8 +2,9 @@
 use crate::durable_store::{DrainReceipt, DurableStoreAndForward, Event, Item};
 use crate::profile::{ProfileObservation, ProfileWire};
 use musubi_core::embodied::{
-    observability_content_digest, observability_mark, spatial_diff_content_digest,
-    spatial_diff_mark,
+    keyframe_eviction_content_digest, keyframe_eviction_mark, observability_content_digest,
+    observability_mark, resolve_msl_mesh_layer, spatial_diff_content_digest, spatial_diff_mark,
+    spatial_keyframe_content_digest, spatial_keyframe_mark, vertical_position_content_digest,
 };
 use musubi_core::ocean_summary::encode_vertical_profile_summary;
 use musubi_core::vector_clock::VectorClock;
@@ -12,10 +13,12 @@ use musubi_core::{
     seal_observation,
 };
 use musubi_types::{
-    BaselineRef, BaselineSourceKind, Claim, ComObject, EvidenceEnvelope, Mark, MarkStatus,
-    NucState, ObservabilityAssessment, ObservabilityDisposition, PlatformDomain, PlatformState,
-    Position, RadiometricBasis, SensorModality, SpatialDiffAssessment, SpatialDiffDisposition,
-    SpatialRegionKind, Timestamps, VerticalProfile,
+    BaselineRef, BaselineSourceKind, Claim, ComObject, EvidenceEnvelope, GeoidModelKind,
+    KeyframeEvictionReason, KeyframeEvictionRecord, Mark, MarkStatus, NodeRoleKind, NucState,
+    ObservabilityAssessment, ObservabilityDisposition, PlatformDomain, PlatformState, Position,
+    RadiometricBasis, SensorModality, SpatialDiffAssessment, SpatialDiffDisposition,
+    SpatialKeyframeRecord, SpatialRegionKind, Timestamps, VerticalPositionContext, VerticalProfile,
+    VerticalReferenceDatum,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -297,6 +300,245 @@ impl SpatialDiffFields {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SpatialKeyframeWire(Box<SpatialKeyframeFields>);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpatialKeyframeFields {
+    keyframe_id: String,
+    subject_id: String,
+    sensor_id: String,
+    modality: String,
+    sof_monotonic_ns: u64,
+    captured_utc_ms: Option<i64>,
+    clock_synced: bool,
+    clock_max_error_ms: Option<u64>,
+    lat_deg: f64,
+    lon_deg: f64,
+    alt_m: Option<f64>,
+    vertical_datum: String,
+    roll_deg: f64,
+    pitch_deg: f64,
+    yaw_deg: f64,
+    mount_roll_deg: f64,
+    mount_pitch_deg: f64,
+    mount_yaw_deg: f64,
+    hfov_deg: f64,
+    vfov_deg: f64,
+    pos_sigma_m: Option<f64>,
+    alt_sigma_m: Option<f64>,
+    att_sigma_deg: Option<f64>,
+    artifact_sha256_hex: String,
+    artifact_length_bytes: u64,
+    handling_profile_id: Option<String>,
+}
+
+impl SpatialKeyframeFields {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let context = || invalid("invalid-spatial-keyframe-context");
+        let record = SpatialKeyframeRecord {
+            keyframe_id: self.keyframe_id.clone(),
+            subject_id: self.subject_id.clone(),
+            sensor_id: self.sensor_id.clone(),
+            modality: sensor_modality(&self.modality).map_err(|_| context())?,
+            sof_monotonic_ns: self.sof_monotonic_ns,
+            captured_utc_ms: self.captured_utc_ms,
+            clock_synced: self.clock_synced,
+            clock_max_error_ms: self.clock_max_error_ms,
+            lat_deg: self.lat_deg,
+            lon_deg: self.lon_deg,
+            alt_m: self.alt_m,
+            vertical_datum: vertical_datum(&self.vertical_datum).ok_or_else(context)?,
+            roll_deg: self.roll_deg,
+            pitch_deg: self.pitch_deg,
+            yaw_deg: self.yaw_deg,
+            mount_roll_deg: self.mount_roll_deg,
+            mount_pitch_deg: self.mount_pitch_deg,
+            mount_yaw_deg: self.mount_yaw_deg,
+            hfov_deg: self.hfov_deg,
+            vfov_deg: self.vfov_deg,
+            pos_sigma_m: self.pos_sigma_m,
+            alt_sigma_m: self.alt_sigma_m,
+            att_sigma_deg: self.att_sigma_deg,
+            artifact_sha256: parse_sha256_hex(&self.artifact_sha256_hex).ok_or_else(context)?,
+            artifact_length_bytes: self.artifact_length_bytes,
+            handling_profile_id: self.handling_profile_id.clone(),
+        };
+        let mark = spatial_keyframe_mark(&record);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        notes.push(QualityNote::neutral(format!(
+            "spatial_keyframe_digest:{}",
+            hex(&spatial_keyframe_content_digest(&record))
+        )));
+        if mark.status == MarkStatus::Degraded {
+            for token in mark.reason_code.split('|') {
+                notes.push(QualityNote::degraded("spatial-keyframe", token));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct KeyframeEvictionWire(Box<KeyframeEvictionFields>);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KeyframeEvictionFields {
+    spool_id: String,
+    subject_id: String,
+    sensor_id: String,
+    #[serde(default)]
+    evicted_ids: Vec<String>,
+    evicted_count: u64,
+    window_start_monotonic_ns: u64,
+    window_end_monotonic_ns: u64,
+    window_start_utc_ms: Option<i64>,
+    window_end_utc_ms: Option<i64>,
+    freed_bytes: u64,
+    reason: String,
+}
+
+impl KeyframeEvictionFields {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let context = || invalid("invalid-keyframe-eviction-context");
+        let record = KeyframeEvictionRecord {
+            spool_id: self.spool_id.clone(),
+            subject_id: self.subject_id.clone(),
+            sensor_id: self.sensor_id.clone(),
+            evicted_ids: self.evicted_ids.clone(),
+            evicted_count: self.evicted_count,
+            window_start_monotonic_ns: self.window_start_monotonic_ns,
+            window_end_monotonic_ns: self.window_end_monotonic_ns,
+            window_start_utc_ms: self.window_start_utc_ms,
+            window_end_utc_ms: self.window_end_utc_ms,
+            freed_bytes: self.freed_bytes,
+            reason: match self.reason.as_str() {
+                "spool-quota-exceeded" => KeyframeEvictionReason::SpoolQuotaExceeded,
+                "retention-ttl-expired" => KeyframeEvictionReason::RetentionTtlExpired,
+                _ => return Err(context()),
+            },
+        };
+        let mark = keyframe_eviction_mark(&record);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        notes.push(QualityNote::neutral(format!(
+            "keyframe_eviction_digest:{}",
+            hex(&keyframe_eviction_content_digest(&record))
+        )));
+        if mark.status == MarkStatus::Degraded {
+            for token in mark.reason_code.split('|') {
+                notes.push(QualityNote::degraded("keyframe-eviction", token));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn vertical_datum(name: &str) -> Option<VerticalReferenceDatum> {
+    Some(match name {
+        "unspecified" => VerticalReferenceDatum::Unspecified,
+        "wgs84_ellipsoid_hae" => VerticalReferenceDatum::Wgs84EllipsoidHae,
+        "msl_geoid" => VerticalReferenceDatum::MslGeoid,
+        "agl_ground" => VerticalReferenceDatum::AglGround,
+        "relative_home" => VerticalReferenceDatum::RelativeHome,
+        "depth_below_surface" => VerticalReferenceDatum::DepthBelowSurface,
+        "pressure_standard" => VerticalReferenceDatum::PressureStandard,
+        _ => return None,
+    })
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct VerticalPositionWire(Box<VerticalPositionFields>);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VerticalPositionFields {
+    node_role: String,
+    vertical_datum: Option<String>,
+    geoid_model: Option<String>,
+    geoid_separation_m: Option<f64>,
+    horizontal_crs: String,
+    mesh_layer_step_m: Option<f64>,
+    mesh_base_msl_m: Option<f64>,
+}
+
+impl VerticalPositionFields {
+    fn append_notes(
+        &self,
+        domain: PlatformDomain,
+        alt_m: Option<f64>,
+        notes: &mut Vec<QualityNote>,
+    ) -> io::Result<()> {
+        let malformed = || invalid("invalid-vertical-position-context");
+        let datum = self.vertical_datum.as_deref().unwrap_or("unspecified");
+        let ctx = VerticalPositionContext {
+            node_role: match self.node_role.as_str() {
+                "small_uav" => NodeRoleKind::SmallUav,
+                "tethered_uav" => NodeRoleKind::TetheredUav,
+                "stratospheric_haps" => NodeRoleKind::StratosphericHaps,
+                "ground_fixed_radio" => NodeRoleKind::GroundFixedRadio,
+                "ground_mobile_radio" => NodeRoleKind::GroundMobileRadio,
+                "surface_vessel" => NodeRoleKind::SurfaceVessel,
+                "subsurface_vehicle" => NodeRoleKind::SubsurfaceVehicle,
+                "spacecraft" => NodeRoleKind::Spacecraft,
+                "reference_station" => NodeRoleKind::ReferenceStation,
+                _ => return Err(malformed()),
+            },
+            vertical_datum: vertical_datum(datum).ok_or_else(malformed)?,
+            geoid_model: match self.geoid_model.as_deref().unwrap_or("unspecified") {
+                "unspecified" => GeoidModelKind::Unspecified,
+                "gsigeo2011_jgd2011" => GeoidModelKind::Gsigeo2011Jgd2011,
+                "egm96" => GeoidModelKind::Egm96,
+                "egm2008" => GeoidModelKind::Egm2008,
+                "declared_separation" => GeoidModelKind::DeclaredSeparation,
+                _ => return Err(malformed()),
+            },
+            geoid_separation_m: self.geoid_separation_m,
+            horizontal_crs: self.horizontal_crs.clone(),
+            mesh_layer_step_m: self.mesh_layer_step_m,
+            mesh_base_msl_m: self.mesh_base_msl_m,
+        };
+        let (mark, resolved) = resolve_msl_mesh_layer(domain, alt_m, &ctx);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        let digest = vertical_position_content_digest(domain, alt_m, &ctx);
+        for note in [
+            format!("node_role:{}", self.node_role),
+            format!("vertical_datum:{datum}"),
+            format!("horizontal_crs:{}", self.horizontal_crs),
+            format!("vertical_digest:{}", hex(&digest)),
+        ] {
+            notes.push(QualityNote::neutral(note));
+        }
+        if let Some(layer) = resolved {
+            notes.push(QualityNote::neutral(format!(
+                "resolved_msl_alt_m:{}",
+                layer.msl_alt_m
+            )));
+            notes.push(QualityNote::neutral(format!(
+                "vertical_conversion:{}",
+                layer.conversion_provenance
+            )));
+            if let Some(index) = layer.layer_index {
+                notes.push(QualityNote::neutral(format!("mesh_layer_index:{index}")));
+            }
+        }
+        if mark.status == MarkStatus::Degraded {
+            notes.push(QualityNote::degraded("vertical-position", mark.reason_code));
+        }
+        Ok(())
+    }
+}
+
 /// Platform observation representation used inside a wire envelope.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -305,6 +547,8 @@ pub struct Observation {
     lat_deg: f64,
     lon_deg: f64,
     alt_m: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vertical_context: Option<VerticalPositionWire>,
     #[serde(skip_serializing_if = "Option::is_none")]
     alt_datum: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -326,6 +570,10 @@ pub struct Observation {
     observability: Option<ObservabilityWire>,
     #[serde(skip_serializing_if = "Option::is_none")]
     spatial_diff: Option<SpatialDiffWire>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spatial_keyframe: Option<SpatialKeyframeWire>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keyframe_eviction: Option<KeyframeEvictionWire>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -369,7 +617,7 @@ impl Observation {
 
     fn claim_id(&self, source: &str) -> io::Result<String> {
         let o = self;
-        Ok(match (&o.observability, &o.spatial_diff) {
+        let base = match (&o.observability, &o.spatial_diff) {
             (obs, Some(diff)) => {
                 let d = &diff.0;
                 let sensor = &d.observability.0;
@@ -393,7 +641,27 @@ impl Observation {
                 &obs.0.subject_id,
             ))?,
             (None, None) => serde_json::to_string(&(source, &o.adapter, &o.platform_id))?,
-        })
+        };
+        // Preserve legacy claim bytes. Nested tuples separate sensor-local frame IDs
+        // and spool windows without introducing a delimiter into user IDs.
+        let frame = o
+            .spatial_keyframe
+            .as_ref()
+            .map(|k| (&k.0.sensor_id, &k.0.keyframe_id));
+        let eviction = o.keyframe_eviction.as_ref().map(|wire| {
+            let e = &wire.0;
+            (
+                &e.spool_id,
+                &e.sensor_id,
+                e.window_start_monotonic_ns,
+                e.window_end_monotonic_ns,
+                &e.reason,
+            )
+        });
+        if frame.is_none() && eviction.is_none() {
+            return Ok(base);
+        }
+        Ok(serde_json::to_string(&(base, frame, eviction))?)
     }
 
     fn seal(&self, source: &str, received_at: i64) -> io::Result<EvidenceEnvelope> {
@@ -439,11 +707,20 @@ impl Observation {
         if let Some(basis) = &o.clock_basis {
             notes.push(QualityNote::neutral(format!("clock_basis:{basis}")));
         }
+        if let Some(vertical) = &o.vertical_context {
+            vertical.0.append_notes(domain, o.alt_m, &mut notes)?;
+        }
         if let Some(obs) = &o.observability {
             obs.append_notes(&mut notes)?;
         }
         if let Some(d) = &o.spatial_diff {
             d.0.append_notes(&mut notes)?;
+        }
+        if let Some(k) = &o.spatial_keyframe {
+            k.0.append_notes(&mut notes)?;
+        }
+        if let Some(e) = &o.keyframe_eviction {
+            e.0.append_notes(&mut notes)?;
         }
         let mark = derive_mark(&ObservationQuality {
             source_id: source.to_owned(),
@@ -886,7 +1163,10 @@ impl NodeState {
         priority: Option<Lane>,
     ) -> io::Result<Value> {
         let priority = priority.unwrap_or_else(|| {
-            if observation.spatial_diff.is_some() || observation.observability.is_some() {
+            if observation.spatial_diff.is_some()
+                || observation.observability.is_some()
+                || observation.keyframe_eviction.is_some()
+            {
                 Lane(1)
             } else {
                 Lane(2)

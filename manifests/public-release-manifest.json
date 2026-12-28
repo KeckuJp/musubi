@@ -1,9 +1,9 @@
 {
   "schemaVersion": "musubi.publication.public-release-manifest.v1",
   "releaseClass": "PUBLIC_SOURCE_PREVIEW",
-  "payloadCommit": "51421c00b1ff5cbc3444797f0235885486ade9de",
-  "payloadManifestDigest": "sha256:0e7096812260e0a6412e84b46f54f9a5847953c6d1468b0fc24b58454bc95d16",
-  "payloadTreeDigest": "sha256:d182264d1c7148b14c6012fba305aed6f6cd0ee46e47b2ff628cbb759ecdd89c",
+  "payloadCommit": "1d49cefb95b5730f71e2224485eea33777f7b32d",
+  "payloadManifestDigest": "sha256:91f0dfaf3638052351ec7063f987b56db371192ff3413e08d6d9d4b442047f2c",
+  "payloadTreeDigest": "sha256:fa7a1afa6f8139bcdc01b639b03d67add7f189d6773ad2f3c5cbd75f8aa22f6e",
   "sourceUrl": "https://github.com/KeckuJp/musubi",
   "targetPackages": [
     "musubi-adapter-mavlink",
@@ -60,7 +60,7 @@
   },
   "sbom": {
     "sourceSbomPath": "sbom/source-sbom.json",
-    "sourceSbomDigest": "sha256:4ab95c706d57234d3dea5a5ac8cace37ced3b4120be636eef4bb3f6fa3d55056",
+    "sourceSbomDigest": "sha256:37e4558a20c47238b154b78644a23b63b1f9b50c52a32bb215b4192e2e9ac4b0",
     "dependencySbomPath": "sbom/dependency-sbom.json",
     "dependencySbomDigest": "sha256:28690dd33befb3a288f0404d74270b97d1e0678de563b3622295273ab6b7f26b",
     "coveragePolicy": "SOURCE_PACKAGE_DEPENDENCY_INVENTORY_EXCLUDING_SBOM_AND_GENERATED_METADATA"
