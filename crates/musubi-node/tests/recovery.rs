@@ -256,21 +256,18 @@ fn acknowledged_push_survives_process_kill() -> Result<(), Box<dyn std::error::E
 fn sealed_observation_round_trip_between_nodes() -> Result<(), Box<dyn std::error::Error>> {
     let sender = Dir::new()?;
     let mut source = sender.open(None)?;
-    let sent = ok(&mut source, &obs(1));
+    let mut sent = ok(&mut source, &obs(1));
     let items = ok(&mut source, &json!({"op":"drain"}));
     let item = items["items"][0].clone();
     let destination_dir = Dir::new()?;
     let mut dest = destination_dir.open(None)?;
-    let mut received = ok(
+    let received = ok(
         &mut dest,
         &json!({"op":"receive","envelope":item["envelope"],"vc":item["vc"]}),
     );
-    assert_eq!(
-        received
-            .as_object_mut()
-            .and_then(|obj| obj.remove("relayed")),
-        Some(json!(true))
-    );
+    sent["relayed"] = json!(true);
+    sent["durable"] = json!(true);
+    sent["receipt_node_id"] = json!("local");
     assert_eq!(sent, received);
     let out = ok(&mut dest, &json!({"op":"drain"}));
     let mut expected = items;
@@ -482,6 +479,11 @@ fn recovered_legacy_seal_is_preserved_and_verified_by_receivers() -> io::Result<
     let mut source = dir.open(None)?;
     assert_eq!(call(&mut source, &obs(7))["outcome"], "rejected_duplicate");
     ok(&mut source, &json!({"op":"link","state":"up"}));
+    let upgraded = ok(&mut source, &json!({"op":"peek_drain"}));
+    assert_eq!(upgraded["items"][0]["wal_item_id"], 1);
+    drop(source);
+    let mut source = dir.open(None)?;
+    assert_eq!(source.store.stats()["in_flight_len"], 1);
     let item = &ok(&mut source, &json!({"op":"drain"}))["items"][0];
     assert_eq!(item["envelope"]["mark"]["reason_code"], "time-suspect");
     assert_eq!(
@@ -590,6 +592,7 @@ fn priority_survives_reopen() -> io::Result<()> {
     for (i, p) in (0..).zip([3, 2, 0, 1, 0]) {
         let mut q = obs(i);
         q["priority"] = json!(p);
+        q["vc"] = json!({i.to_string():1});
         ok(&mut n, &q);
     }
     drop(n);
@@ -629,5 +632,510 @@ fn full_safety_lane_refuses_new_writes() -> io::Result<()> {
         assert_eq!(call(&mut n, &q)["outcome"], "rejected_priority");
     }
     assert_eq!(ok(&mut n, &json!({"op":"stats"}))["evicted_total"], 0);
+    Ok(())
+}
+
+fn receipt(item: &Value) -> Value {
+    json!({"wal_item_id":item["wal_item_id"],"content_digest":item["content_digest"],"peer_durable":true})
+}
+
+fn commit_request(receipts: &[Value]) -> Value {
+    json!({"op":"commit_drain","peer_node_id":"peer","receipts":receipts})
+}
+
+fn deliver(peer: &mut NodeState, batch: &Value, outcome: &str) -> io::Result<Value> {
+    let mut receipts = Vec::new();
+    for item in batch["items"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("missing batch"))?
+    {
+        let profile = item["envelope"]["observation"]
+            .get("vertical_profile")
+            .is_some();
+        let op = if profile {
+            "receive_profile"
+        } else {
+            "receive"
+        };
+        let ack = call(
+            peer,
+            &json!({"op":op,"envelope":item["envelope"],"vc":item["vc"],"relay":!profile}),
+        );
+        assert_eq!(ack["outcome"], outcome, "{ack}");
+        assert_eq!(ack["receipt_node_id"], "peer");
+        assert_eq!(ack["content_digest"], item["content_digest"]);
+        assert_eq!(ack["durable"], peer.store.durable());
+        receipts.push(json!({"wal_item_id":item["wal_item_id"],"content_digest":ack["content_digest"],"peer_durable":ack["durable"]}));
+    }
+    Ok(commit_request(&receipts))
+}
+
+#[test]
+fn peer_aborts_before_durable_receipt_and_all_items_can_be_retried() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut sender = dir.open(None)?;
+    let peek_request = json!({"op":"peek_drain"});
+    let wal = dir.0.join("wal.ndjson");
+    assert_eq!(
+        ok(&mut sender, &peek_request),
+        json!({"ok":true,"items":[],"deferred_len":0,"pending_len":0})
+    );
+    assert!(fs::read(&wal)?.is_empty());
+    ok(&mut sender, &obs(1));
+    ok(&mut sender, &cast());
+    ok(&mut sender, &obs(2));
+    let batch = ok(&mut sender, &peek_request);
+    assert_eq!(batch["pending_len"], 3);
+    let memory = DurableStoreAndForward::open(
+        None,
+        Config {
+            capacity: 3,
+            replay_window_cap: 4,
+            retention_ms: None,
+        },
+    )?;
+    let mut peer = NodeState::configured(memory, "peer".into(), true);
+    let unconfirmed = deliver(&mut peer, &batch, "accepted")?;
+    drop(peer);
+    let before = fs::read(&wal)?;
+    assert_eq!(
+        call(&mut sender, &unconfirmed)["error"],
+        "peer receipt is not durable"
+    );
+    assert_eq!(fs::read(&wal)?, before);
+    drop(sender);
+
+    let mut sender = dir.open(None)?;
+    assert_eq!(sender.store.stats()["in_flight_len"], 3);
+    let retry = ok(&mut sender, &peek_request);
+    assert_eq!(retry, batch);
+    let dest = Dir::new()?;
+    let mut peer = NodeState::configured(dest.open(None)?.store, "peer".into(), true);
+    let confirmed = deliver(&mut peer, &retry, "accepted")?;
+    assert_eq!(ok(&mut sender, &confirmed)["committed_count"], 3);
+    assert_eq!(sender.store.stats()["pending_len"], 0);
+    assert_eq!(
+        peer.observations(0)["items"].as_array().map(Vec::len),
+        Some(3)
+    );
+    drop(peer);
+    let mut peer = NodeState::configured(dest.open(None)?.store, "peer".into(), true);
+    assert_eq!(deliver(&mut peer, &retry, "rejected_duplicate")?, confirmed);
+    Ok(())
+}
+
+#[test]
+fn lost_ack_and_sender_process_kill_before_commit_replay_exactly_once()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::{
+        io::{BufRead, BufReader},
+        process::{Command, Stdio},
+    };
+    let dir = Dir::new()?;
+    let dest = Dir::new()?;
+    let mut peer = NodeState::configured(dest.open(None)?.store, "peer".into(), true);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_musubi-node"))
+        .args([
+            "--stdio",
+            "--capacity",
+            "3",
+            "--replay-window-cap",
+            "4",
+            "--state-dir",
+        ])
+        .arg(&dir.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut input = child.stdin.take().ok_or("missing stdin")?;
+    let mut output = BufReader::new(child.stdout.take().ok_or("missing stdout")?);
+    let peek_request = json!({"op":"peek_drain"});
+    let mut batch = Value::Null;
+    for request in [
+        json!({"op":"link","state":"down"}),
+        obs(1),
+        cast(),
+        json!({"op":"link","state":"up"}),
+        obs(2),
+        peek_request.clone(),
+    ] {
+        writeln!(input, "{request}")?;
+        let mut line = String::new();
+        output.read_line(&mut line)?;
+        batch = serde_json::from_str(&line)?;
+        assert_eq!(batch["ok"], true, "{batch}");
+    }
+    assert_eq!(batch["pending_len"], 3);
+    let lost = deliver(&mut peer, &batch, "accepted")?;
+    // No acknowledgement reaches the sender before the process is killed.
+    child.kill()?;
+    child.wait()?;
+    let mut sender = dir.open(None)?;
+    assert_eq!(sender.store.stats()["in_flight_len"], 3);
+    let retry = ok(&mut sender, &peek_request);
+    assert_eq!(retry, batch);
+    let ack = deliver(&mut peer, &retry, "rejected_duplicate")?;
+    assert_eq!(ack, lost);
+    let observations = peer.observations(0);
+    let rows = observations["items"]
+        .as_array()
+        .ok_or("missing observations")?;
+    assert_eq!(rows.len(), 3);
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row["envelope"], batch["items"][i]["envelope"]);
+    }
+    assert_eq!(peer.store.stats()["duplicates_rejected"], 3);
+    let receipts = ack["receipts"].as_array().ok_or("missing receipts")?;
+    // A partial commit can remove a held item and a newer item out of order.
+    let partial = commit_request(&[
+        receipts[2].clone(),
+        receipts[1].clone(),
+        receipts[1].clone(),
+    ]);
+    assert_eq!(ok(&mut sender, &partial)["committed_count"], 2);
+    assert_eq!(sender.observations(0)["stats"]["held_count"], 1);
+    assert_eq!(sender.store.stats()["in_flight_len"], 1);
+    drop(sender);
+    let mut sender = dir.open(None)?;
+    let result = ok(&mut sender, &ack);
+    assert_eq!(
+        result,
+        json!({"ok":true,"peer_node_id":"peer","committed_count":1,
+        "already_committed_count":2,"pending_len":0})
+    );
+    drop(sender);
+    for _ in 0..2 {
+        let mut sender = dir.open(None)?;
+        let wal = dir.0.join("wal.ndjson");
+        let before = fs::read(&wal)?;
+        let result = ok(&mut sender, &ack);
+        assert_eq!(result["committed_count"], 0);
+        assert_eq!(result["already_committed_count"], 3);
+        assert_eq!(fs::read(wal)?, before);
+        assert_eq!(sender.store.stats()["drained_total"], 3);
+        assert_eq!(sender.store.stats()["in_flight_len"], 0);
+        assert_eq!(sender.observations(0)["stats"]["replayed_total"], 2);
+        ok(&mut sender, &json!({"op":"compact"}));
+    }
+    Ok(())
+}
+
+#[test]
+fn invalid_receipt_batches_leave_wal_and_queue_untouched() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut node = dir.open(None)?;
+    ok(&mut node, &obs(1));
+    ok(&mut node, &obs(2));
+    let batch = ok(&mut node, &json!({"op":"peek_drain"}));
+    let first = receipt(&batch["items"][0]);
+    let second = receipt(&batch["items"][1]);
+    let wal = dir.0.join("wal.ndjson");
+    let before = fs::read(&wal)?;
+    let stats = node.store.stats();
+    let mut blank = commit_request(&[]);
+    blank["peer_node_id"] = json!("  ");
+    assert_eq!(call(&mut node, &blank)["error"], "peer_node_id required");
+    for (field, value, error) in [
+        ("wal_item_id", json!(0), "invalid wal_item_id"),
+        ("wal_item_id", json!(99), "unknown or evicted wal_item_id"),
+        (
+            "content_digest",
+            json!("A".repeat(64)),
+            "invalid receipt content_digest",
+        ),
+        (
+            "content_digest",
+            json!("a".repeat(63)),
+            "invalid receipt content_digest",
+        ),
+        (
+            "content_digest",
+            json!("g".repeat(64)),
+            "invalid receipt content_digest",
+        ),
+        (
+            "content_digest",
+            first["content_digest"].clone(),
+            "receipt digest mismatch",
+        ),
+        (
+            "wal_item_id",
+            first["wal_item_id"].clone(),
+            "conflicting drain receipts",
+        ),
+        ("peer_durable", json!(false), "peer receipt is not durable"),
+    ] {
+        let mut bad = second.clone();
+        bad[field] = value;
+        let result = call(&mut node, &commit_request(&[first.clone(), bad]));
+        assert_eq!(result["mark"], "INVALID");
+        assert_eq!(result["error"], error);
+    }
+    let mut extra = second;
+    extra["unexpected"] = json!(true);
+    assert_eq!(call(&mut node, &commit_request(&[extra]))["ok"], false);
+    assert_eq!(fs::read(wal)?, before);
+    assert_eq!(node.store.stats(), stats);
+    assert_eq!(
+        ok(&mut node, &json!({"op":"drain"}))["items"],
+        batch["items"]
+    );
+    assert_eq!(node.store.stats()["in_flight_len"], 0);
+    assert_eq!(
+        call(&mut node, &commit_request(&[first]))["error"],
+        "unknown or evicted wal_item_id"
+    );
+    Ok(())
+}
+
+#[test]
+fn eviction_protects_in_flight_items_even_when_all_are_in_flight() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut node = dir.open(None)?;
+    let peek_request = json!({"op":"peek_drain"});
+    let mut q = obs(1);
+    q["priority"] = json!(3);
+    ok(&mut node, &q);
+    let protected = ok(&mut node, &peek_request);
+    let first = &protected["items"][0];
+    assert_eq!(first["wal_item_id"], 1);
+    ok(&mut node, &json!({"op":"compact"}));
+    drop(node);
+    let mut node = dir.open(None)?;
+    assert_eq!(node.store.stats()["in_flight_len"], 1);
+    for (i, lane) in [(2, 1), (3, 2), (4, 1)] {
+        let mut q = obs(i);
+        q["priority"] = json!(lane);
+        ok(&mut node, &q);
+    }
+    drop(node);
+    let mut node = dir.open(None)?;
+    let batch = ok(&mut node, &peek_request);
+    assert_eq!(&batch["items"][0], first);
+    assert_eq!(batch["items"][1]["wal_item_id"], 2);
+    assert_eq!(batch["items"][2]["wal_item_id"], 4);
+    assert_eq!(node.store.stats()["in_flight_len"], 3);
+    let mut urgent = obs(5);
+    urgent["priority"] = json!(0);
+    assert_eq!(call(&mut node, &urgent)["outcome"], "rejected_priority");
+    assert_eq!(node.store.stats()["in_flight_len"], 3);
+    assert_eq!(node.store.stats()["evicted_total"], 1);
+    assert_eq!(ok(&mut node, &peek_request), batch);
+    assert_eq!(
+        ok(&mut node, &commit_request(&[receipt(first)]))["committed_count"],
+        1
+    );
+    Ok(())
+}
+
+#[test]
+fn committed_receipts_age_out_without_reusing_ids() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut requests = Vec::new();
+    for i in 1..=5 {
+        let mut node = dir.open(None)?;
+        ok(&mut node, &obs(i));
+        let batch = ok(&mut node, &json!({"op":"peek_drain"}));
+        let item = &batch["items"][0];
+        assert_eq!(item["wal_item_id"], i);
+        let request = commit_request(&[receipt(item)]);
+        ok(&mut node, &request);
+        requests.push(request);
+        ok(&mut node, &json!({"op":"compact"}));
+    }
+    let mut node = dir.open(None)?;
+    assert_eq!(
+        call(&mut node, &requests[0])["error"],
+        "unknown or evicted wal_item_id"
+    );
+    for req in &requests[1..] {
+        assert_eq!(ok(&mut node, req)["already_committed_count"], 1);
+    }
+    let mut wrong = requests[1].clone();
+    wrong["receipts"][0]["content_digest"] = requests[0]["receipts"][0]["content_digest"].clone();
+    assert_eq!(
+        call(&mut node, &wrong)["error"],
+        "unknown or evicted wal_item_id"
+    );
+    assert_eq!(node.store.stats()["drained_total"], 5);
+    Ok(())
+}
+
+#[test]
+fn legacy_snapshot_assigns_ids_before_replaying_new_wal() -> Result<(), Box<dyn std::error::Error>>
+{
+    use sha2::{Digest, Sha256};
+    let dir = Dir::new()?;
+    let mut node = dir.open(None)?;
+    ok(&mut node, &obs(1));
+    ok(&mut node, &cast());
+    ok(&mut node, &json!({"op":"compact"}));
+    drop(node);
+    let path = dir.0.join("snapshot.json");
+    let mut snapshot: Value = serde_json::from_slice(&fs::read(&path)?)?;
+    let mut payload: Value =
+        serde_json::from_str(snapshot["payload"].as_str().ok_or("missing payload")?)?;
+    let state = payload["state"].as_object_mut().ok_or("missing state")?;
+    for field in ["next_item_id", "in_flight_ids", "committed_receipts"] {
+        state.remove(field);
+    }
+    for item in state["pending"].as_array_mut().ok_or("missing pending")? {
+        item.as_object_mut()
+            .ok_or("missing item")?
+            .remove("wal_item_id");
+    }
+    let payload = payload.to_string();
+    snapshot["sha256"] = json!(format!("{:x}", Sha256::digest(payload.as_bytes())));
+    snapshot["payload"] = json!(payload);
+    fs::write(path, format!("{snapshot}\n"))?;
+
+    let mut node = dir.open(None)?;
+    ok(&mut node, &obs(3));
+    let batch = ok(&mut node, &json!({"op":"peek_drain"}));
+    for i in 0..3 {
+        assert_eq!(batch["items"][i]["wal_item_id"], i + 1);
+    }
+    ok(&mut node, &commit_request(&[receipt(&batch["items"][0])]));
+    drop(node);
+    let mut node = dir.open(None)?;
+    assert_eq!(node.store.stats()["in_flight_len"], 2);
+    ok(&mut node, &obs(4));
+    let recovered = ok(&mut node, &json!({"op":"peek_drain"}));
+    assert_eq!(recovered["items"][0], batch["items"][1]);
+    assert_eq!(recovered["items"][1], batch["items"][2]);
+    assert_eq!(recovered["items"][2]["wal_item_id"], 4);
+    Ok(())
+}
+
+#[test]
+fn down_peek_and_invalid_commit_never_append_even_when_prune_is_due() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut node = dir.open(Some(0))?;
+    ok(&mut node, &json!({"op":"link","state":"down"}));
+    let stored = ok(&mut node, &obs(1));
+    let wal = dir.0.join("wal.ndjson");
+    let before = fs::read(&wal)?;
+    assert_eq!(
+        ok(&mut node, &json!({"op":"peek_drain"})),
+        json!({"ok":true,"items":[],"deferred_len":0,"pending_len":1})
+    );
+    let expired =
+        json!({"wal_item_id":1,"content_digest":stored["content_digest"],"peer_durable":true});
+    assert_eq!(
+        call(&mut node, &commit_request(&[expired]))["error"],
+        "unknown or evicted wal_item_id"
+    );
+    assert_eq!(fs::read(wal)?, before);
+    assert_eq!(node.store.stats()["pending_len"], 1);
+    assert_eq!(ok(&mut node, &json!({"op":"stats"}))["expired_total"], 1);
+    Ok(())
+}
+
+#[test]
+fn budgeted_summary_precedes_concurrent_cutout_and_defers_it_durably() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut node = dir.open(None)?;
+    let mut chunk = obs(1);
+    chunk["priority"] = json!(3);
+    chunk["vc"] = json!({"camera":1});
+    chunk["mode"] = json!("cutout".repeat(256));
+    let mut summary = obs(2);
+    summary["priority"] = json!(1);
+    summary["vc"] = json!({"coverage":1});
+    ok(&mut node, &chunk);
+    ok(&mut node, &summary);
+    for field in ["max_items", "max_bytes"] {
+        assert_eq!(
+            call(&mut node, &json!({"op":"peek_drain", field:0}))["error"],
+            "peek_drain budget must be positive"
+        );
+    }
+    let small = ok(&mut node, &json!({"op":"peek_drain","max_bytes":1024}));
+    assert_eq!(small["pending_len"], 2);
+    assert_eq!(small["deferred_len"], 1);
+    let first = &small["items"][0];
+    assert_eq!(first["priority"], 1);
+    assert_eq!(first["wal_item_id"], 2);
+    let size = serde_json::to_vec(first)?.len();
+    assert_eq!(
+        ok(&mut node, &json!({"op":"peek_drain","max_bytes":size})),
+        small
+    );
+    assert_eq!(
+        ok(&mut node, &json!({"op":"peek_drain","max_bytes":size-1}))["deferred_len"],
+        2
+    );
+    assert_eq!(
+        ok(&mut node, &json!({"op":"peek_drain","max_items":1})),
+        small
+    );
+    assert_eq!(node.store.stats()["in_flight_len"], 1);
+    ok(&mut node, &commit_request(&[receipt(first)]));
+    drop(node);
+    let mut node = dir.open(None)?;
+    assert_eq!(node.store.stats()["in_flight_len"], 0);
+    let rest = ok(&mut node, &json!({"op":"peek_drain"}));
+    assert_eq!(rest["deferred_len"], 0);
+    assert_eq!(rest["items"][0]["priority"], 3);
+    assert_eq!(
+        ok(&mut node, &commit_request(&[receipt(&rest["items"][0])]))["pending_len"],
+        0
+    );
+    Ok(())
+}
+
+#[test]
+fn causal_predecessor_cannot_be_overtaken_by_a_higher_lane() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut node = dir.open(None)?;
+    for (seq, lane) in [(2, 1), (1, 3)] {
+        let mut q = obs(seq);
+        q["vc"] = json!({"source":seq});
+        q["priority"] = json!(lane);
+        ok(&mut node, &q);
+    }
+    let batch = ok(&mut node, &json!({"op":"peek_drain"}));
+    assert_eq!(batch["items"][0]["priority"], 3);
+    assert_eq!(batch["items"][1]["priority"], 1);
+    Ok(())
+}
+
+#[test]
+fn concurrent_subprocess_spawn_does_not_block_store_reopen()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::{
+        process::{Command, Stdio},
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+        thread,
+    };
+    let dir = Dir::new()?;
+    let exe = std::env::current_exe()?;
+    let done = Arc::new(AtomicBool::new(false));
+    let worker_done = Arc::clone(&done);
+    let spawner = thread::spawn(move || -> io::Result<()> {
+        while !worker_done.load(Ordering::Relaxed) {
+            let status = Command::new(&exe)
+                .args(["--exact", "__musubi_noop_flock_spawn_probe__"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()?;
+            assert!(status.success());
+        }
+        Ok(())
+    });
+    for i in 0..120 {
+        let mut node = dir.open(None)?;
+        if i % 16 == 0 {
+            ok(&mut node, &obs(i));
+            ok(&mut node, &json!({"op":"compact"}));
+        }
+        drop(node);
+    }
+    done.store(true, Ordering::Relaxed);
+    spawner.join().map_err(|_| "spawner thread panicked")??;
     Ok(())
 }

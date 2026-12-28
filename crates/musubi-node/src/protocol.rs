@@ -1,16 +1,21 @@
 #![forbid(unsafe_code)]
-use crate::durable_store::{DurableStoreAndForward, Event, Item};
+use crate::durable_store::{DrainReceipt, DurableStoreAndForward, Event, Item};
 use crate::profile::{ProfileObservation, ProfileWire};
+use musubi_core::embodied::{
+    observability_content_digest, observability_mark, spatial_diff_content_digest,
+    spatial_diff_mark,
+};
 use musubi_core::ocean_summary::encode_vertical_profile_summary;
 use musubi_core::vector_clock::VectorClock;
 use musubi_core::{
     NormalizeError, Normalizer, ObservationQuality, QualityNote, RawObservation, derive_mark,
     seal_observation,
 };
-use musubi_types::VerticalProfile;
 use musubi_types::{
-    Claim, ComObject, EvidenceEnvelope, Mark, MarkStatus, PlatformDomain, PlatformState, Position,
-    Timestamps,
+    BaselineRef, BaselineSourceKind, Claim, ComObject, EvidenceEnvelope, Mark, MarkStatus,
+    NucState, ObservabilityAssessment, ObservabilityDisposition, PlatformDomain, PlatformState,
+    Position, RadiometricBasis, SensorModality, SpatialDiffAssessment, SpatialDiffDisposition,
+    SpatialRegionKind, Timestamps, VerticalProfile,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -46,6 +51,252 @@ fn unknown() -> String {
     "unknown".into()
 }
 
+/// Keep the optional evidence out of the inline storage of every legacy queue item.
+/// The transparent wrapper leaves the JSON object unchanged.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent, deny_unknown_fields)]
+pub struct ObservabilityWire(Box<ObservabilityFields>);
+
+/// Enum values use the `snake_case` JSON spelling.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Mirror the independent flags in ObservabilityAssessment"
+)]
+struct ObservabilityFields {
+    subject_id: String,
+    sensor_id: String,
+    modality: String,
+    pipeline_modality: String,
+    radiometric_basis: String,
+    requires_quantitative_temperature: bool,
+    nuc_state: String,
+    sof_monotonic_ns: Option<u64>,
+    time_coupled: bool,
+    calibration_id: Option<String>,
+    threshold_calibration_id: Option<String>,
+    slant_range_m: Option<f64>,
+    effective_ifov_rad: Option<f64>,
+    projected_target_extent_m: Option<f64>,
+    min_detectable_extent_px: Option<f64>,
+    observed_snr_db: Option<f64>,
+    min_detectable_snr_db: Option<f64>,
+    thermal_contrast_collapsed: bool,
+    window_fouling_or_wetting: bool,
+    self_occluded: bool,
+    candidate_count: u32,
+    disposition: String,
+}
+
+fn sensor_modality(name: &str) -> io::Result<SensorModality> {
+    Ok(match name {
+        "optical_rgb" => SensorModality::OpticalRgb,
+        "thermal_lwir_radiometric" => SensorModality::ThermalLwirRadiometric,
+        "thermal_lwir_normalized" => SensorModality::ThermalLwirNormalized,
+        "acoustic_sonar" => SensorModality::AcousticSonar,
+        _ => return Err(invalid("invalid-observability-context")),
+    })
+}
+
+impl ObservabilityFields {
+    fn assessment(&self) -> io::Result<ObservabilityAssessment> {
+        Ok(ObservabilityAssessment {
+            subject_id: self.subject_id.clone(),
+            sensor_id: self.sensor_id.clone(),
+            modality: sensor_modality(&self.modality)?,
+            pipeline_modality: sensor_modality(&self.pipeline_modality)?,
+            radiometric_basis: match self.radiometric_basis.as_str() {
+                "raw" => RadiometricBasis::Raw,
+                "calibrated" => RadiometricBasis::Calibrated,
+                "vendor_autocorrected" => RadiometricBasis::VendorAutocorrected,
+                "not_applicable" => RadiometricBasis::NotApplicable,
+                _ => return Err(invalid("invalid-observability-context")),
+            },
+            requires_quantitative_temperature: self.requires_quantitative_temperature,
+            nuc_state: match self.nuc_state.as_str() {
+                "not_applicable" => NucState::NotApplicable,
+                "idle" => NucState::Idle,
+                "in_progress" => NucState::InProgress,
+                "unknown" => NucState::Unknown,
+                _ => return Err(invalid("invalid-observability-context")),
+            },
+            sof_monotonic_ns: self.sof_monotonic_ns,
+            time_coupled: self.time_coupled,
+            calibration_id: self.calibration_id.clone(),
+            threshold_calibration_id: self.threshold_calibration_id.clone(),
+            slant_range_m: self.slant_range_m,
+            effective_ifov_rad: self.effective_ifov_rad,
+            projected_target_extent_m: self.projected_target_extent_m,
+            min_detectable_extent_px: self.min_detectable_extent_px,
+            observed_snr_db: self.observed_snr_db,
+            min_detectable_snr_db: self.min_detectable_snr_db,
+            thermal_contrast_collapsed: self.thermal_contrast_collapsed,
+            window_fouling_or_wetting: self.window_fouling_or_wetting,
+            self_occluded: self.self_occluded,
+            candidate_count: self.candidate_count,
+            disposition: match self.disposition.as_str() {
+                "candidate_observed" => ObservabilityDisposition::CandidateObserved,
+                "no_candidate_in_observable_region" => {
+                    ObservabilityDisposition::NoCandidateInObservableRegion
+                }
+                "abstain" => ObservabilityDisposition::Abstain,
+                _ => return Err(invalid("invalid-observability-disposition")),
+            },
+        })
+    }
+}
+
+impl ObservabilityWire {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let obs = &self.0;
+        let assessment = obs.assessment()?;
+        let mark = observability_mark(&assessment);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        let digest = hex(&observability_content_digest(&assessment));
+        notes.push(QualityNote::neutral(format!("modality:{}", obs.modality)));
+        notes.push(QualityNote::neutral(format!(
+            "observability_disposition:{}",
+            obs.disposition
+        )));
+        notes.push(QualityNote::neutral(format!(
+            "observability_digest:{digest}"
+        )));
+        if mark.status == MarkStatus::Degraded {
+            for token in mark.reason_code.split('|') {
+                notes.push(QualityNote::degraded(
+                    "physical observability abstain",
+                    token,
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SpatialDiffWire(Box<SpatialDiffFields>);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpatialDiffFields {
+    region_id: String,
+    region_kind: String,
+    baseline: BaselineWire,
+    observability: ObservabilityWire,
+    observed_coverage_permille: u16,
+    shadow_or_seasonal_ambiguity: bool,
+    baseline_staleness_suspected: bool,
+    change_candidate_count: u32,
+    disposition: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BaselineWire {
+    baseline_id: String,
+    source_kind: String,
+    edition: String,
+    captured_at_ms: Option<i64>,
+    sha256_hex: String,
+}
+
+fn parse_sha256_hex(text: &str) -> Option<[u8; 32]> {
+    if text.len() != 64 {
+        return None;
+    }
+    let nibble = |b: u8| match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        _ => None,
+    };
+    let bytes = text.as_bytes();
+    let mut out = [0_u8; 32];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = (nibble(bytes[2 * i])? << 4) | nibble(bytes[2 * i + 1])?;
+    }
+    Some(out)
+}
+
+impl SpatialDiffFields {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let base = &self.baseline;
+        let context = || invalid("invalid-spatial-diff-context");
+        let assessment = SpatialDiffAssessment {
+            region_id: self.region_id.clone(),
+            region_kind: match self.region_kind.as_str() {
+                "area_cell" => SpatialRegionKind::AreaCell,
+                "linear_corridor" => SpatialRegionKind::LinearCorridor,
+                _ => return Err(context()),
+            },
+            baseline: BaselineRef {
+                baseline_id: base.baseline_id.clone(),
+                source_kind: match base.source_kind.as_str() {
+                    "pre_event_dem" => BaselineSourceKind::PreEventDem,
+                    "pre_event_ortho" => BaselineSourceKind::PreEventOrtho,
+                    "vector_road_map" => BaselineSourceKind::VectorRoadMap,
+                    "navigational_chart" => BaselineSourceKind::NavigationalChart,
+                    "prior_survey" => BaselineSourceKind::PriorSurvey,
+                    _ => return Err(context()),
+                },
+                edition: base.edition.clone(),
+                captured_at_ms: base.captured_at_ms,
+                sha256_digest: parse_sha256_hex(&base.sha256_hex).ok_or_else(context)?,
+            },
+            observability: self.observability.0.assessment().map_err(|_| context())?,
+            observed_coverage_permille: self.observed_coverage_permille,
+            shadow_or_seasonal_ambiguity: self.shadow_or_seasonal_ambiguity,
+            baseline_staleness_suspected: self.baseline_staleness_suspected,
+            change_candidate_count: self.change_candidate_count,
+            disposition: match self.disposition.as_str() {
+                "change_or_obstruction_candidate" => {
+                    SpatialDiffDisposition::ChangeOrObstructionCandidate
+                }
+                "no_change_candidate_in_fully_observed_region" => {
+                    SpatialDiffDisposition::NoChangeCandidateInFullyObservedRegion
+                }
+                "abstain" => SpatialDiffDisposition::Abstain,
+                _ => return Err(invalid("invalid-spatial-diff-disposition")),
+            },
+        };
+        let mark = spatial_diff_mark(&assessment);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        for note in [
+            format!("region_id:{}", self.region_id),
+            format!("region_kind:{}", self.region_kind),
+            format!("baseline_id:{}", base.baseline_id),
+            format!("baseline_source_kind:{}", base.source_kind),
+            format!("baseline_edition:{}", base.edition),
+            format!("baseline_sha256:{}", base.sha256_hex),
+            format!(
+                "observed_coverage_permille:{}",
+                self.observed_coverage_permille
+            ),
+            format!("spatial_diff_disposition:{}", self.disposition),
+            format!(
+                "spatial_diff_digest:{}",
+                hex(&spatial_diff_content_digest(&assessment))
+            ),
+        ] {
+            notes.push(QualityNote::neutral(note));
+        }
+        if mark.status == MarkStatus::Degraded {
+            for token in mark.reason_code.split('|') {
+                notes.push(QualityNote::degraded(
+                    "spatial comparison uncertainty",
+                    token,
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Platform observation representation used inside a wire envelope.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,6 +322,10 @@ pub struct Observation {
     source: Option<String>,
     #[serde(default = "adapter")]
     adapter: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    observability: Option<ObservabilityWire>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spatial_diff: Option<SpatialDiffWire>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,6 +365,35 @@ impl Normalizer for PlatformNormalizer {
 impl Observation {
     fn source_id(&self) -> &str {
         self.source.as_deref().unwrap_or(&self.platform_id)
+    }
+
+    fn claim_id(&self, source: &str) -> io::Result<String> {
+        let o = self;
+        Ok(match (&o.observability, &o.spatial_diff) {
+            (obs, Some(diff)) => {
+                let d = &diff.0;
+                let sensor = &d.observability.0;
+                serde_json::to_string(&(
+                    source,
+                    &o.adapter,
+                    &o.platform_id,
+                    obs.as_ref().map(|v| (&v.0.sensor_id, &v.0.subject_id)),
+                    &sensor.sensor_id,
+                    &sensor.subject_id,
+                    &d.region_id,
+                    &d.baseline.baseline_id,
+                    &d.baseline.edition,
+                ))?
+            }
+            (Some(obs), None) => serde_json::to_string(&(
+                source,
+                &o.adapter,
+                &o.platform_id,
+                &obs.0.sensor_id,
+                &obs.0.subject_id,
+            ))?,
+            (None, None) => serde_json::to_string(&(source, &o.adapter, &o.platform_id))?,
+        })
     }
 
     fn seal(&self, source: &str, received_at: i64) -> io::Result<EvidenceEnvelope> {
@@ -155,12 +439,19 @@ impl Observation {
         if let Some(basis) = &o.clock_basis {
             notes.push(QualityNote::neutral(format!("clock_basis:{basis}")));
         }
+        if let Some(obs) = &o.observability {
+            obs.append_notes(&mut notes)?;
+        }
+        if let Some(d) = &o.spatial_diff {
+            d.0.append_notes(&mut notes)?;
+        }
         let mark = derive_mark(&ObservationQuality {
             source_id: source.to_owned(),
             adapter_slug: o.adapter.clone(),
             time_confidence: o.time_confidence,
             notes,
         });
+        let claim_id = self.claim_id(source)?;
         Ok(seal_observation(
             ComObject::PlatformState(PlatformState {
                 platform_id: o.platform_id.clone(),
@@ -178,7 +469,7 @@ impl Observation {
                 },
             }),
             Claim {
-                claim_id: serde_json::to_string(&(source, &o.adapter, &o.platform_id))?,
+                claim_id,
                 confidence: o.confidence,
                 mark,
                 confidence_basis: None,
@@ -336,6 +627,16 @@ enum Request {
         after: u64,
     },
     Drain,
+    PeekDrain {
+        #[serde(default)]
+        max_items: Option<usize>,
+        #[serde(default)]
+        max_bytes: Option<usize>,
+    },
+    CommitDrain {
+        peer_node_id: String,
+        receipts: Vec<DrainReceipt>,
+    },
     Compact,
     Link {
         state: Link,
@@ -376,7 +677,7 @@ enum Request {
     },
     Ingest {
         #[serde(default)]
-        priority: Lane,
+        priority: Option<Lane>,
         #[serde(flatten)]
         observation: Observation,
         vc: Option<Clock>,
@@ -460,20 +761,24 @@ impl NodeState {
             Err(e) => json!({"ok":false,"error":e.to_string()}),
         }
     }
+    fn stats(&self) -> Value {
+        let mut response = self.store.stats();
+        response["node_id"] = json!(self.node_id);
+        response["default_relay"] = json!(self.default_relay);
+        response
+    }
     fn handle_request(&mut self, req: Request) -> io::Result<Value> {
         let now = now_ms();
-        self.store.prune(now)?;
+        // Both drain phases decide when expiry may mutate the queue.
+        if !matches!(req, Request::PeekDrain { .. } | Request::CommitDrain { .. }) {
+            self.store.prune(now)?;
+        }
         let state = &self.store.state;
         match req {
             Request::Health => Ok(
                 json!({"ok":true,"status":"ready","node_id":self.node_id,"default_relay":self.default_relay,"version":env!("CARGO_PKG_VERSION"),"uptime_ms":self.start.elapsed().as_millis(),"link":state.link,"pending_len":state.pending.len(),"durable":self.store.durable(),"pid":std::process::id()}),
             ),
-            Request::Stats => {
-                let mut response = self.store.stats();
-                response["node_id"] = json!(self.node_id);
-                response["default_relay"] = json!(self.default_relay);
-                Ok(response)
-            }
+            Request::Stats => Ok(self.stats()),
             Request::Observations { after } => Ok(self.observations(after)),
             Request::Compact => {
                 self.store.compact()?;
@@ -488,6 +793,14 @@ impl NodeState {
                 Ok(json!({"ok":true,"vc":self.store.state.local_vc}))
             }
             Request::Drain => self.store.drain(),
+            Request::PeekDrain {
+                max_items,
+                max_bytes,
+            } => self.store.peek_drain(now, max_items, max_bytes),
+            Request::CommitDrain {
+                peer_node_id,
+                receipts,
+            } => self.store.commit_drain(&peer_node_id, &receipts, now),
             Request::IngestProfile {
                 mut profile,
                 priority,
@@ -539,21 +852,10 @@ impl NodeState {
                 Ok(json!({"ok":true,"envelope":Envelope::sealed(observation, &core)?}))
             }
             Request::Receive {
-                mut envelope,
+                envelope,
                 vc,
                 options,
-            } => {
-                let core = envelope.normalize()?;
-                envelope.mark = Some(WireMark::from_core(&core.claim.mark));
-                envelope.content_digest = Some(digest(&core)?);
-                self.receive(
-                    StoredEnvelope::Platform(envelope),
-                    &core,
-                    &vc,
-                    &options,
-                    now,
-                )
-            }
+            } => self.receive_platform(envelope, &vc, &options, now),
             Request::Ingest {
                 observation,
                 vc,
@@ -581,8 +883,15 @@ impl NodeState {
         observation: Observation,
         vc: Option<Clock>,
         now: i64,
-        priority: Lane,
+        priority: Option<Lane>,
     ) -> io::Result<Value> {
+        let priority = priority.unwrap_or_else(|| {
+            if observation.spatial_diff.is_some() || observation.observability.is_some() {
+                Lane(1)
+            } else {
+                Lane(2)
+            }
+        });
         let vc = vc.unwrap_or_else(|| self.next_clock());
         let core = PlatformNormalizer
             .normalize(&RawObservation {
@@ -604,6 +913,19 @@ impl NodeState {
         )
     }
 
+    fn receive_platform(
+        &mut self,
+        mut envelope: Envelope,
+        vc: &Clock,
+        options: &RelayOptions,
+        now: i64,
+    ) -> io::Result<Value> {
+        let core = envelope.normalize()?;
+        envelope.mark = Some(WireMark::from_core(&core.claim.mark));
+        envelope.content_digest = Some(digest(&core)?);
+        self.receive(StoredEnvelope::Platform(envelope), &core, vc, options, now)
+    }
+
     fn receive(
         &mut self,
         envelope: StoredEnvelope,
@@ -614,6 +936,8 @@ impl NodeState {
     ) -> io::Result<Value> {
         let route = options.outbound(self.default_relay);
         let mut response = self.push(envelope, core, vc, route, now)?;
+        response["durable"] = json!(self.store.durable());
+        response["receipt_node_id"] = json!(self.node_id);
         response["relayed"] = json!(response["ok"] == true && route.is_some());
         Ok(response)
     }
@@ -643,6 +967,7 @@ impl NodeState {
         let key = musubi_core::store_and_forward::replay_key(core);
         let outcome = self.store.push(
             route.map(|route| Item {
+                wal_item_id: 0,
                 route,
                 envelope,
                 vc: vc.clone(),

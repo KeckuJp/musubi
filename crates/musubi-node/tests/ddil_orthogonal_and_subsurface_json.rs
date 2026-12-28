@@ -10,6 +10,7 @@
 //! 3. Subsurface downstream JSON contract: `musubi-node` JSON outputs (`ingest`, `observations`, `drain`,
 //!    peer `receive`, `ingest_profile`, `receive_profile`) preserve `Subsurface` `OK`, `DEGRADED`, and
 //!    `INVALID` envelopes/responses without silent drop or mutation.
+//! 4. Physical observability survives WAL recovery and peer verification.
 
 use musubi_core::ddil::{
     DdilProfile, apply_ddil_profile_to_mark, ddil_behavior, order_unknown_fires,
@@ -507,5 +508,310 @@ fn subsurface_downstream_json_contract_preserves_ok_degraded_and_invalid_without
 
     let peer_feed_after = call_ok(&mut peer, &json!({"op": "observations", "after": 0}));
     assert_eq!(peer_feed_after["items"].as_array().map(Vec::len), Some(4));
+    Ok(())
+}
+
+fn thermal_request() -> Value {
+    let mut req = uxv_ingest_request("air", "platform-0", 50_100, Some(1.0), None);
+    req["observability"] = json!({
+        "subject_id": "subject-0",
+        "sensor_id": "sensor-0",
+        "modality": "thermal_lwir_radiometric",
+        "pipeline_modality": "thermal_lwir_radiometric",
+        "radiometric_basis": "calibrated",
+        "requires_quantitative_temperature": false,
+        "nuc_state": "idle",
+        "sof_monotonic_ns": 42,
+        "time_coupled": true,
+        "calibration_id": "cal-0",
+        "threshold_calibration_id": "threshold-0",
+        "slant_range_m": 100.0,
+        "effective_ifov_rad": 0.002,
+        "projected_target_extent_m": 0.5,
+        "min_detectable_extent_px": 5.0,
+        "observed_snr_db": 4.0,
+        "min_detectable_snr_db": 2.0,
+        "thermal_contrast_collapsed": false,
+        "window_fouling_or_wetting": false,
+        "self_occluded": false,
+        "candidate_count": 0,
+        "disposition": "abstain"
+    });
+    req
+}
+
+#[test]
+fn legacy_platform_seal_and_json_omit_observability() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("legacy")?;
+    let req = json!({
+        "op": "ingest", "platform_id": "legacy", "lat_deg": 1.0, "lon_deg": 2.0,
+        "observed_at_us": 10, "received_at_ms": 20, "sigma_m": 1.0
+    });
+    call_ok(&mut node, &req);
+    let feed = call_ok(&mut node, &json!({"op":"observations"}));
+    let env = &feed["items"][0]["envelope"];
+    assert!(env["observation"].get("observability").is_none());
+    assert_eq!(
+        env["mark"],
+        json!({
+            "status":"OK", "reason_code":"normalized",
+            "provenance":["source:legacy", "adapter:node-json/v1", "sigma_m:1"]
+        })
+    );
+    assert_eq!(
+        env["content_digest"],
+        "eece40c30a780c5818d6c40f473c4a1a018ddc3a2690c591eb0404c0576ff470"
+    );
+    Ok(())
+}
+
+#[test]
+fn invalid_observability_never_reaches_feed_or_wal() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("reject")?;
+    let mut req = thermal_request();
+    req["observability"]["pipeline_modality"] = json!("optical_rgb");
+    let mismatch = call(&mut node, &req);
+    assert_eq!(mismatch["mark"], "INVALID");
+    assert_eq!(mismatch["error"], "modality-contract-mismatch");
+
+    for (ifov, nuc, reason) in [
+        (0.002, "idle", "observability-below-threshold"),
+        (0.001, "in_progress", "nuc-in-progress"),
+        (
+            0.002,
+            "in_progress",
+            "nuc-in-progress|observability-below-threshold",
+        ),
+    ] {
+        let mut req = thermal_request();
+        let obs = &mut req["observability"];
+        obs["effective_ifov_rad"] = json!(ifov);
+        obs["nuc_state"] = json!(nuc);
+        obs["disposition"] = json!("no_candidate_in_observable_region");
+        let resp = call(&mut node, &req);
+        assert_eq!(resp["ok"], false);
+        assert_eq!(resp["mark"], "INVALID");
+        assert_eq!(
+            resp["error"],
+            format!("invalid-observability-disposition|{reason}")
+        );
+    }
+    for field in [
+        "modality",
+        "pipeline_modality",
+        "radiometric_basis",
+        "nuc_state",
+        "disposition",
+        "extra",
+    ] {
+        let mut req = thermal_request();
+        req["observability"][field] = json!("unrecognized");
+        let resp = call(&mut node, &req);
+        assert_eq!(resp["mark"], "INVALID", "{field}: {resp}");
+    }
+    assert_eq!(
+        call_ok(&mut node, &json!({"op":"observations"}))["items"],
+        json!([])
+    );
+    drop(node);
+    let mut recovered = dir.open_node("reject")?;
+    assert_eq!(
+        call_ok(&mut recovered, &json!({"op":"stats"}))["pending_len"],
+        0
+    );
+    Ok(())
+}
+
+#[test]
+fn abstention_survives_wal_recovery_and_peer_verification() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("sensor")?;
+    call_ok(&mut node, &json!({"op":"link", "state":"down"}));
+    let req = thermal_request();
+    let accepted = call_ok(&mut node, &req);
+    assert_eq!(accepted["mark"], "DEGRADED");
+    let feed = call_ok(&mut node, &json!({"op":"observations"}));
+    let env = &feed["items"][0]["envelope"];
+    assert_eq!(env["observation"]["observability"], req["observability"]);
+    assert_eq!(env["content_digest"], accepted["content_digest"]);
+    assert_eq!(env["mark"]["status"], "DEGRADED");
+    assert_eq!(env["mark"]["reason_code"], "observability-below-threshold");
+    let provenance = env["mark"]["provenance"]
+        .as_array()
+        .ok_or("missing provenance")?;
+    for note in [
+        "modality:thermal_lwir_radiometric",
+        "observability_disposition:abstain",
+        "observability_digest:a780e5cf37843684390b7f068701985c846d5722962cab7f371d0c0013eeaecb",
+        "physical observability abstain",
+    ] {
+        assert!(provenance.contains(&json!(note)), "{provenance:?}");
+    }
+    drop(node);
+    let mut recovered = dir.open_node("sensor")?;
+    call_ok(&mut recovered, &json!({"op":"link", "state":"up"}));
+    let drain = call_ok(&mut recovered, &json!({"op":"drain"}));
+    let item = &drain["items"][0];
+    assert_eq!(&item["envelope"], env);
+    let peer_dir = TempStateDir::new()?;
+    let mut peer = peer_dir.open_node("peer")?;
+    let receive = json!({"op":"receive", "envelope":item["envelope"], "vc":item["vc"]});
+    // Preserve the quality outcome but change one sealed bit. Check the outer digest alone.
+    let mut changed = receive.clone();
+    changed["envelope"]["mark"] = Value::Null;
+    changed["envelope"]["observation"]["observability"]["sof_monotonic_ns"] = json!(43);
+    let rejected = call(&mut peer, &changed);
+    assert_eq!(rejected["mark"], "INVALID");
+    assert_eq!(rejected["error"], "content_digest mismatch");
+    let mut false_clear = receive.clone();
+    false_clear["envelope"]["observation"]["observability"]["disposition"] =
+        json!("no_candidate_in_observable_region");
+    assert_eq!(
+        call(&mut peer, &false_clear)["error"],
+        "invalid-observability-disposition|observability-below-threshold"
+    );
+    let verified = call_ok(&mut peer, &receive);
+    assert_eq!(verified["content_digest"], env["content_digest"]);
+    assert_eq!(verified["mark"], "DEGRADED");
+    Ok(())
+}
+
+#[test]
+fn wire_uses_the_declared_modality_for_candidate_quality() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("modalities")?;
+    for (modality, nuc, expected) in [
+        (
+            "optical_rgb",
+            "not_applicable",
+            "observability-below-threshold",
+        ),
+        (
+            "thermal_lwir_normalized",
+            "unknown",
+            "nuc-state-unknown|observability-below-threshold",
+        ),
+        ("acoustic_sonar", "not_applicable", "normalized"),
+    ] {
+        let mut req = thermal_request();
+        req["platform_id"] = json!(modality);
+        let obs = &mut req["observability"];
+        obs["modality"] = json!(modality);
+        obs["pipeline_modality"] = json!(modality);
+        obs["nuc_state"] = json!(nuc);
+        obs["radiometric_basis"] = json!("not_applicable");
+        obs["disposition"] = json!("candidate_observed");
+        obs["candidate_count"] = json!(1);
+        call_ok(&mut node, &req);
+        let drain = call_ok(&mut node, &json!({"op":"drain"}));
+        let env = &drain["items"][0]["envelope"];
+        assert_eq!(env["mark"]["reason_code"], expected);
+        assert_eq!(env["observation"]["observability"], req["observability"]);
+    }
+    Ok(())
+}
+
+#[test]
+fn observability_composes_with_existing_quality_in_all_domains() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("quality")?;
+    for domain in ["air", "ground", "surface", "subsurface", "space"] {
+        let mut req = thermal_request();
+        req["platform_id"] = json!(domain);
+        req["platform_domain"] = json!(domain);
+        req["sigma_m"] = Value::Null;
+        req["observability"]["nuc_state"] = json!("in_progress");
+        assert_eq!(call_ok(&mut node, &req)["mark"], "DEGRADED");
+        let drain = call_ok(&mut node, &json!({"op":"drain"}));
+        let mark = &drain["items"][0]["envelope"]["mark"];
+        assert_eq!(
+            mark["reason_code"],
+            "field-missing:sigma|nuc-in-progress|observability-below-threshold"
+        );
+    }
+    let mut req = thermal_request();
+    let obs = &mut req["observability"];
+    obs["effective_ifov_rad"] = json!(0.001);
+    obs["disposition"] = json!("no_candidate_in_observable_region");
+    assert_eq!(call_ok(&mut node, &req)["mark"], "OK");
+    let drain = call_ok(&mut node, &json!({"op":"drain"}));
+    assert_eq!(
+        drain["items"][0]["envelope"]["mark"]["reason_code"],
+        "normalized"
+    );
+    Ok(())
+}
+
+#[test]
+fn dual_eo_and_lwir_cameras_on_stationary_platform_do_not_collide_in_replay_window()
+-> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("dual-cam")?;
+    let mut eo = thermal_request();
+    eo["platform_id"] = json!("usv-01");
+    eo["observability"]["sensor_id"] = json!("cam-eo-0");
+    eo["observability"]["modality"] = json!("optical_rgb");
+    eo["observability"]["pipeline_modality"] = json!("optical_rgb");
+    eo["observability"]["radiometric_basis"] = json!("not_applicable");
+    eo["observability"]["nuc_state"] = json!("not_applicable");
+    eo["observability"]["effective_ifov_rad"] = json!(0.001);
+    eo["observability"]["disposition"] = json!("no_candidate_in_observable_region");
+
+    let mut ir = thermal_request();
+    ir["platform_id"] = json!("usv-01");
+    ir["observability"]["sensor_id"] = json!("cam-ir-0");
+    ir["observability"]["nuc_state"] = json!("in_progress");
+
+    let eo_res = call_ok(&mut node, &eo);
+    let ir_res = call_ok(&mut node, &ir);
+    assert_eq!(eo_res["mark"], "OK");
+    assert_eq!(ir_res["mark"], "DEGRADED");
+    assert_ne!(eo_res["content_digest"], ir_res["content_digest"]);
+    // Re-ingesting the identical LWIR frame IS caught as a replay duplicate.
+    let dup = call(&mut node, &ir);
+    assert_eq!(dup["outcome"], "rejected_duplicate");
+    Ok(())
+}
+
+#[test]
+fn corridor_comparison_preserves_local_evidence_and_rejects_overclaim() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("corridor")?;
+    call_ok(&mut node, &json!({"op":"link","state":"down"}));
+    let mut req = thermal_request();
+    let obs = req["observability"].take();
+    req["spatial_diff"] = json!({
+        "region_id":"region-1","region_kind":"linear_corridor",
+        "baseline":{"baseline_id":"base","source_kind":"prior_survey","edition":"v1","sha256_hex":"07".repeat(32)},
+        "observability":obs, "observed_coverage_permille":600,
+        "shadow_or_seasonal_ambiguity":true, "baseline_staleness_suspected":true,
+        "change_candidate_count":0, "disposition":"no_change_candidate_in_fully_observed_region"
+    });
+    assert_eq!(call(&mut node, &req)["mark"], "INVALID");
+    req["spatial_diff"]["change_candidate_count"] = json!(1);
+    req["spatial_diff"]["disposition"] = json!("change_or_obstruction_candidate");
+    call_ok(&mut node, &req);
+    let feed = call_ok(&mut node, &json!({"op":"observations"}));
+    let env = &feed["items"][0]["envelope"];
+    assert_eq!(
+        env["mark"]["reason_code"],
+        "observability-below-threshold|partial-coverage-unobserved|shadow-or-seasonal-ambiguity|baseline-staleness-suspected"
+    );
+    assert!(
+        env["mark"]["provenance"]
+            .to_string()
+            .contains("spatial_diff_digest:")
+    );
+    req["priority"] = json!(0);
+    req["spatial_diff"]["region_id"] = json!("region-2");
+    call_ok(&mut node, &req);
+    call_ok(&mut node, &json!({"op":"link","state":"up"}));
+    let drain = call_ok(&mut node, &json!({"op":"drain"}));
+    // Priority only orders concurrent records. These two have a causal order.
+    assert_eq!(drain["items"][0]["priority"], 1);
+    assert_eq!(drain["items"][1]["priority"], 0);
     Ok(())
 }

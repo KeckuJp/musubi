@@ -2,7 +2,7 @@
   "schemaVersion": "musubi.sbom.source/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "inventoryDigest": "sha256:6c0164eb7012b7a92426b7e23359120b7f4a0a57c76011ec1571782da7112312",
+    "inventoryDigest": "sha256:d3f729387dea4e8602181d620c18ce80e8792341a34df3aadff9240d57cee30a",
     "inventoryFileCount": 1770,
     "inventoryCoveragePolicy": "NON_GENERATED_ALLOWLISTED_SOURCE_FILES_EXCLUDING_BOTH_SBOMS_AND_BOTH_METADATA_MANIFESTS",
     "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
@@ -20,7 +20,7 @@
   "files": [
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "sha256:3d21374c8563fe427b4f3712939f93b9a558b9ac51de291c59214bf35f367626",
+      "sha256": "sha256:5dc1c093858599335695ea23ea6a8a150425565348deebd70b1977c097056c8e",
       "bytes": 30681,
       "spdxLicenseId": "Apache-2.0"
     },
@@ -434,8 +434,8 @@
     },
     {
       "path": "crates/core/src/embodied.rs",
-      "sha256": "sha256:d3bdcdc9cfaf069472ae6f12285d9400a7611ed60e0d25069a6b653f31c61d85",
-      "bytes": 5237,
+      "sha256": "sha256:ae52f6d79c94ccdea5b6d3523f7ea052e4b9369531e612d5e951ea854661ded3",
+      "bytes": 39125,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -752,8 +752,8 @@
     },
     {
       "path": "crates/musubi-node/src/durable_store.rs",
-      "sha256": "sha256:43474582422c70cc08e68fa12009f6ec1917f480409cc77aa3be5e1d302c6f29",
-      "bytes": 16195,
+      "sha256": "sha256:6b9177e85dd0f5792c61cb78be9a627ad8e6476d58a1362b1748c0609a7bbdb1",
+      "bytes": 24520,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -764,8 +764,8 @@
     },
     {
       "path": "crates/musubi-node/src/main.rs",
-      "sha256": "sha256:5ca5311fa76aa1733041100554bb5e311fa5f4cc00b9f3cbbe55a0fd672abf64",
-      "bytes": 10466,
+      "sha256": "sha256:72ada939232edb38244d952ad87637e5f7d9237ce9e4d0d4f2dbeb1d52c93b4c",
+      "bytes": 10842,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -776,14 +776,14 @@
     },
     {
       "path": "crates/musubi-node/src/protocol.rs",
-      "sha256": "sha256:def1dce7dfafed1b2f24793cd45452cdecdb45d0de78d9423934b10c433ea64c",
-      "bytes": 21777,
+      "sha256": "sha256:845fab67502641bd5623eb15f1b4c1b95660244aa497723221bf702c2120705c",
+      "bytes": 34725,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "crates/musubi-node/tests/ddil_orthogonal_and_subsurface_json.rs",
-      "sha256": "sha256:df7c6190b2bc4f68937909b8e3a93335f40beb4e0c3cc072ee8f056ea75fd3e2",
-      "bytes": 18288,
+      "sha256": "sha256:a1666937efb01830e15de78bc375b79dfdbb5a3d14fd9d00c8da03728d222d0c",
+      "bytes": 30483,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -794,8 +794,8 @@
     },
     {
       "path": "crates/musubi-node/tests/recovery.rs",
-      "sha256": "sha256:97abb627a8a29b8ce0a6b63dd1b677529bd0454ad704cd4016d6edec4804e468",
-      "bytes": 21929,
+      "sha256": "sha256:ab4c23cfa34b2491b99b20b4dd5c7da8d27f43a13bb3ca265bf3ce26a130521f",
+      "bytes": 40047,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -1982,8 +1982,8 @@
     },
     {
       "path": "crates/types/src/lib.rs",
-      "sha256": "sha256:a55ab56cfc3edaa1d51fc4a814fe3c5d6127a50c5fe5be716dbcd2e519717045",
-      "bytes": 2628,
+      "sha256": "sha256:09108faf0c27170ee5a786ac2257f93faed5c2e913ae4dfddf9d4d2cdaaf429d",
+      "bytes": 7303,
       "spdxLicenseId": "Apache-2.0"
     },
     {
