@@ -1,15 +1,15 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "c7462f884bf3c318b2112b65d32fca01540f59e3",
-  "payloadGitTreeOid": "3c5de371378108f496137c77eb86c4652d949ffb",
-  "payloadTreeDigest": "sha256:ebc5bb83ae45fac5fd6eb152f55ee3c0d2ec28ead4ee4fca5ad8af1e144ea722",
+  "payloadCommit": "51421c00b1ff5cbc3444797f0235885486ade9de",
+  "payloadGitTreeOid": "35fa9bf34ae28e334c5050e2e12919871e82c0d3",
+  "payloadTreeDigest": "sha256:d182264d1c7148b14c6012fba305aed6f6cd0ee46e47b2ff628cbb759ecdd89c",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
   "fileCount": 1772,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
-      "contentDigest": "sha256:3d21374c8563fe427b4f3712939f93b9a558b9ac51de291c59214bf35f367626",
+      "contentDigest": "sha256:5dc1c093858599335695ea23ea6a8a150425565348deebd70b1977c097056c8e",
       "mode": "100644"
     },
     {
@@ -354,7 +354,7 @@
     },
     {
       "path": "crates/core/src/embodied.rs",
-      "contentDigest": "sha256:d3bdcdc9cfaf069472ae6f12285d9400a7611ed60e0d25069a6b653f31c61d85",
+      "contentDigest": "sha256:ae52f6d79c94ccdea5b6d3523f7ea052e4b9369531e612d5e951ea854661ded3",
       "mode": "100644"
     },
     {
@@ -619,7 +619,7 @@
     },
     {
       "path": "crates/musubi-node/src/durable_store.rs",
-      "contentDigest": "sha256:43474582422c70cc08e68fa12009f6ec1917f480409cc77aa3be5e1d302c6f29",
+      "contentDigest": "sha256:6b9177e85dd0f5792c61cb78be9a627ad8e6476d58a1362b1748c0609a7bbdb1",
       "mode": "100644"
     },
     {
@@ -629,7 +629,7 @@
     },
     {
       "path": "crates/musubi-node/src/main.rs",
-      "contentDigest": "sha256:5ca5311fa76aa1733041100554bb5e311fa5f4cc00b9f3cbbe55a0fd672abf64",
+      "contentDigest": "sha256:72ada939232edb38244d952ad87637e5f7d9237ce9e4d0d4f2dbeb1d52c93b4c",
       "mode": "100644"
     },
     {
@@ -639,12 +639,12 @@
     },
     {
       "path": "crates/musubi-node/src/protocol.rs",
-      "contentDigest": "sha256:def1dce7dfafed1b2f24793cd45452cdecdb45d0de78d9423934b10c433ea64c",
+      "contentDigest": "sha256:845fab67502641bd5623eb15f1b4c1b95660244aa497723221bf702c2120705c",
       "mode": "100644"
     },
     {
       "path": "crates/musubi-node/tests/ddil_orthogonal_and_subsurface_json.rs",
-      "contentDigest": "sha256:df7c6190b2bc4f68937909b8e3a93335f40beb4e0c3cc072ee8f056ea75fd3e2",
+      "contentDigest": "sha256:a1666937efb01830e15de78bc375b79dfdbb5a3d14fd9d00c8da03728d222d0c",
       "mode": "100644"
     },
     {
@@ -654,7 +654,7 @@
     },
     {
       "path": "crates/musubi-node/tests/recovery.rs",
-      "contentDigest": "sha256:97abb627a8a29b8ce0a6b63dd1b677529bd0454ad704cd4016d6edec4804e468",
+      "contentDigest": "sha256:ab4c23cfa34b2491b99b20b4dd5c7da8d27f43a13bb3ca265bf3ce26a130521f",
       "mode": "100644"
     },
     {
@@ -1644,7 +1644,7 @@
     },
     {
       "path": "crates/types/src/lib.rs",
-      "contentDigest": "sha256:a55ab56cfc3edaa1d51fc4a814fe3c5d6127a50c5fe5be716dbcd2e519717045",
+      "contentDigest": "sha256:09108faf0c27170ee5a786ac2257f93faed5c2e913ae4dfddf9d4d2cdaaf429d",
       "mode": "100644"
     },
     {
@@ -6254,7 +6254,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:ec32ed6bbdd189a0364d64eef8748e8eebb2624b47f531c796db9ca9e79948ff",
+      "contentDigest": "sha256:4ab95c706d57234d3dea5a5ac8cace37ced3b4120be636eef4bb3f6fa3d55056",
       "mode": "100644"
     },
     {

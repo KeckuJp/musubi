@@ -151,11 +151,20 @@ fn write_response(stream: impl Write, response: &serde_json::Value) -> io::Resul
     output.flush()
 }
 
-fn socket_listener(path: &Path) -> io::Result<(File, UnixListener)> {
+struct SocketLock(File);
+
+impl Drop for SocketLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
+fn socket_listener(path: &Path) -> io::Result<(SocketLock, UnixListener)> {
     let mut lock = path.as_os_str().to_owned();
     lock.push(".lock");
     let lock = OpenOptions::new().create(true).append(true).open(lock)?;
     lock.try_lock().map_err(io::Error::other)?;
+    let lock = SocketLock(lock);
     if let Ok(meta) = fs::symlink_metadata(path) {
         if !meta.file_type().is_socket() {
             return Err(io::Error::other("socket path occupied"));
@@ -204,13 +213,19 @@ fn main() -> io::Result<()> {
     macro_rules! accept {
         ($listener:expr) => {
             for conn in $listener.incoming() {
-                let conn = conn?;
-                conn.set_read_timeout(timeout)?;
-                conn.set_write_timeout(timeout)?;
+                let Ok(conn) = conn else {
+                    thread::sleep(Duration::from_millis(20));
+                    continue;
+                };
+                if conn.set_read_timeout(timeout).is_err()
+                    || conn.set_write_timeout(timeout).is_err()
+                {
+                    continue;
+                }
                 let state = Arc::clone(&state);
-                thread::Builder::new().spawn(move || {
+                let _ = thread::Builder::new().spawn(move || {
                     let _ = serve(conn, &state);
-                })?;
+                });
             }
         };
     }
