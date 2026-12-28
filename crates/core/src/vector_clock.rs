@@ -1,12 +1,12 @@
-//! VectorClock — per-source 論理カウンタによる部分順序（partial-order）。
+//! `VectorClock` — per-source 論理カウンタによる部分順序（partial-order）。
 //!
-//! 因果は partial-order として保持し、並行で並べられない事象には ORDER_UNKNOWN を MARK する。
+//! 因果は partial-order として保持し、並行で並べられない事象には `ORDER_UNKNOWN` を MARK する。
 //! その決定論的な基盤がこのモジュールである（収束と可用性そのものは CRDT 側の責務）。
 //!
 //! **net/io 不要・in-memory・決定論**。`BTreeMap` を使うことで挿入順に依存しない決定論的な
-//! 比較・反復を保証する（`HashMap` は SipHash のランダム seed で挿入順が実行ごとに変わりうる）。
+//! 比較・反復を保証する（`HashMap` は `SipHash` のランダム seed で挿入順が実行ごとに変わりうる）。
 //!
-//! honest scope（over-claim 禁止）: VectorClock は **Byzantine 耐性を持たない**。
+//! honest scope（over-claim 禁止）: `VectorClock` は **Byzantine 耐性を持たない**。
 //! 同一 source が矛盾する clock を意図的に発信する equivocation・compromised node からの偽注入は
 //! 本機構の範囲外であり、暗号 identity＋per-source 鍵が担う領域である。
 //! ここが扱うのは **自然な並行/損失**（自然な切断・reorder・duplicate）の因果整理のみ。
@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct VectorClock(pub BTreeMap<String, u64>);
 
-/// 因果関係の分類（Lamport clock では区別できない `Concurrent` が ORDER_UNKNOWN の核心）。
+/// 因果関係の分類（Lamport clock では区別できない `Concurrent` が `ORDER_UNKNOWN` の核心）。
 ///
 /// Lamport 1978（happens-before の定義）＋ Mattern 1988（Concurrent 分類の起源）に基づく。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub enum CausalRelation {
 impl VectorClock {
     /// 空クロック（新規 source 登録前）。
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self(BTreeMap::new())
     }
 
@@ -69,7 +69,7 @@ impl VectorClock {
     /// 受信した他 clock とのマージ（各成分の max）。
     ///
     /// 受信側がイベントを処理する前に呼ぶ（Lamport/vector clock の標準手順）。
-    pub fn merge(&mut self, other: &VectorClock) {
+    pub fn merge(&mut self, other: &Self) {
         for (k, &v) in &other.0 {
             let e = self.0.entry(k.clone()).or_insert(0);
             if v > *e {
@@ -82,21 +82,21 @@ impl VectorClock {
     ///
     /// 両 clock の全 key を合算し、各成分を比較する。未登録成分は 0 とみなす。
     #[must_use]
-    pub fn relation(&self, other: &VectorClock) -> CausalRelation {
+    pub fn relation(&self, other: &Self) -> CausalRelation {
         let keys: BTreeSet<&String> = self.0.keys().chain(other.0.keys()).collect();
-        let mut self_lt = false; // self に other より小さい成分がある
-        let mut self_gt = false; // self に other より大きい成分がある
+        let mut has_earlier = false; // self に other より小さい成分がある
+        let mut has_later = false; // self に other より大きい成分がある
         for k in keys {
             let a = self.0.get(k).copied().unwrap_or(0);
             let b = other.0.get(k).copied().unwrap_or(0);
             if a < b {
-                self_lt = true;
+                has_earlier = true;
             }
             if a > b {
-                self_gt = true;
+                has_later = true;
             }
         }
-        match (self_lt, self_gt) {
+        match (has_earlier, has_later) {
             (false, false) => CausalRelation::Equal,
             (true, false) => CausalRelation::HappensBefore,
             (false, true) => CausalRelation::HappensAfter,
@@ -104,16 +104,16 @@ impl VectorClock {
         }
     }
 
-    /// `other` と並行（`Concurrent`）か。ORDER_UNKNOWN 判定の述語。
+    /// `other` と並行（`Concurrent`）か。`ORDER_UNKNOWN` 判定の述語。
     #[must_use]
-    pub fn is_concurrent_with(&self, other: &VectorClock) -> bool {
+    pub fn is_concurrent_with(&self, other: &Self) -> bool {
         matches!(self.relation(other), CausalRelation::Concurrent)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    //! VectorClock の因果分類（HappensBefore/After/Equal/Concurrent）の決定論検証。
+    //! `VectorClock` の因果分類（HappensBefore/After/Equal/Concurrent）の決定論検証。
     //! Concurrent（Lamport では区別不能な並行）を正確に検出できることがこの機構の要求である。
 
     use super::{CausalRelation, VectorClock};
@@ -216,13 +216,13 @@ mod tests {
             for b in &samples {
                 let ab = a.relation(b);
                 let ba = b.relation(a);
-                let consistent = match (ab, ba) {
+                let consistent = matches!(
+                    (ab, ba),
                     (CausalRelation::HappensBefore, CausalRelation::HappensAfter)
-                    | (CausalRelation::HappensAfter, CausalRelation::HappensBefore)
-                    | (CausalRelation::Equal, CausalRelation::Equal)
-                    | (CausalRelation::Concurrent, CausalRelation::Concurrent) => true,
-                    _ => false,
-                };
+                        | (CausalRelation::HappensAfter, CausalRelation::HappensBefore)
+                        | (CausalRelation::Equal, CausalRelation::Equal)
+                        | (CausalRelation::Concurrent, CausalRelation::Concurrent)
+                );
                 assert!(consistent, "asymmetric: {ab:?} vs {ba:?}");
             }
         }

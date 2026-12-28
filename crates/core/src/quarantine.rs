@@ -24,14 +24,14 @@
 //!   異なるスクリプト間の同形異義（homoglyph）検出は対象外（外部 crate 承認が要る後続 increment）。
 //! - **JSON nesting チェックは構造健全性（stack-overflow 耐性）の pre-parse 走査であって、
 //!   JSON Schema バリデーションではない**。値の意味・型は一切見ない。
-//! - **payload size cap は DoS 耐性の広い網であって、プロトコル固有の意味検証を置き換えない**
-//!   （各アダプタの固有チェック＝gnss_fix/範囲値/msgid 等はこのモジュールの外）。
+//! - **payload size cap は `DoS` 耐性の広い網であって、プロトコル固有の意味検証を置き換えない**
+//!   （各アダプタの固有チェック＝`gnss_fix`/範囲値/msgid 等はこのモジュールの外）。
 //! - **フレーム境界の ambiguity 検査**（[`QuarantineReject::FrameLengthMismatch`]）はプリミティブ
 //!   のみを提供する。実際の期待バイト長の計算はプロトコル固有（呼び出し側＝各アダプタ）が担う。
 
 use std::fmt;
 
-/// 全 quarantine 拒否が共有する provenance/reason_code 語彙。
+/// 全 quarantine 拒否が共有する `provenance/reason_code` 語彙。
 ///
 /// 全アダプタが**同じ token** を使うことで quarantine 境界の存在がコードと provenance の
 /// 双方から可視になる（アダプタごとに別語彙を発明しない）。
@@ -48,7 +48,7 @@ pub enum QuarantineReject {
     },
     /// JSON の pre-parse 構造走査でネスト深度が上限を超える（stack-overflow 耐性）。
     JsonNestingExceeded { max_depth: usize },
-    /// 単一フレーム観測で、構造宣言（例: MAVLink2 ヘッダの `len`）から求まる期待バイト長と
+    /// 単一フレーム観測で、構造宣言（例: `MAVLink2` ヘッダの `len`）から求まる期待バイト長と
     /// 実際に受領したバイト長が一致しない＝フレーム境界が曖昧（reject-on-ambiguity）。
     FrameLengthMismatch {
         expected_bytes: usize,
@@ -100,7 +100,10 @@ impl fmt::Display for QuarantineReject {
 ///
 /// # Errors
 /// `payload.len() > max_bytes` のとき [`QuarantineReject::PayloadOversize`]。
-pub fn quarantine_payload_size(payload: &[u8], max_bytes: usize) -> Result<(), QuarantineReject> {
+pub const fn quarantine_payload_size(
+    payload: &[u8],
+    max_bytes: usize,
+) -> Result<(), QuarantineReject> {
     if payload.len() > max_bytes {
         Err(QuarantineReject::PayloadOversize {
             max_bytes,
@@ -207,6 +210,10 @@ pub fn quarantine_str_field(
 
 #[cfg(test)]
 mod tests {
+    #![expect(
+        clippy::expect_used,
+        reason = "Fixture assertions fail the test with context"
+    )]
     //! quarantine harness の決定論的な受理/拒否境界の oracle。
 
     use super::{

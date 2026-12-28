@@ -1,14 +1,14 @@
-//! DdilProfile — DDIL 接続プロファイル → store-and-forward 挙動 ＋ MARK 写像。
+//! `DdilProfile` — DDIL 接続プロファイル → store-and-forward 挙動 ＋ MARK 写像。
 //!
 //! 断続・遅延・低帯域の接続状態を扱う **決定論テーブル**。各プロファイルを [`LinkState`] と
-//! ORDER_UNKNOWN ポリシー・推奨 MARK へ一意に写す。
+//! `ORDER_UNKNOWN` ポリシー・推奨 MARK へ一意に写す。
 //!
 //! 受入意味論:
 //!
 //! | プロファイル | 状態 | store-and-forward | MARK |
 //! |---|---|---|---|
 //! | NOMINAL | 常時接続・低遅延 | 即時転送 | OK/DEGRADED（品質由来） |
-//! | DEGRADED | 帯域制限・高遅延 | 滞留キューで順次転送 | DEGRADED（遅延由来 reason_code） |
+//! | DEGRADED | 帯域制限・高遅延 | 滞留キューで順次転送 | DEGRADED（遅延由来 `reason_code`） |
 //! | DENIED | 全断 | キュー滞留（no-silent-drop）・復旧まで保持 | DEGRADED（回線断キュー品質） |
 //! | INTERMITTENT | 断続接続 | 窓内にキューし窓が開いたら flush | DEGRADED |
 //! | LIMITED | 低帯域・部分的 | 差分同期（delta-state CRDT）で最小転送 | DEGRADED |
@@ -32,11 +32,11 @@ pub enum DdilProfile {
     Denied,
     /// 断続的接続（短時間 Up が散発）。Up 窓に drain・Down 窓は Denied 扱い。
     Intermittent,
-    /// 帯域極度制限（衛星 LoRa 相当）。差分同期で最小転送。
+    /// 帯域極度制限（衛星 `LoRa` 相当）。差分同期で最小転送。
     Limited,
 }
 
-/// ORDER_UNKNOWN を付与するタイミングの方針。
+/// `ORDER_UNKNOWN` を付与するタイミングの方針。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderUnknownPolicy {
     /// Nominal では付与しない（通常フロー＝順序は保てる）。
@@ -48,16 +48,16 @@ pub enum OrderUnknownPolicy {
     OnDrainAllBuffered,
 }
 
-/// DDIL プロファイルから [`LinkState`]・ORDER_UNKNOWN ポリシー・推奨 MARK への写像。
+/// DDIL プロファイルから [`LinkState`]・`ORDER_UNKNOWN` ポリシー・推奨 MARK への写像。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DdilBehavior {
     /// 現在の link state（store-and-forward のゲート）。
     pub link_state: LinkState,
-    /// この状態での ORDER_UNKNOWN 付与ポリシー。
+    /// この状態での `ORDER_UNKNOWN` 付与ポリシー。
     pub order_unknown_policy: OrderUnknownPolicy,
     /// MARK への推奨変更（`None` = 現行 MARK＝`derive_mark` の結果のまま）。
     pub mark_effect: Option<MarkStatus>,
-    /// `mark_effect` を出すときの reason_code 含意（`mark_effect=None` のときは空 `&str`）。
+    /// `mark_effect` を出すときの `reason_code` 含意（`mark_effect=None` のときは空 `&str`）。
     pub mark_reason: &'static str,
 }
 
@@ -65,13 +65,13 @@ pub struct DdilBehavior {
 ///
 /// 写像根拠:
 /// - `Denied` = `Down` + `OnDrainConcurrentOnly`: 回線断後の drain では、断絶前後でも同一ノードの
-///   逐次カウントは `HappensBefore` で確定するため、因果不明（`Concurrent`）なものだけ ORDER_UNKNOWN。
+///   逐次カウントは `HappensBefore` で確定するため、因果不明（`Concurrent`）なものだけ `ORDER_UNKNOWN`。
 /// - `Intermittent` = `Down`(基底) + `OnDrainAllBuffered`: Up 窓が短いと前後の窓の buffered を
-///   まとめて drain するとき境界前後の全件で vector clock 継続性が失われる → 全件 ORDER_UNKNOWN。
+///   まとめて drain するとき境界前後の全件で vector clock 継続性が失われる → 全件 `ORDER_UNKNOWN`。
 /// - `Degraded`/`Limited` = `Up` + `DEGRADED` 推奨: 接続は継続するが品質低下を `"link-degraded"`/
-///   `"link-limited"` の reason_code で MARK に追記推奨（順序は `Up` のまま保てる）。
+///   `"link-limited"` の `reason_code` で MARK に追記推奨（順序は `Up` のまま保てる）。
 #[must_use]
-pub fn ddil_behavior(profile: DdilProfile) -> DdilBehavior {
+pub const fn ddil_behavior(profile: DdilProfile) -> DdilBehavior {
     match profile {
         DdilProfile::Nominal => DdilBehavior {
             link_state: LinkState::Up,
@@ -107,7 +107,7 @@ pub fn ddil_behavior(profile: DdilProfile) -> DdilBehavior {
 }
 
 /// drain 後の 1 件について、プロファイルのポリシーと per-item の並行フラグから
-/// **ORDER_UNKNOWN を最終的に発火させるか**を決める（決定論）。
+/// **`ORDER_UNKNOWN` を最終的に発火させるか**を決める（決定論）。
 ///
 /// - [`OrderUnknownPolicy::Never`] → 常に `false`。
 /// - [`OrderUnknownPolicy::OnDrainConcurrentOnly`] → `item_concurrent` のとき `true`
@@ -119,7 +119,7 @@ pub fn ddil_behavior(profile: DdilProfile) -> DdilBehavior {
 /// 唯一の発火元がこの判定である。呼び出し側（fan-out 層）が `true` の item を MARK レジャへ
 /// `OrderUnknown` で計上する（envelope 本体は不変・no-silent-drop）。
 #[must_use]
-pub fn order_unknown_fires(policy: OrderUnknownPolicy, item_concurrent: bool) -> bool {
+pub const fn order_unknown_fires(policy: OrderUnknownPolicy, item_concurrent: bool) -> bool {
     match policy {
         OrderUnknownPolicy::Never => false,
         OrderUnknownPolicy::OnDrainConcurrentOnly => item_concurrent,
@@ -185,7 +185,7 @@ pub fn apply_ddil_profile_to_mark(mark: &mut Mark, profile: DdilProfile) {
 
 #[cfg(test)]
 mod tests {
-    //! DDIL プロファイル 5 値 → LinkState/ORDER_UNKNOWN ポリシー/MARK の一意写像、
+    //! DDIL プロファイル 5 値 → `LinkState/ORDER_UNKNOWN` ポリシー/MARK の一意写像、
     //! および profile→MARK 反映の決定論検証。
 
     use super::{DdilProfile, OrderUnknownPolicy, ddil_behavior, order_unknown_fires};

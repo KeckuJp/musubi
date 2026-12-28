@@ -2,9 +2,11 @@
 #![forbid(unsafe_code)]
 
 use musubi_types::{
-    AnchoredInstant, CausalOrdering, ClockSyncStatus, EmbodiedObservation as Observation, Mark,
-    MarkStatus, NucState, ObservabilityAssessment, ObservabilityDisposition, RadiometricBasis,
-    SensorModality, SpaceAndEmbodiedClockBasis, SpatialDiffAssessment, SpatialDiffDisposition,
+    AnchoredInstant, CausalOrdering, ClockSyncStatus, EmbodiedObservation as Observation,
+    GeoidModelKind, KeyframeEvictionRecord, Mark, MarkStatus, NodeRoleKind, NucState,
+    ObservabilityAssessment, ObservabilityDisposition, PlatformDomain, RadiometricBasis,
+    ResolvedMslMeshLayer, SensorModality, SpaceAndEmbodiedClockBasis, SpatialDiffAssessment,
+    SpatialDiffDisposition, SpatialKeyframeRecord, VerticalPositionContext, VerticalReferenceDatum,
 };
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
@@ -374,18 +376,18 @@ fn physical_observability(
     MarkStatus::Degraded
 }
 
+fn put_string(bytes: &mut Vec<u8>, text: &str) {
+    bytes.extend((text.len() as u64).to_be_bytes());
+    bytes.extend(text.as_bytes());
+}
+
 /// Declaration order, big-endian integers, UTF-8 with u64 byte lengths,
 /// one-byte tags for options, enums and flags, then the derived reason string.
 #[must_use]
 pub fn observability_canonical_bytes(a: &ObservabilityAssessment) -> Vec<u8> {
-    fn string(bytes: &mut Vec<u8>, text: &str) {
-        bytes.extend((text.len() as u64).to_be_bytes());
-        bytes.extend(text.as_bytes());
-    }
-
     let mut b = b"musubi.observability/1\0".to_vec();
-    string(&mut b, &a.subject_id);
-    string(&mut b, &a.sensor_id);
+    put_string(&mut b, &a.subject_id);
+    put_string(&mut b, &a.sensor_id);
     b.extend([
         a.modality as u8,
         a.pipeline_modality as u8,
@@ -401,7 +403,7 @@ pub fn observability_canonical_bytes(a: &ObservabilityAssessment) -> Vec<u8> {
     for id in [&a.calibration_id, &a.threshold_calibration_id] {
         b.push(u8::from(id.is_some()));
         if let Some(s) = id {
-            string(&mut b, s);
+            put_string(&mut b, s);
         }
     }
     for value in [
@@ -425,7 +427,7 @@ pub fn observability_canonical_bytes(a: &ObservabilityAssessment) -> Vec<u8> {
     ]);
     b.extend(a.candidate_count.to_be_bytes());
     b.push(a.disposition as u8);
-    string(&mut b, &observability_mark(a).reason_code);
+    put_string(&mut b, &observability_mark(a).reason_code);
     b
 }
 
@@ -523,6 +525,325 @@ pub fn spatial_diff_content_digest(d: &SpatialDiffAssessment) -> [u8; 32] {
     Sha256::digest(spatial_diff_canonical_bytes(d)).into()
 }
 
+/// Validate capture metadata independently of artifact arrival.
+#[must_use]
+pub fn spatial_keyframe_mark(k: &SpatialKeyframeRecord) -> Mark {
+    let mark = |status, code: &str| Mark {
+        status,
+        reason_code: code.into(),
+        provenance: vec!["spatial-keyframe-v1".into()],
+    };
+    let sigmas = [k.pos_sigma_m, k.alt_sigma_m, k.att_sigma_deg];
+    let valid_pose = |roll: f64, pitch: f64, yaw: f64| {
+        roll.abs() <= 180.0 && pitch.abs() <= 90.0 && yaw.abs() <= 360.0
+    };
+    if [&k.keyframe_id, &k.subject_id, &k.sensor_id]
+        .into_iter()
+        .any(|id| id.trim().is_empty())
+        || k.handling_profile_id
+            .as_ref()
+            .is_some_and(|id| id.trim().is_empty())
+        || !(-90.0..=90.0).contains(&k.lat_deg)
+        || !(-180.0..=180.0).contains(&k.lon_deg)
+        || k.alt_m.is_some_and(|v| !v.is_finite())
+        || !valid_pose(k.roll_deg, k.pitch_deg, k.yaw_deg)
+        || !valid_pose(k.mount_roll_deg, k.mount_pitch_deg, k.mount_yaw_deg)
+        || ![k.hfov_deg, k.vfov_deg]
+            .into_iter()
+            .all(|v| v > 0.0 && v < 180.0)
+        || sigmas
+            .into_iter()
+            .flatten()
+            .any(|v| !v.is_finite() || v < 0.0)
+        || k.artifact_length_bytes == 0
+        || k.captured_utc_ms.is_some_and(|t| t < 0)
+        || (k.clock_synced && (k.captured_utc_ms.is_none() || k.clock_max_error_ms.is_none()))
+    {
+        return mark(MarkStatus::Invalid, "invalid-spatial-keyframe-context");
+    }
+    let mut reasons = Vec::new();
+    if !k.clock_synced {
+        reasons.push("clock-unanchored");
+    }
+    if k.alt_m.is_some() && k.vertical_datum == VerticalReferenceDatum::Unspecified {
+        reasons.push("vertical-datum-unspecified");
+    }
+    if sigmas.contains(&None) {
+        reasons.push("keyframe-uncertainty-incomplete");
+    }
+    if reasons.is_empty() {
+        mark(MarkStatus::Ok, "spatial-keyframe-verified")
+    } else {
+        mark(MarkStatus::Degraded, &reasons.join("|"))
+    }
+}
+
+fn put_optional_word(bytes: &mut Vec<u8>, word: Option<[u8; 8]>) {
+    bytes.push(u8::from(word.is_some()));
+    if let Some(value) = word {
+        bytes.extend(value);
+    }
+}
+
+/// An installation domain must be explicit, even for a reference station.
+#[must_use]
+pub fn node_role_matches_domain(role: NodeRoleKind, domain: PlatformDomain) -> bool {
+    use NodeRoleKind::{
+        GroundFixedRadio, GroundMobileRadio, ReferenceStation, SmallUav, Spacecraft,
+        StratosphericHaps, SubsurfaceVehicle, SurfaceVessel, TetheredUav,
+    };
+    match role {
+        SmallUav | TetheredUav | StratosphericHaps => domain == PlatformDomain::Air,
+        GroundFixedRadio | GroundMobileRadio => domain == PlatformDomain::Ground,
+        SurfaceVessel => domain == PlatformDomain::Surface,
+        SubsurfaceVehicle => domain == PlatformDomain::Subsurface,
+        Spacecraft => domain == PlatformDomain::Space,
+        ReferenceStation => domain != PlatformDomain::Unknown,
+    }
+}
+
+#[must_use]
+pub fn vertical_position_mark(
+    domain: PlatformDomain,
+    alt_m: Option<f64>,
+    ctx: &VerticalPositionContext,
+) -> Mark {
+    resolve_msl_mesh_layer(domain, alt_m, ctx).0
+}
+
+/// Preserve the raw coordinate. Only direct MSL or a documented ellipsoid
+/// conversion can supply an MSL height, and the mesh has no implicit origin.
+#[must_use]
+pub fn resolve_msl_mesh_layer(
+    domain: PlatformDomain,
+    alt_m: Option<f64>,
+    ctx: &VerticalPositionContext,
+) -> (Mark, Option<ResolvedMslMeshLayer>) {
+    let mark = |status, code: &str| Mark {
+        status,
+        reason_code: code.into(),
+        provenance: vec!["vertical-position-v1".into()],
+    };
+    let invalid = || {
+        (
+            mark(MarkStatus::Invalid, "invalid-vertical-position-context"),
+            None,
+        )
+    };
+    let degraded = |code| (mark(MarkStatus::Degraded, code), None);
+    let verified = || mark(MarkStatus::Ok, "vertical-position-verified");
+    if !node_role_matches_domain(ctx.node_role, domain) {
+        return (mark(MarkStatus::Invalid, "node-role-domain-mismatch"), None);
+    }
+    if ctx.horizontal_crs.trim().is_empty()
+        || ctx.horizontal_crs.contains([';', '|'])
+        || ctx.horizontal_crs.chars().any(char::is_control)
+        || alt_m.is_some_and(|v| !v.is_finite())
+        || ctx.geoid_separation_m.is_some_and(|v| !v.is_finite())
+        || ctx
+            .mesh_layer_step_m
+            .is_some_and(|v| !v.is_finite() || v <= 0.0)
+        || ctx.mesh_base_msl_m.is_some_and(|v| !v.is_finite())
+    {
+        return invalid();
+    }
+    let Some(alt) = alt_m else {
+        return degraded("field-missing:alt");
+    };
+    let (msl_alt_m, provenance) = match ctx.vertical_datum {
+        VerticalReferenceDatum::Unspecified => return degraded("vertical-datum-unspecified"),
+        VerticalReferenceDatum::MslGeoid => (alt, "direct-msl"),
+        VerticalReferenceDatum::Wgs84EllipsoidHae => {
+            let Some(n) = ctx
+                .geoid_separation_m
+                .filter(|_| ctx.geoid_model != GeoidModelKind::Unspecified)
+            else {
+                return degraded("geoid-separation-missing");
+            };
+            (alt - n, "converted-hae-to-msl")
+        }
+        VerticalReferenceDatum::AglGround
+        | VerticalReferenceDatum::RelativeHome
+        | VerticalReferenceDatum::DepthBelowSurface
+        | VerticalReferenceDatum::PressureStandard => {
+            return if ctx.mesh_layer_step_m.is_some() {
+                degraded("msl-conversion-reference-missing")
+            } else {
+                (verified(), None)
+            };
+        }
+    };
+    if !msl_alt_m.is_finite() {
+        return invalid();
+    }
+    let layer_index = if let (Some(step), Some(base)) = (ctx.mesh_layer_step_m, ctx.mesh_base_msl_m)
+    {
+        // The upper bound is exclusive. A saturating cast would invent a layer.
+        const LIMIT: f64 = 9_223_372_036_854_775_808.0;
+        let layer = ((msl_alt_m - base) / step).floor();
+        if !(-LIMIT..LIMIT).contains(&layer) {
+            return invalid();
+        }
+        #[allow(clippy::cast_possible_truncation)]
+        Some(layer as i64)
+    } else {
+        None
+    };
+    (
+        verified(),
+        Some(ResolvedMslMeshLayer {
+            msl_alt_m,
+            layer_index,
+            conversion_provenance: provenance.into(),
+        }),
+    )
+}
+
+/// Seal the platform domain tag, optional raw altitude, context in declaration
+/// order, derived MARK and optional MSL result independently of legacy COM bytes.
+#[must_use]
+pub fn vertical_position_canonical_bytes(
+    domain: PlatformDomain,
+    alt_m: Option<f64>,
+    ctx: &VerticalPositionContext,
+) -> Vec<u8> {
+    let mut b = b"musubi.vertical-position/1\0".to_vec();
+    crate::push_platform_domain(&mut b, domain);
+    put_optional_word(&mut b, alt_m.map(f64::to_be_bytes));
+    b.extend([
+        ctx.node_role as u8,
+        ctx.vertical_datum as u8,
+        ctx.geoid_model as u8,
+    ]);
+    put_optional_word(&mut b, ctx.geoid_separation_m.map(f64::to_be_bytes));
+    put_string(&mut b, &ctx.horizontal_crs);
+    put_optional_word(&mut b, ctx.mesh_layer_step_m.map(f64::to_be_bytes));
+    put_optional_word(&mut b, ctx.mesh_base_msl_m.map(f64::to_be_bytes));
+    let (mark, resolved) = resolve_msl_mesh_layer(domain, alt_m, ctx);
+    b.push(crate::mark_status_tag(mark.status));
+    put_string(&mut b, &mark.reason_code);
+    b.push(u8::from(resolved.is_some()));
+    if let Some(layer) = resolved {
+        b.extend(layer.msl_alt_m.to_be_bytes());
+        put_optional_word(&mut b, layer.layer_index.map(i64::to_be_bytes));
+        put_string(&mut b, &layer.conversion_provenance);
+    }
+    b
+}
+
+#[must_use]
+pub fn vertical_position_content_digest(
+    domain: PlatformDomain,
+    alt_m: Option<f64>,
+    ctx: &VerticalPositionContext,
+) -> [u8; 32] {
+    Sha256::digest(vertical_position_canonical_bytes(domain, alt_m, ctx)).into()
+}
+
+/// Declaration order with big-endian words, exact float bits, length-prefixed
+/// strings, one-byte flags, option and enum tags, then the derived reason.
+#[must_use]
+pub fn spatial_keyframe_canonical_bytes(k: &SpatialKeyframeRecord) -> Vec<u8> {
+    let mut b = b"musubi.spatial-keyframe/1\0".to_vec();
+    for id in [&k.keyframe_id, &k.subject_id, &k.sensor_id] {
+        put_string(&mut b, id);
+    }
+    b.push(k.modality as u8);
+    b.extend(k.sof_monotonic_ns.to_be_bytes());
+    put_optional_word(&mut b, k.captured_utc_ms.map(i64::to_be_bytes));
+    b.push(u8::from(k.clock_synced));
+    put_optional_word(&mut b, k.clock_max_error_ms.map(u64::to_be_bytes));
+    b.extend(k.lat_deg.to_bits().to_be_bytes());
+    b.extend(k.lon_deg.to_bits().to_be_bytes());
+    put_optional_word(&mut b, k.alt_m.map(f64::to_be_bytes));
+    b.push(k.vertical_datum as u8);
+    for v in [
+        k.roll_deg,
+        k.pitch_deg,
+        k.yaw_deg,
+        k.mount_roll_deg,
+        k.mount_pitch_deg,
+        k.mount_yaw_deg,
+        k.hfov_deg,
+        k.vfov_deg,
+    ] {
+        b.extend(v.to_bits().to_be_bytes());
+    }
+    for sigma in [k.pos_sigma_m, k.alt_sigma_m, k.att_sigma_deg] {
+        put_optional_word(&mut b, sigma.map(f64::to_be_bytes));
+    }
+    b.extend(k.artifact_sha256);
+    b.extend(k.artifact_length_bytes.to_be_bytes());
+    b.push(u8::from(k.handling_profile_id.is_some()));
+    if let Some(id) = &k.handling_profile_id {
+        put_string(&mut b, id);
+    }
+    put_string(&mut b, &spatial_keyframe_mark(k).reason_code);
+    b
+}
+
+#[must_use]
+pub fn spatial_keyframe_content_digest(k: &SpatialKeyframeRecord) -> [u8; 32] {
+    Sha256::digest(spatial_keyframe_canonical_bytes(k)).into()
+}
+
+/// Even a well-formed eviction reports a loss of evidence.
+#[must_use]
+pub fn keyframe_eviction_mark(e: &KeyframeEvictionRecord) -> Mark {
+    let mut seen = std::collections::BTreeSet::new();
+    let invalid = [&e.spool_id, &e.subject_id, &e.sensor_id]
+        .into_iter()
+        .any(|id| id.trim().is_empty())
+        || e.evicted_count == 0
+        || (!e.evicted_ids.is_empty() && e.evicted_ids.len() as u64 != e.evicted_count)
+        || e.evicted_ids
+            .iter()
+            .any(|id| id.trim().is_empty() || !seen.insert(id))
+        || e.freed_bytes == 0
+        || e.window_end_monotonic_ns < e.window_start_monotonic_ns
+        || e.window_start_utc_ms.is_some_and(|t| t < 0)
+        || e.window_end_utc_ms.is_some_and(|t| t < 0)
+        || e.window_start_utc_ms
+            .zip(e.window_end_utc_ms)
+            .is_some_and(|(start, end)| end < start);
+    let (status, reason) = if invalid {
+        (MarkStatus::Invalid, "invalid-keyframe-eviction-context")
+    } else {
+        (MarkStatus::Degraded, "keyframe-p3-evicted")
+    };
+    Mark {
+        status,
+        reason_code: reason.into(),
+        provenance: vec!["keyframe-eviction-v1".into()],
+    }
+}
+
+#[must_use]
+pub fn keyframe_eviction_canonical_bytes(e: &KeyframeEvictionRecord) -> Vec<u8> {
+    let mut b = b"musubi.keyframe-eviction/1\0".to_vec();
+    for id in [&e.spool_id, &e.subject_id, &e.sensor_id] {
+        put_string(&mut b, id);
+    }
+    b.extend((e.evicted_ids.len() as u64).to_be_bytes());
+    for id in &e.evicted_ids {
+        put_string(&mut b, id);
+    }
+    b.extend(e.evicted_count.to_be_bytes());
+    b.extend(e.window_start_monotonic_ns.to_be_bytes());
+    b.extend(e.window_end_monotonic_ns.to_be_bytes());
+    put_optional_word(&mut b, e.window_start_utc_ms.map(i64::to_be_bytes));
+    put_optional_word(&mut b, e.window_end_utc_ms.map(i64::to_be_bytes));
+    b.extend(e.freed_bytes.to_be_bytes());
+    b.push(e.reason as u8);
+    put_string(&mut b, &keyframe_eviction_mark(e).reason_code);
+    b
+}
+
+#[must_use]
+pub fn keyframe_eviction_content_digest(e: &KeyframeEvictionRecord) -> [u8; 32] {
+    Sha256::digest(keyframe_eviction_canonical_bytes(e)).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -531,6 +852,314 @@ mod tests {
         ClockAnchor,
         ObservabilityDisposition::{Abstain, CandidateObserved, NoCandidateInObservableRegion},
     };
+
+    fn vertical() -> VerticalPositionContext {
+        VerticalPositionContext {
+            node_role: NodeRoleKind::SmallUav,
+            vertical_datum: VerticalReferenceDatum::Wgs84EllipsoidHae,
+            geoid_model: GeoidModelKind::Egm2008,
+            geoid_separation_m: Some(-10.0),
+            horizontal_crs: "EPSG:4326".into(),
+            mesh_layer_step_m: Some(50.0),
+            mesh_base_msl_m: Some(0.0),
+        }
+    }
+
+    #[test]
+    fn role_domain_matrix_requires_an_explicit_installation() {
+        use PlatformDomain::{Air, Ground, Space, Subsurface, Surface, Unknown};
+        for domain in [Air, Ground, Surface, Subsurface, Space, Unknown] {
+            for (role, expected) in [
+                (NodeRoleKind::SmallUav, Air),
+                (NodeRoleKind::TetheredUav, Air),
+                (NodeRoleKind::StratosphericHaps, Air),
+                (NodeRoleKind::GroundFixedRadio, Ground),
+                (NodeRoleKind::GroundMobileRadio, Ground),
+                (NodeRoleKind::SurfaceVessel, Surface),
+                (NodeRoleKind::SubsurfaceVehicle, Subsurface),
+                (NodeRoleKind::Spacecraft, Space),
+            ] {
+                assert_eq!(node_role_matches_domain(role, domain), domain == expected);
+            }
+            assert_eq!(
+                node_role_matches_domain(NodeRoleKind::ReferenceStation, domain),
+                domain != Unknown
+            );
+        }
+        let mut ctx = vertical();
+        ctx.horizontal_crs.clear();
+        let mark = vertical_position_mark(Ground, None, &ctx);
+        assert_eq!(mark.status, MarkStatus::Invalid);
+        assert_eq!(mark.reason_code, "node-role-domain-mismatch");
+    }
+
+    #[test]
+    fn signed_separation_and_explicit_mesh_origin() {
+        let mut ctx = vertical();
+        let resolve = |ctx: &VerticalPositionContext| {
+            resolve_msl_mesh_layer(PlatformDomain::Air, Some(90.0), ctx)
+        };
+        let (mark, layer) = resolve(&ctx);
+        assert_eq!(mark.status, MarkStatus::Ok);
+        assert_eq!(mark.reason_code, "vertical-position-verified");
+        assert_eq!(
+            layer,
+            Some(ResolvedMslMeshLayer {
+                msl_alt_m: 100.0,
+                layer_index: Some(2),
+                conversion_provenance: "converted-hae-to-msl".into()
+            })
+        );
+        let digest = |ctx: &VerticalPositionContext| {
+            vertical_position_content_digest(PlatformDomain::Air, Some(90.0), ctx)
+        };
+        let reference = digest(&ctx);
+        assert_eq!(
+            format!(
+                "{:x}",
+                Sha256::digest(vertical_position_canonical_bytes(
+                    PlatformDomain::Air,
+                    Some(90.0),
+                    &ctx
+                ))
+            ),
+            "591e349cd21419d56fd5d7313f3339f170e2b39b997a8f6a9f346b8507b8db7a"
+        );
+        ctx.geoid_model = GeoidModelKind::DeclaredSeparation;
+        assert_ne!(digest(&ctx), reference);
+        assert_eq!(resolve(&ctx).1, layer);
+        ctx.geoid_separation_m = Some(12.0);
+        ctx.mesh_base_msl_m = Some(80.0);
+        assert_eq!(
+            resolve(&ctx).1,
+            Some(ResolvedMslMeshLayer {
+                msl_alt_m: 78.0,
+                layer_index: Some(-1),
+                conversion_provenance: "converted-hae-to-msl".into()
+            })
+        );
+        ctx.vertical_datum = VerticalReferenceDatum::MslGeoid;
+        ctx.mesh_base_msl_m = None;
+        let direct = Some(ResolvedMslMeshLayer {
+            msl_alt_m: 90.0,
+            layer_index: None,
+            conversion_provenance: "direct-msl".into(),
+        });
+        assert_eq!(resolve(&ctx).1, direct);
+        ctx.mesh_base_msl_m = Some(80.0);
+        ctx.mesh_layer_step_m = None;
+        assert_eq!(resolve(&ctx).1, direct);
+    }
+
+    #[test]
+    fn vertical_missing_evidence_never_invents_a_height_or_layer() {
+        let withheld = |ctx: &VerticalPositionContext, alt, reason: &str| {
+            let (mark, layer) = resolve_msl_mesh_layer(PlatformDomain::Air, alt, ctx);
+            assert_eq!(mark.status, MarkStatus::Degraded);
+            assert_eq!(mark.reason_code, reason);
+            assert_eq!(layer, None);
+        };
+        let mut ctx = vertical();
+        withheld(&ctx, None, "field-missing:alt");
+        let alt = Some(0.0);
+        ctx.geoid_separation_m = None;
+        withheld(&ctx, alt, "geoid-separation-missing");
+        ctx.geoid_model = GeoidModelKind::Unspecified;
+        ctx.geoid_separation_m = Some(0.0);
+        withheld(&ctx, alt, "geoid-separation-missing");
+        ctx.vertical_datum = VerticalReferenceDatum::Unspecified;
+        withheld(&ctx, alt, "vertical-datum-unspecified");
+        for datum in [
+            VerticalReferenceDatum::AglGround,
+            VerticalReferenceDatum::RelativeHome,
+            VerticalReferenceDatum::DepthBelowSurface,
+            VerticalReferenceDatum::PressureStandard,
+        ] {
+            ctx.vertical_datum = datum;
+            ctx.mesh_layer_step_m = Some(50.0);
+            withheld(&ctx, alt, "msl-conversion-reference-missing");
+            ctx.mesh_layer_step_m = None;
+            let (mark, layer) = resolve_msl_mesh_layer(PlatformDomain::Air, alt, &ctx);
+            assert_eq!(mark.status, MarkStatus::Ok);
+            assert_eq!(layer, None);
+        }
+    }
+
+    #[test]
+    fn invalid_vertical_inputs_and_overflow_fail_closed() {
+        let invalid = |ctx: &VerticalPositionContext, alt| {
+            let (mark, layer) = resolve_msl_mesh_layer(PlatformDomain::Air, Some(alt), ctx);
+            assert_eq!(mark.status, MarkStatus::Invalid);
+            assert_eq!(mark.reason_code, "invalid-vertical-position-context");
+            assert_eq!(layer, None);
+        };
+        for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            invalid(&vertical(), v);
+            invalid(
+                &VerticalPositionContext {
+                    geoid_separation_m: Some(v),
+                    ..vertical()
+                },
+                0.0,
+            );
+            invalid(
+                &VerticalPositionContext {
+                    mesh_base_msl_m: Some(v),
+                    ..vertical()
+                },
+                0.0,
+            );
+        }
+        for step in [f64::NAN, f64::INFINITY, -1.0, 0.0, f64::MIN_POSITIVE] {
+            invalid(
+                &VerticalPositionContext {
+                    mesh_layer_step_m: Some(step),
+                    ..vertical()
+                },
+                0.0,
+            );
+        }
+        invalid(
+            &VerticalPositionContext {
+                geoid_separation_m: Some(-f64::MAX),
+                ..vertical()
+            },
+            f64::MAX,
+        );
+        invalid(
+            &VerticalPositionContext {
+                horizontal_crs: " ".into(),
+                ..vertical()
+            },
+            0.0,
+        );
+    }
+
+    fn keyframe() -> SpatialKeyframeRecord {
+        SpatialKeyframeRecord {
+            keyframe_id: "k1".into(),
+            subject_id: "rig".into(),
+            sensor_id: "eye".into(),
+            modality: SensorModality::AcousticSonar,
+            sof_monotonic_ns: 9,
+            captured_utc_ms: Some(100),
+            clock_synced: true,
+            clock_max_error_ms: Some(2),
+            lat_deg: -90.0,
+            lon_deg: 180.0,
+            alt_m: Some(7.0),
+            vertical_datum: VerticalReferenceDatum::DepthBelowSurface,
+            roll_deg: -180.0,
+            pitch_deg: 90.0,
+            yaw_deg: -360.0,
+            mount_roll_deg: 180.0,
+            mount_pitch_deg: -90.0,
+            mount_yaw_deg: 360.0,
+            hfov_deg: 60.0,
+            vfov_deg: 40.0,
+            pos_sigma_m: Some(0.0),
+            alt_sigma_m: Some(0.5),
+            att_sigma_deg: Some(1.0),
+            artifact_sha256: [0xab; 32],
+            artifact_length_bytes: 4096,
+            handling_profile_id: Some("local".into()),
+        }
+    }
+
+    #[test]
+    fn keyframe_v1_seals_exact_bits_and_combines_only_applicable_reasons() {
+        let mut k = keyframe();
+        assert_eq!(spatial_keyframe_mark(&k).status, MarkStatus::Ok);
+        assert_eq!(
+            spatial_keyframe_mark(&k).reason_code,
+            "spatial-keyframe-verified"
+        );
+        let digest = spatial_keyframe_content_digest(&k);
+        assert_eq!(
+            digest,
+            [
+                65, 72, 99, 205, 25, 115, 170, 183, 242, 203, 101, 255, 189, 193, 50, 84, 110, 133,
+                245, 189, 174, 66, 174, 98, 181, 117, 103, 139, 63, 185, 108, 52
+            ]
+        );
+        k.pos_sigma_m = Some(-0.0);
+        assert_ne!(spatial_keyframe_content_digest(&k), digest);
+        k.clock_synced = false;
+        k.captured_utc_ms = None;
+        k.vertical_datum = VerticalReferenceDatum::Unspecified;
+        k.att_sigma_deg = None;
+        let mark = spatial_keyframe_mark(&k);
+        assert_eq!(mark.status, MarkStatus::Degraded);
+        assert_eq!(
+            mark.reason_code,
+            "clock-unanchored|vertical-datum-unspecified|keyframe-uncertainty-incomplete"
+        );
+        k.alt_m = None;
+        assert_eq!(
+            spatial_keyframe_mark(&k).reason_code,
+            "clock-unanchored|keyframe-uncertainty-incomplete"
+        );
+        k.mount_roll_deg = f64::NAN;
+        assert_eq!(spatial_keyframe_mark(&k).status, MarkStatus::Invalid);
+        assert_eq!(
+            spatial_keyframe_mark(&k).reason_code,
+            "invalid-spatial-keyframe-context"
+        );
+    }
+
+    #[test]
+    fn nonfinite_keyframe_fields_are_invalid() {
+        for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            macro_rules! reject {
+                ($($field:ident: $value:expr),+) => {
+                    $(
+                        let k = SpatialKeyframeRecord { $field: $value, ..keyframe() };
+                        assert_eq!(spatial_keyframe_mark(&k).status, MarkStatus::Invalid, stringify!($field));
+                    )+
+                };
+            }
+            reject!(lat_deg:v, lon_deg:v, alt_m:Some(v), roll_deg:v, pitch_deg:v, yaw_deg:v,
+                mount_roll_deg:v, mount_pitch_deg:v, mount_yaw_deg:v, hfov_deg:v, vfov_deg:v,
+                pos_sigma_m:Some(v), alt_sigma_m:Some(v), att_sigma_deg:Some(v));
+        }
+    }
+
+    #[test]
+    fn eviction_v1_binds_ordered_ids_and_degrades_even_for_aggregate_loss() {
+        let mut e = KeyframeEvictionRecord {
+            spool_id: "spool".into(),
+            subject_id: "rig".into(),
+            sensor_id: "eye".into(),
+            evicted_ids: vec!["k1".into(), "k2".into()],
+            evicted_count: 2,
+            window_start_monotonic_ns: 9,
+            window_end_monotonic_ns: 10,
+            window_start_utc_ms: Some(100),
+            window_end_utc_ms: Some(101),
+            freed_bytes: 8192,
+            reason: musubi_types::KeyframeEvictionReason::RetentionTtlExpired,
+        };
+        let digest = keyframe_eviction_content_digest(&e);
+        assert_eq!(
+            digest,
+            [
+                107, 245, 238, 10, 174, 26, 81, 208, 29, 128, 241, 228, 134, 222, 52, 101, 45, 13,
+                3, 158, 40, 159, 172, 217, 110, 120, 141, 157, 220, 110, 60, 40
+            ]
+        );
+        e.evicted_ids.swap(0, 1);
+        assert_ne!(keyframe_eviction_content_digest(&e), digest);
+        e.evicted_ids.clear();
+        e.window_end_monotonic_ns = e.window_start_monotonic_ns;
+        e.window_end_utc_ms = None;
+        assert_eq!(keyframe_eviction_mark(&e).status, MarkStatus::Degraded);
+        assert_eq!(
+            keyframe_eviction_mark(&e).reason_code,
+            "keyframe-p3-evicted"
+        );
+        e.window_start_utc_ms = Some(-1);
+        assert_eq!(keyframe_eviction_mark(&e).status, MarkStatus::Invalid);
+    }
 
     #[test]
     fn comparison_requires_full_visibility_only_for_region_wide_conclusions() {

@@ -222,3 +222,115 @@ pub struct SpatialDiffAssessment {
     pub change_candidate_count: u32,
     pub disposition: SpatialDiffDisposition,
 }
+
+/// Reference for the recorded vertical coordinate. No conversion is implied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum VerticalReferenceDatum {
+    Unspecified = 0,
+    Wgs84EllipsoidHae = 1,
+    MslGeoid = 2,
+    AglGround = 3,
+    RelativeHome = 4,
+    DepthBelowSurface = 5,
+    PressureStandard = 6,
+}
+
+/// Model declared by the source of the signed separation at this position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum GeoidModelKind {
+    Unspecified = 0,
+    Gsigeo2011Jgd2011 = 1,
+    Egm96 = 2,
+    Egm2008 = 3,
+    DeclaredSeparation = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum NodeRoleKind {
+    SmallUav = 0,
+    TetheredUav = 1,
+    StratosphericHaps = 2,
+    GroundFixedRadio = 3,
+    GroundMobileRadio = 4,
+    SurfaceVessel = 5,
+    SubsurfaceVehicle = 6,
+    Spacecraft = 7,
+    ReferenceStation = 8,
+}
+
+/// Optional interpretation of the unmodified altitude in a platform observation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VerticalPositionContext {
+    pub node_role: NodeRoleKind,
+    pub vertical_datum: VerticalReferenceDatum,
+    pub geoid_model: GeoidModelKind,
+    /// Ellipsoid height minus mean sea level height, in metres.
+    pub geoid_separation_m: Option<f64>,
+    pub horizontal_crs: String,
+    pub mesh_layer_step_m: Option<f64>,
+    pub mesh_base_msl_m: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedMslMeshLayer {
+    pub msl_alt_m: f64,
+    pub layer_index: Option<i64>,
+    pub conversion_provenance: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum KeyframeEvictionReason {
+    SpoolQuotaExceeded = 0,
+    RetentionTtlExpired = 1,
+}
+
+/// Capture geometry and reference to a separately stored artifact.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialKeyframeRecord {
+    pub keyframe_id: String,
+    pub subject_id: String,
+    pub sensor_id: String,
+    pub modality: SensorModality,
+    pub sof_monotonic_ns: u64,
+    pub captured_utc_ms: Option<i64>,
+    pub clock_synced: bool,
+    pub clock_max_error_ms: Option<u64>,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub alt_m: Option<f64>,
+    pub vertical_datum: VerticalReferenceDatum,
+    pub roll_deg: f64,
+    pub pitch_deg: f64,
+    pub yaw_deg: f64,
+    pub mount_roll_deg: f64,
+    pub mount_pitch_deg: f64,
+    pub mount_yaw_deg: f64,
+    pub hfov_deg: f64,
+    pub vfov_deg: f64,
+    pub pos_sigma_m: Option<f64>,
+    pub alt_sigma_m: Option<f64>,
+    pub att_sigma_deg: Option<f64>,
+    pub artifact_sha256: [u8; 32],
+    pub artifact_length_bytes: u64,
+    pub handling_profile_id: Option<String>,
+}
+
+/// Loss in the artifact spool. An empty ID list conveys only aggregate loss.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyframeEvictionRecord {
+    pub spool_id: String,
+    pub subject_id: String,
+    pub sensor_id: String,
+    pub evicted_ids: Vec<String>,
+    pub evicted_count: u64,
+    pub window_start_monotonic_ns: u64,
+    pub window_end_monotonic_ns: u64,
+    pub window_start_utc_ms: Option<i64>,
+    pub window_end_utc_ms: Option<i64>,
+    pub freed_bytes: u64,
+    pub reason: KeyframeEvictionReason,
+}

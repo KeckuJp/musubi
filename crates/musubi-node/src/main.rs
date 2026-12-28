@@ -5,15 +5,19 @@ use musubi_node::{
     durable_store::{Config, DurableStoreAndForward},
     protocol::NodeState,
 };
+#[cfg(unix)]
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, BufRead, BufReader, BufWriter, Read, Write},
-    net::{SocketAddr, TcpListener},
     os::unix::{
         fs::{FileTypeExt, PermissionsExt},
         net::{UnixListener, UnixStream},
     },
-    path::{Path, PathBuf},
+    path::Path,
+};
+use std::{
+    io::{self, BufRead, BufReader, BufWriter, Read, Write},
+    net::{SocketAddr, TcpListener},
+    path::PathBuf,
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -151,14 +155,17 @@ fn write_response(stream: impl Write, response: &serde_json::Value) -> io::Resul
     output.flush()
 }
 
+#[cfg(unix)]
 struct SocketLock(File);
 
+#[cfg(unix)]
 impl Drop for SocketLock {
     fn drop(&mut self) {
         let _ = self.0.unlock();
     }
 }
 
+#[cfg(unix)]
 fn socket_listener(path: &Path) -> io::Result<(SocketLock, UnixListener)> {
     let mut lock = path.as_os_str().to_owned();
     lock.push(".lock");
@@ -178,7 +185,6 @@ fn socket_listener(path: &Path) -> io::Result<(SocketLock, UnixListener)> {
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
     Ok((lock, listener))
 }
-
 fn main() -> io::Result<()> {
     let args = Args::parse();
     if args.listen.is_some_and(|a| !a.ip().is_loopback()) {
@@ -230,13 +236,29 @@ fn main() -> io::Result<()> {
         };
     }
     if let Some(addr) = args.listen {
-        accept!(TcpListener::bind(addr)?);
-    } else {
-        let path = args
-            .unix
-            .unwrap_or_else(|| std::env::temp_dir().join("musubi-node.sock"));
-        let (_lock, listener) = socket_listener(&path)?;
+        let listener = TcpListener::bind(addr)?;
+        if addr.port() == 0 {
+            eprintln!("listening on {}", listener.local_addr()?);
+        }
         accept!(listener);
+    } else {
+        #[cfg(unix)]
+        {
+            let path = args
+                .unix
+                .unwrap_or_else(|| std::env::temp_dir().join("musubi-node.sock"));
+            let (_lock, listener) = socket_listener(&path)?;
+            accept!(listener);
+        }
+        #[cfg(not(unix))]
+        {
+            let msg = if args.unix.is_some() {
+                "Unix domain sockets (--unix) are not supported on this platform; use --listen 127.0.0.1:<port> or --stdio"
+            } else {
+                "pass --listen 127.0.0.1:<port> or --stdio on this platform"
+            };
+            return Err(io::Error::new(io::ErrorKind::Unsupported, msg));
+        }
     }
     Ok(())
 }

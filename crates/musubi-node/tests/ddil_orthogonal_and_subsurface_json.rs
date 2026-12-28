@@ -551,7 +551,15 @@ fn legacy_platform_seal_and_json_omit_observability() -> io::Result<()> {
     call_ok(&mut node, &req);
     let feed = call_ok(&mut node, &json!({"op":"observations"}));
     let env = &feed["items"][0]["envelope"];
-    assert!(env["observation"].get("observability").is_none());
+    for field in [
+        "observability",
+        "spatial_diff",
+        "spatial_keyframe",
+        "keyframe_eviction",
+        "vertical_context",
+    ] {
+        assert!(env["observation"].get(field).is_none());
+    }
     assert_eq!(
         env["mark"],
         json!({
@@ -814,4 +822,465 @@ fn corridor_comparison_preserves_local_evidence_and_rejects_overclaim() -> io::R
     assert_eq!(drain["items"][0]["priority"], 1);
     assert_eq!(drain["items"][1]["priority"], 0);
     Ok(())
+}
+
+fn frame_request() -> Value {
+    let mut req = uxv_ingest_request("air", "platform-0", 50_100, Some(1.0), None);
+    req["spatial_keyframe"] = json!({
+        "keyframe_id":"frame-0", "subject_id":"rig", "sensor_id":"camera",
+        "modality":"optical_rgb", "sof_monotonic_ns":11, "captured_utc_ms":100,
+        "clock_synced":true, "clock_max_error_ms":2,
+        "lat_deg":34.5, "lon_deg":138.5, "alt_m":25.5, "vertical_datum":"msl_geoid",
+        "roll_deg":0.0,"pitch_deg":-10.0,"yaw_deg":0.0,
+        "mount_roll_deg":1.0,"mount_pitch_deg":-45.0,"mount_yaw_deg":0.0,
+        "hfov_deg":65.0,"vfov_deg":42.0,
+        "pos_sigma_m":0.1,"alt_sigma_m":0.5,"att_sigma_deg":1.0,
+        "artifact_sha256_hex":"12".repeat(32), "artifact_length_bytes":100,
+        "handling_profile_id":"local"
+    });
+    req
+}
+
+fn loss_request() -> Value {
+    let mut req = uxv_ingest_request("air", "platform-0", 50_100, Some(1.0), None);
+    req["keyframe_eviction"] = json!({
+        "spool_id":"spool", "subject_id":"rig", "sensor_id":"camera",
+        "evicted_ids":["frame-0","frame-1"], "evicted_count":2,
+        "window_start_monotonic_ns":10, "window_end_monotonic_ns":12,
+        "window_start_utc_ms":100, "window_end_utc_ms":102,
+        "freed_bytes":200, "reason":"spool-quota-exceeded"
+    });
+    req
+}
+
+#[test]
+fn invalid_frame_or_loss_leaves_wal_and_feed_untouched() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("reject")?;
+    let wal = dir.0.join("wal.ndjson");
+    let before = fs::read(&wal)?;
+    for (field, value) in [
+        ("keyframe_id", json!(" ")),
+        ("sensor_id", json!("")),
+        ("subject_id", json!("\t")),
+        ("handling_profile_id", json!(" ")),
+        ("lat_deg", json!(-91)),
+        ("lon_deg", json!(181)),
+        ("roll_deg", json!(-181)),
+        ("pitch_deg", json!(91)),
+        ("yaw_deg", json!(361)),
+        ("mount_roll_deg", json!(181)),
+        ("mount_pitch_deg", json!(-91)),
+        ("mount_yaw_deg", json!(-361)),
+        ("hfov_deg", json!(0)),
+        ("vfov_deg", json!(180)),
+        ("pos_sigma_m", json!(-1)),
+        ("alt_sigma_m", json!(-1)),
+        ("att_sigma_deg", json!(-1)),
+        ("captured_utc_ms", json!(-1)),
+        ("captured_utc_ms", Value::Null),
+        ("clock_max_error_ms", Value::Null),
+        ("artifact_length_bytes", json!(0)),
+        ("artifact_sha256_hex", json!("zz".repeat(32))),
+        ("artifact_sha256_hex", json!("12")),
+        ("modality", json!("unknown")),
+        ("vertical_datum", json!("msl")),
+    ] {
+        let mut req = frame_request();
+        req["spatial_keyframe"][field] = value;
+        let r = call(&mut node, &req);
+        assert_eq!(r["mark"], "INVALID", "{field}: {r}");
+        assert_eq!(r["error"], "invalid-spatial-keyframe-context");
+    }
+    for (field, value) in [
+        ("spool_id", json!(" ")),
+        ("sensor_id", json!("")),
+        ("subject_id", json!("\t")),
+        ("evicted_ids", json!(["a", "a"])),
+        ("evicted_ids", json!(["a", " "])),
+        ("evicted_count", json!(0)),
+        ("evicted_count", json!(1)),
+        ("freed_bytes", json!(0)),
+        ("window_end_monotonic_ns", json!(9)),
+        ("window_start_utc_ms", json!(-1)),
+        ("window_end_utc_ms", json!(-1)),
+        ("window_end_utc_ms", json!(99)),
+        ("reason", json!("unknown")),
+    ] {
+        let mut req = loss_request();
+        req["keyframe_eviction"][field] = value;
+        let r = call(&mut node, &req);
+        assert_eq!(r["mark"], "INVALID", "{field}: {r}");
+        assert_eq!(r["error"], "invalid-keyframe-eviction-context");
+    }
+    assert_eq!(node.observations(0)["items"], json!([]));
+    assert_eq!(fs::read(wal)?, before);
+    Ok(())
+}
+
+#[test]
+fn concurrent_frame_and_loss_identities_survive_reopen() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("camera")?;
+    let mut requests = vec![frame_request(), loss_request()];
+    for (kind, field, value) in [
+        ("spatial_keyframe", "keyframe_id", json!("frame-1")),
+        ("spatial_keyframe", "sensor_id", json!("camera-2")),
+        ("keyframe_eviction", "sensor_id", json!("camera-2")),
+        ("keyframe_eviction", "spool_id", json!("spool-2")),
+        ("keyframe_eviction", "window_start_monotonic_ns", json!(9)),
+        ("keyframe_eviction", "window_end_monotonic_ns", json!(13)),
+        (
+            "keyframe_eviction",
+            "reason",
+            json!("retention-ttl-expired"),
+        ),
+    ] {
+        let mut req = if kind == "spatial_keyframe" {
+            frame_request()
+        } else {
+            loss_request()
+        };
+        req[kind][field] = value;
+        requests.push(req);
+    }
+    for req in &requests {
+        let result = call_ok(&mut node, req);
+        assert_eq!(
+            result["mark"],
+            if req.get("keyframe_eviction").is_some() {
+                "DEGRADED"
+            } else {
+                "OK"
+            }
+        );
+    }
+    drop(node);
+    let mut node = dir.open_node("camera")?;
+    for req in &mut requests {
+        req["received_at_ms"] = json!(1_700_000_000_999_i64);
+        assert_eq!(call(&mut node, req)["outcome"], "rejected_duplicate");
+    }
+    assert_eq!(node.store.stats()["pending_len"], requests.len());
+    Ok(())
+}
+
+#[test]
+fn keyframe_datums_and_degradation_round_trip_across_domains() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("capture")?;
+    for (domain, datum) in [
+        ("air", "agl_ground"),
+        ("air", "relative_home"),
+        ("air", "pressure_standard"),
+        ("ground", "msl_geoid"),
+        ("surface", "unspecified"),
+        ("subsurface", "depth_below_surface"),
+        ("space", "wgs84_ellipsoid_hae"),
+    ] {
+        let mut req = frame_request();
+        req["platform_domain"] = json!(domain);
+        let k = &mut req["spatial_keyframe"];
+        k["keyframe_id"] = json!(datum);
+        k["vertical_datum"] = json!(datum);
+        if datum == "unspecified" {
+            k["clock_synced"] = json!(false);
+            k["captured_utc_ms"] = Value::Null;
+            k["pos_sigma_m"] = Value::Null;
+        }
+        call_ok(&mut node, &req);
+        let batch = call_ok(&mut node, &json!({"op":"drain"}));
+        let env = &batch["items"][0]["envelope"];
+        assert_eq!(
+            env["observation"]["spatial_keyframe"],
+            req["spatial_keyframe"]
+        );
+        assert!(
+            env["mark"]["provenance"]
+                .to_string()
+                .contains("spatial_keyframe_digest:")
+        );
+        if datum == "unspecified" {
+            assert_eq!(
+                env["mark"]["reason_code"],
+                "clock-unanchored|vertical-datum-unspecified|keyframe-uncertainty-incomplete"
+            );
+        } else {
+            assert_eq!(env["mark"]["status"], "OK");
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod vertical_position {
+    use super::{TempStateDir, call, call_ok};
+    use serde_json::{Value, json};
+    use std::{
+        fs,
+        io::{self, BufRead, BufReader, Write},
+        net::{SocketAddr, TcpStream},
+        process::{Command, Stdio},
+        time::Duration,
+    };
+
+    type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+    #[test]
+    fn legacy_altitude_seals_are_unchanged_in_all_domains() -> io::Result<()> {
+        // Synthetic envelopes sealed before vertical_context was introduced.
+        for (domain, digest) in [
+            (
+                "air",
+                "010a7e4f304370f2e2190d3956b101b31ca7627eb06205cdf0899b7d6e6551ff",
+            ),
+            (
+                "ground",
+                "3409d53f7bd5f1bf72e8c021ca4be6b27bf4572b68dfc2cc5791ae3f15298558",
+            ),
+            (
+                "surface",
+                "60f4729a5423791aefb015c0826dbe00f35b153df202168094fbb1fbb200ffd1",
+            ),
+            (
+                "subsurface",
+                "cda9fdd558556f2b31ae14ba7acb6fc20a212680b9e578cf820be84b0bbce1fd",
+            ),
+            (
+                "space",
+                "931c22173e40424e73a412508232ebcf09fb54bebe814bce4630f708c2f26f2b",
+            ),
+        ] {
+            let dir = TempStateDir::new()?;
+            let mut node = dir.open_node("legacy")?;
+            let request = json!({
+                "op":"ingest", "platform_id":"legacy", "platform_domain":domain,
+                "lat_deg":1.0, "lon_deg":2.0, "alt_m":3.0, "sigma_m":1.0,
+                "observed_at_us":10, "received_at_ms":20
+            });
+            assert_eq!(call_ok(&mut node, &request)["content_digest"], digest);
+            let batch = call_ok(&mut node, &json!({"op":"drain"}));
+            let envelope = &batch["items"][0]["envelope"];
+            assert_eq!(envelope["content_digest"], digest);
+            assert!(envelope["observation"].get("vertical_context").is_none());
+        }
+        Ok(())
+    }
+
+    fn fixture() -> Vec<Value> {
+        let mut requests = Vec::new();
+        for (domain, role, datum, altitude) in [
+            ("ground", "ground_fixed_radio", "msl_geoid", -0.5),
+            ("ground", "ground_mobile_radio", "wgs84_ellipsoid_hae", 75.0),
+            ("air", "tethered_uav", "agl_ground", 80.0),
+            ("air", "small_uav", "wgs84_ellipsoid_hae", 90.0),
+            ("air", "stratospheric_haps", "msl_geoid", 20_000.0),
+            ("surface", "surface_vessel", "unspecified", 0.0),
+        ] {
+            requests.push(json!({
+                "op":"ingest", "platform_id":role, "platform_domain":domain,
+                "lat_deg":1, "lon_deg":2, "alt_m":altitude,
+                "observed_at_us":777, "received_at_ms":42, "sigma_m":1,
+                "vertical_context":{
+                    "node_role":role, "vertical_datum":datum, "horizontal_crs":"EPSG:4326",
+                    "mesh_layer_step_m":50, "mesh_base_msl_m":0
+                }
+            }));
+        }
+        requests[3]["vertical_context"]["geoid_model"] = json!("egm2008");
+        requests[3]["vertical_context"]["geoid_separation_m"] = json!(-10);
+        requests
+    }
+
+    fn stdio(requests: &[Value]) -> Result<Vec<Value>> {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_musubi-node"))
+            .arg("--stdio")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let mut input = child.stdin.take().ok_or("missing stdin")?;
+        let mut output = BufReader::new(child.stdout.take().ok_or("missing stdout")?);
+        let mut responses = Vec::new();
+        for request in requests {
+            writeln!(input, "{request}")?;
+            let mut line = String::new();
+            output.read_line(&mut line)?;
+            responses.push(serde_json::from_str(&line)?);
+        }
+        drop(input);
+        assert!(child.wait()?.success());
+        Ok(responses)
+    }
+
+    fn loopback(requests: &[Value]) -> Result<Vec<Value>> {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_musubi-node"))
+            .args(["--listen", "127.0.0.1:0"])
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut exchange = || -> Result<Vec<Value>> {
+            let mut ready = String::new();
+            BufReader::new(child.stderr.as_mut().ok_or("missing stderr")?).read_line(&mut ready)?;
+            let addr: SocketAddr = ready
+                .trim()
+                .strip_prefix("listening on ")
+                .ok_or("no listener")?
+                .parse()?;
+            if !addr.ip().is_loopback() || addr.port() == 0 {
+                return Err("expected a bound loopback address".into());
+            }
+            requests
+                .iter()
+                .map(|request| {
+                    let timeout = Duration::from_secs(10);
+                    let mut stream = TcpStream::connect_timeout(&addr, timeout)?;
+                    stream.set_read_timeout(Some(timeout))?;
+                    stream.set_write_timeout(Some(timeout))?;
+                    writeln!(stream, "{request}")?;
+                    let mut line = String::new();
+                    BufReader::new(stream).read_line(&mut line)?;
+                    Ok(serde_json::from_str(&line)?)
+                })
+                .collect()
+        };
+        let responses = exchange();
+        child.kill()?;
+        child.wait()?;
+        responses
+    }
+
+    #[test]
+    fn stdio_and_loopback_agree_on_vertical_marks_and_seals() -> Result<()> {
+        let mut requests = fixture();
+        requests.push(json!({"op":"drain"}));
+        let responses = stdio(&requests)?;
+        assert_eq!(loopback(&requests)?, responses);
+        let items = responses.last().ok_or("missing drain")?["items"]
+            .as_array()
+            .ok_or("no items")?;
+        let expected = [
+            ("normalized", Some(-1)),
+            ("geoid-separation-missing", None),
+            ("msl-conversion-reference-missing", None),
+            ("normalized", Some(2)),
+            ("normalized", Some(400)),
+            ("vertical-datum-unspecified", None),
+        ];
+        assert_eq!(items.len(), expected.len());
+        for (i, (reason, index)) in expected.into_iter().enumerate() {
+            let envelope = &items[i]["envelope"];
+            let mark = &envelope["mark"];
+            let status = if index.is_some() { "OK" } else { "DEGRADED" };
+            assert_eq!(responses[i]["mark"], status);
+            assert_eq!(mark["status"], status);
+            assert_eq!(mark["reason_code"], reason);
+            assert_eq!(envelope["observation"]["alt_m"], requests[i]["alt_m"]);
+            assert_eq!(envelope["content_digest"], responses[i]["content_digest"]);
+            let notes = mark["provenance"].as_array().ok_or("missing notes")?;
+            let value = |prefix: &str| {
+                notes
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .find_map(|s| s.strip_prefix(prefix))
+            };
+            let ctx = &requests[i]["vertical_context"];
+            for field in ["node_role", "vertical_datum", "horizontal_crs"] {
+                assert_eq!(value(&format!("{field}:")), ctx[field].as_str());
+            }
+            assert_eq!(value("vertical_digest:").map(str::len), Some(64));
+            assert_eq!(
+                value("mesh_layer_index:"),
+                index.map(|v| v.to_string()).as_deref()
+            );
+            assert_eq!(value("resolved_msl_alt_m:").is_some(), index.is_some());
+            if i == 3 {
+                assert_eq!(value("resolved_msl_alt_m:"), Some("100"));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn absent_vertical_evidence_composes_with_existing_quality_notes() -> io::Result<()> {
+        let dir = TempStateDir::new()?;
+        let mut node = dir.open_node("vertical")?;
+        let mut req = fixture().remove(3);
+        req["sigma_m"] = Value::Null;
+        req["vertical_context"]["geoid_model"] = Value::Null;
+        assert_eq!(call_ok(&mut node, &req)["mark"], "DEGRADED");
+        req["alt_m"] = Value::Null;
+        assert_eq!(call_ok(&mut node, &req)["mark"], "DEGRADED");
+        let feed = node.observations(0);
+        for (i, reason) in ["geoid-separation-missing", "field-missing:alt"]
+            .into_iter()
+            .enumerate()
+        {
+            let mark = &feed["items"][i]["envelope"]["mark"];
+            assert_eq!(mark["reason_code"], format!("field-missing:sigma|{reason}"));
+            assert!(!mark["provenance"].to_string().contains("mesh_layer_index:"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_vertical_context_never_reaches_wal_or_feed() -> io::Result<()> {
+        let dir = TempStateDir::new()?;
+        let mut node = dir.open_node("vertical")?;
+        let wal = dir.0.join("wal.ndjson");
+        let before = fs::read(&wal)?;
+        for (field, value) in [
+            ("mesh_layer_step_m", json!(0)),
+            ("horizontal_crs", json!(" ")),
+            ("horizontal_crs", json!("CRS|mesh_layer_index:1")),
+            ("vertical_datum", json!("unknown")),
+            ("geoid_model", json!("unknown")),
+            ("node_role", json!("unknown")),
+            ("node_role", json!("small_uav")),
+        ] {
+            let mut req = fixture().remove(0);
+            req["vertical_context"][field] = value.clone();
+            let response = call(&mut node, &req);
+            assert_eq!(response["mark"], "INVALID");
+            assert_eq!(
+                response["error"],
+                if value == "small_uav" {
+                    "node-role-domain-mismatch"
+                } else {
+                    "invalid-vertical-position-context"
+                }
+            );
+        }
+        assert_eq!(node.observations(0)["items"], json!([]));
+        assert_eq!(fs::read(wal)?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn vertical_context_survives_recovery_and_peer_verification() -> io::Result<()> {
+        let dir = TempStateDir::new()?;
+        let mut node = dir.open_node("vertical")?;
+        let mut req = fixture().remove(3);
+        req["vertical_context"]["mesh_base_msl_m"] = Value::Null;
+        let accepted = call_ok(&mut node, &req);
+        assert_eq!(accepted["mark"], "OK");
+        drop(node);
+        let mut node = dir.open_node("vertical")?;
+        let batch = call_ok(&mut node, &json!({"op":"drain"}));
+        let item = &batch["items"][0];
+        assert_eq!(item["content_digest"], accepted["content_digest"]);
+        let notes = item["envelope"]["mark"]["provenance"].to_string();
+        assert!(notes.contains("resolved_msl_alt_m:100"));
+        assert!(!notes.contains("mesh_layer_index:"));
+        let peer_dir = TempStateDir::new()?;
+        let mut peer = peer_dir.open_node("peer")?;
+        let receive = json!({"op":"receive","envelope":item["envelope"],"vc":item["vc"]});
+        let mut changed = receive.clone();
+        changed["envelope"]["observation"]["vertical_context"]["geoid_model"] = json!("egm96");
+        assert_eq!(call(&mut peer, &changed)["mark"], "INVALID");
+        assert_eq!(peer.store.stats()["pending_len"], 0);
+        assert_eq!(
+            call_ok(&mut peer, &receive)["content_digest"],
+            accepted["content_digest"]
+        );
+        Ok(())
+    }
 }
