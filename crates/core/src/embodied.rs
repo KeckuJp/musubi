@@ -2,11 +2,13 @@
 #![forbid(unsafe_code)]
 
 use musubi_types::{
-    AnchoredInstant, CausalOrdering, ClockSyncStatus, EmbodiedObservation as Observation,
-    GeoidModelKind, KeyframeEvictionRecord, Mark, MarkStatus, NodeRoleKind, NucState,
-    ObservabilityAssessment, ObservabilityDisposition, PlatformDomain, RadiometricBasis,
-    ResolvedMslMeshLayer, SensorModality, SpaceAndEmbodiedClockBasis, SpatialDiffAssessment,
-    SpatialDiffDisposition, SpatialKeyframeRecord, VerticalPositionContext, VerticalReferenceDatum,
+    AnchoredInstant, BarrierEvidenceBasis, CausalOrdering, ClockSyncStatus,
+    EmbodiedObservation as Observation, EvidenceOriginBasis, FieldResolutionRecord, GeoidModelKind,
+    KeyframeEvictionRecord, Mark, MarkStatus, MultiScaleObservabilityRecord, NodeRoleKind,
+    NucState, ObservabilityAssessment, ObservabilityDisposition, OcclusionRemediationClass,
+    PlatformDomain, RadiometricBasis, ResolvedMslMeshLayer, ScaleBandVerdict, SensorModality,
+    SpaceAndEmbodiedClockBasis, SpatialDiffAssessment, SpatialDiffDisposition,
+    SpatialKeyframeRecord, TargetScaleBand, VerticalPositionContext, VerticalReferenceDatum,
 };
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
@@ -436,6 +438,275 @@ pub fn observability_content_digest(a: &ObservabilityAssessment) -> [u8; 32] {
     Sha256::digest(observability_canonical_bytes(a)).into()
 }
 
+fn invalid_band_text(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    text.trim().is_empty()
+        || [
+            "木の下",
+            "under_trees",
+            "tree_canopy",
+            "absent",
+            "cleared",
+            "passable",
+            "居ない",
+            "不在",
+            "通れる",
+            ";",
+        ]
+        .iter()
+        .any(|token| lower.contains(token))
+}
+
+fn invalid_multiscale_context(r: &MultiScaleObservabilityRecord) -> bool {
+    let mut ids = std::collections::BTreeSet::new();
+    r.observation_id.trim().is_empty()
+        || r.subject_id.trim().is_empty()
+        || r.sensor_id.trim().is_empty()
+        || r.bands.is_empty()
+        || r.bands.iter().any(|b| {
+            !ids.insert(&b.band_id)
+                || invalid_band_text(&b.band_id)
+                || invalid_band_text(&b.reason_code)
+                || b.characteristic_extent_mm == 0
+                || b.min_required_pixels_permille == Some(0)
+        })
+        || (matches!(
+            r.modality,
+            SensorModality::OpticalRgb | SensorModality::AcousticSonar
+        ) != (r.nuc_state == NucState::NotApplicable))
+        || [r.slant_range_m, r.effective_ifov_rad]
+            .into_iter()
+            .flatten()
+            .any(|v| !v.is_finite() || v <= 0.0)
+        || r.incidence_cos_permille.is_some_and(|v| v > 1000)
+        || r.observed_snr_db.is_some_and(|v| !v.is_finite())
+        || r.validity_window_ms == Some(0)
+        || (r.barrier_basis == BarrierEvidenceBasis::DeclaredMapMask
+            && r.origin_basis == EvidenceOriginBasis::Measured)
+        || (r.overhead_or_medium_barrier && r.barrier_basis == BarrierEvidenceBasis::Unspecified)
+}
+
+fn supported_band(r: &MultiScaleObservabilityRecord, b: &TargetScaleBand) -> bool {
+    use OcclusionRemediationClass::{CrossModalityOrSurfaceRequired, Unspecified};
+    if b.verdict == ScaleBandVerdict::Abstain {
+        return b.remediation_class != Unspecified
+            && (!r.overhead_or_medium_barrier
+                || r.nuc_state == NucState::InProgress
+                || b.remediation_class == CrossModalityOrSurfaceRequired);
+    }
+    if b.remediation_class != Unspecified
+        || matches!(r.nuc_state, NucState::InProgress | NucState::Unknown)
+        || r.self_occluded
+        || r.overhead_or_medium_barrier
+    {
+        return false;
+    }
+    let sonar = r.modality == SensorModality::AcousticSonar;
+    if sonar || b.min_snr_cb.is_some() {
+        let (Some(snr), Some(min)) = (r.observed_snr_db, b.min_snr_cb) else {
+            return false;
+        };
+        if snr * 10.0 < f64::from(min) {
+            return false;
+        }
+    }
+    if sonar {
+        return true;
+    }
+    let (Some(range), Some(ifov), Some(min)) = (
+        r.slant_range_m,
+        r.effective_ifov_rad,
+        b.min_required_pixels_permille,
+    ) else {
+        return false;
+    };
+    let projected_m = (f64::from(b.characteristic_extent_mm) / 1000.0)
+        * (f64::from(r.incidence_cos_permille.unwrap_or(1000)) / 1000.0);
+    expected_optical_extent_px(projected_m, range, ifov)
+        .is_some_and(|px| px >= f64::from(min) / 1000.0)
+}
+
+/// Validate all band declarations before interpreting any observed scale.
+#[must_use]
+pub fn multi_scale_observability_mark(record: &MultiScaleObservabilityRecord) -> Mark {
+    let mark = |status, reason_code: &str| Mark {
+        status,
+        reason_code: reason_code.into(),
+        provenance: vec!["multiscale-observability-v1".into()],
+    };
+    if invalid_multiscale_context(record) {
+        return mark(
+            MarkStatus::Invalid,
+            "invalid-multiscale-observability-context",
+        );
+    }
+    if !record.bands.iter().all(|b| supported_band(record, b)) {
+        return mark(MarkStatus::Invalid, "invalid-multiscale-band-verdict");
+    }
+    let mut reasons = Vec::new();
+    if record.overhead_or_medium_barrier
+        || record.bands.iter().any(|b| {
+            b.remediation_class == OcclusionRemediationClass::CrossModalityOrSurfaceRequired
+        })
+    {
+        reasons.push("overhead-or-medium-barrier-occluded");
+    }
+    if record
+        .bands
+        .iter()
+        .any(|b| b.verdict == ScaleBandVerdict::Abstain)
+    {
+        reasons.push("multiscale-band-abstained");
+    }
+    if matches!(
+        record.origin_basis,
+        EvidenceOriginBasis::Inferred
+            | EvidenceOriginBasis::Simulated
+            | EvidenceOriginBasis::SyntheticFixture
+    ) {
+        reasons.push("barrier-origin-inferred-or-simulated");
+    }
+    if reasons.is_empty() {
+        mark(MarkStatus::Ok, "multiscale-observability-verified")
+    } else {
+        mark(MarkStatus::Degraded, &reasons.join("|"))
+    }
+}
+
+/// Declaration order, big endian, u64 byte lengths and band count, one-byte
+/// option tags. Preserve band order and normalize signed zero as in observability v1.
+#[must_use]
+pub fn multi_scale_observability_canonical_bytes(
+    record: &MultiScaleObservabilityRecord,
+) -> Vec<u8> {
+    let mut bytes = b"musubi.multiscale-observability/1\0".to_vec();
+    for id in [
+        &record.observation_id,
+        &record.subject_id,
+        &record.sensor_id,
+    ] {
+        put_string(&mut bytes, id);
+    }
+    bytes.extend([
+        record.modality as u8,
+        record.origin_basis as u8,
+        record.barrier_basis as u8,
+    ]);
+    let float_bytes = |v: f64| (if v == 0.0 { 0.0 } else { v }).to_be_bytes();
+    put_optional_word(&mut bytes, record.validity_window_ms.map(u64::to_be_bytes));
+    put_optional_word(&mut bytes, record.slant_range_m.map(float_bytes));
+    put_optional_word(&mut bytes, record.effective_ifov_rad.map(float_bytes));
+    put_optional_word(
+        &mut bytes,
+        record.incidence_cos_permille.map(u16::to_be_bytes),
+    );
+    put_optional_word(&mut bytes, record.observed_snr_db.map(float_bytes));
+    bytes.extend([
+        record.nuc_state as u8,
+        u8::from(record.self_occluded),
+        u8::from(record.overhead_or_medium_barrier),
+    ]);
+    bytes.extend((record.bands.len() as u64).to_be_bytes());
+    for band in &record.bands {
+        put_string(&mut bytes, &band.band_id);
+        bytes.extend(band.characteristic_extent_mm.to_be_bytes());
+        put_optional_word(
+            &mut bytes,
+            band.min_required_pixels_permille.map(u32::to_be_bytes),
+        );
+        put_optional_word(&mut bytes, band.min_snr_cb.map(i32::to_be_bytes));
+        bytes.extend([band.verdict as u8, band.remediation_class as u8]);
+        put_string(&mut bytes, &band.reason_code);
+    }
+    put_string(
+        &mut bytes,
+        &multi_scale_observability_mark(record).reason_code,
+    );
+    bytes
+}
+
+#[must_use]
+pub fn multi_scale_observability_content_digest(
+    record: &MultiScaleObservabilityRecord,
+) -> [u8; 32] {
+    Sha256::digest(multi_scale_observability_canonical_bytes(record)).into()
+}
+
+/// Check the record structure and signature encoding. Authenticating the
+/// responder requires a separate signature check with a trusted key.
+#[must_use]
+pub fn field_resolution_mark(record: &FieldResolutionRecord) -> Mark {
+    let valid_text = [
+        &record.resolution_id,
+        &record.finding_id,
+        &record.episode_id,
+        &record.responder_role,
+    ]
+    .iter()
+    .all(|text| !text.trim().is_empty() && !text.contains(';'));
+    let valid_scene = match (
+        record.on_scene_start_utc_ms,
+        record.on_scene_end_utc_ms,
+        record.on_scene_radius_m,
+    ) {
+        (None, None, None) => true,
+        (Some(start), Some(end), Some(radius)) => {
+            start > 0 && end >= start && radius.is_finite() && radius >= 0.0
+        }
+        _ => false,
+    };
+    let valid_signature = record.signature_hex.len() == 128
+        && record
+            .signature_hex
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    let (status, reason) =
+        if valid_text && record.resolved_at_utc_ms > 0 && valid_scene && valid_signature {
+            (MarkStatus::Ok, "field-resolution-verified")
+        } else {
+            (MarkStatus::Invalid, "invalid-field-resolution-context")
+        };
+    Mark {
+        status,
+        reason_code: reason.into(),
+        provenance: vec!["field-resolution-v1".into()],
+    }
+}
+
+/// Declaration order, big-endian words, length-prefixed UTF-8 and one-byte
+/// option tags. Seal the supplied signature and the derived reason as well.
+#[must_use]
+pub fn field_resolution_canonical_bytes(record: &FieldResolutionRecord) -> Vec<u8> {
+    let mut bytes = b"musubi.field-resolution/1\0".to_vec();
+    for id in [
+        &record.resolution_id,
+        &record.finding_id,
+        &record.episode_id,
+    ] {
+        put_string(&mut bytes, id);
+    }
+    bytes.push(record.outcome as u8);
+    bytes.extend(record.resolved_at_utc_ms.to_be_bytes());
+    put_string(&mut bytes, &record.responder_role);
+    put_optional_word(
+        &mut bytes,
+        record.on_scene_start_utc_ms.map(i64::to_be_bytes),
+    );
+    put_optional_word(&mut bytes, record.on_scene_end_utc_ms.map(i64::to_be_bytes));
+    let radius = record
+        .on_scene_radius_m
+        .map(|r| if r == 0.0 { 0.0 } else { r });
+    put_optional_word(&mut bytes, radius.map(f64::to_be_bytes));
+    put_string(&mut bytes, &record.signature_hex);
+    put_string(&mut bytes, &field_resolution_mark(record).reason_code);
+    bytes
+}
+
+#[must_use]
+pub fn field_resolution_content_digest(record: &FieldResolutionRecord) -> [u8; 32] {
+    Sha256::digest(field_resolution_canonical_bytes(record)).into()
+}
+
 /// A positive sighting is local. A negative claim quantifies over the whole region.
 #[must_use]
 pub fn spatial_diff_mark(d: &SpatialDiffAssessment) -> Mark {
@@ -578,7 +849,7 @@ pub fn spatial_keyframe_mark(k: &SpatialKeyframeRecord) -> Mark {
     }
 }
 
-fn put_optional_word(bytes: &mut Vec<u8>, word: Option<[u8; 8]>) {
+fn put_optional_word<const N: usize>(bytes: &mut Vec<u8>, word: Option<[u8; N]>) {
     bytes.push(u8::from(word.is_some()));
     if let Some(value) = word {
         bytes.extend(value);
@@ -852,6 +1123,50 @@ mod tests {
         ClockAnchor,
         ObservabilityDisposition::{Abstain, CandidateObserved, NoCandidateInObservableRegion},
     };
+
+    #[test]
+    fn field_resolution_requires_a_complete_finite_scene_or_none() {
+        let mut record = FieldResolutionRecord {
+            resolution_id: "r".into(),
+            finding_id: "f".into(),
+            episode_id: "e".into(),
+            outcome: musubi_types::FieldResolutionKind::Rescued,
+            resolved_at_utc_ms: 30,
+            responder_role: "responder".into(),
+            on_scene_start_utc_ms: None,
+            on_scene_end_utc_ms: None,
+            on_scene_radius_m: None,
+            signature_hex: "ab".repeat(64),
+        };
+        let absent_digest = field_resolution_content_digest(&record);
+        assert!(
+            field_resolution_canonical_bytes(&record).starts_with(b"musubi.field-resolution/1\0")
+        );
+        let mark = field_resolution_mark(&record);
+        assert_eq!(mark.status, MarkStatus::Ok);
+        assert_eq!(mark.reason_code, "field-resolution-verified");
+        assert_eq!(mark.provenance, ["field-resolution-v1"]);
+        for mask in 1..7 {
+            record.on_scene_start_utc_ms = (mask & 1 != 0).then_some(10);
+            record.on_scene_end_utc_ms = (mask & 2 != 0).then_some(10);
+            record.on_scene_radius_m = (mask & 4 != 0).then_some(0.0);
+            let mark = field_resolution_mark(&record);
+            assert_eq!(mark.status, MarkStatus::Invalid);
+            assert_eq!(mark.reason_code, "invalid-field-resolution-context");
+        }
+        record.on_scene_start_utc_ms = Some(10);
+        record.on_scene_end_utc_ms = Some(10);
+        record.on_scene_radius_m = Some(0.0);
+        assert_eq!(field_resolution_mark(&record).status, MarkStatus::Ok);
+        let zero_digest = field_resolution_content_digest(&record);
+        assert_ne!(zero_digest, absent_digest);
+        record.on_scene_radius_m = Some(-0.0);
+        assert_eq!(zero_digest, field_resolution_content_digest(&record));
+        for radius in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN, -0.01] {
+            record.on_scene_radius_m = Some(radius);
+            assert_eq!(field_resolution_mark(&record).status, MarkStatus::Invalid);
+        }
+    }
 
     fn vertical() -> VerticalPositionContext {
         VerticalPositionContext {
@@ -1207,6 +1522,135 @@ mod tests {
             spatial_diff_mark(&d).reason_code,
             "invalid-spatial-diff-context"
         );
+    }
+
+    fn multiscale() -> MultiScaleObservabilityRecord {
+        MultiScaleObservabilityRecord {
+            observation_id: "capture".into(),
+            subject_id: "scene".into(),
+            sensor_id: "sensor".into(),
+            modality: SensorModality::OpticalRgb,
+            origin_basis: EvidenceOriginBasis::Measured,
+            barrier_basis: BarrierEvidenceBasis::Unspecified,
+            validity_window_ms: None,
+            slant_range_m: Some(100.0),
+            effective_ifov_rad: Some(0.001),
+            incidence_cos_permille: None,
+            observed_snr_db: None,
+            nuc_state: NucState::NotApplicable,
+            self_occluded: false,
+            overhead_or_medium_barrier: false,
+            bands: vec![TargetScaleBand {
+                band_id: "medium".into(),
+                characteristic_extent_mm: 500,
+                min_required_pixels_permille: Some(5000),
+                min_snr_cb: None,
+                verdict: ScaleBandVerdict::Observed,
+                remediation_class: OcclusionRemediationClass::Unspecified,
+                reason_code: "resolved".into(),
+            }],
+        }
+    }
+
+    #[test]
+    fn multiscale_context_precedes_verdict_and_rejects_unsupported_claims() {
+        let invalid = |r: &MultiScaleObservabilityRecord| {
+            let mark = multi_scale_observability_mark(r);
+            assert_eq!(mark.status, MarkStatus::Invalid);
+            assert_eq!(mark.reason_code, "invalid-multiscale-observability-context");
+        };
+        for token in [
+            "木の下",
+            "Under_Trees",
+            "TREE_CANOPY",
+            "absent",
+            "cleared",
+            "Passable",
+            "居ない",
+            "不在",
+            "通れる",
+            ";",
+            " ",
+        ] {
+            let mut r = multiscale();
+            r.bands[0].band_id = token.into();
+            invalid(&r);
+            r.bands[0].band_id = "large".into();
+            r.bands[0].reason_code = token.into();
+            invalid(&r);
+        }
+        for v in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN, 0.0, -1.0] {
+            invalid(&MultiScaleObservabilityRecord {
+                slant_range_m: Some(v),
+                ..multiscale()
+            });
+            invalid(&MultiScaleObservabilityRecord {
+                effective_ifov_rad: Some(v),
+                ..multiscale()
+            });
+            if !v.is_finite() {
+                invalid(&MultiScaleObservabilityRecord {
+                    observed_snr_db: Some(v),
+                    ..multiscale()
+                });
+            }
+        }
+        let mut r = multiscale();
+        r.barrier_basis = BarrierEvidenceBasis::DeclaredMapMask;
+        r.overhead_or_medium_barrier = true;
+        invalid(&r);
+        r.origin_basis = EvidenceOriginBasis::Reported;
+        assert_eq!(
+            multi_scale_observability_mark(&r).reason_code,
+            "invalid-multiscale-band-verdict"
+        );
+    }
+
+    #[test]
+    fn multiscale_thresholds_and_nuc_exception_are_modality_specific() {
+        use OcclusionRemediationClass::{CrossModalityOrSurfaceRequired, TransientSensorState};
+        let mut r = multiscale();
+        let mark = multi_scale_observability_mark(&r);
+        assert_eq!(mark.status, MarkStatus::Ok);
+        assert_eq!(mark.reason_code, "multiscale-observability-verified");
+        assert_eq!(mark.provenance, ["multiscale-observability-v1"]);
+        let status = |r: &MultiScaleObservabilityRecord| multi_scale_observability_mark(r).status;
+        r.modality = SensorModality::AcousticSonar;
+        r.slant_range_m = None;
+        r.effective_ifov_rad = None;
+        r.bands[0].min_required_pixels_permille = None;
+        assert_eq!(status(&r), MarkStatus::Invalid);
+        r.observed_snr_db = Some(-2.0);
+        assert_eq!(status(&r), MarkStatus::Invalid);
+        r.bands[0].min_snr_cb = Some(-20);
+        assert_eq!(status(&r), MarkStatus::Ok);
+        r.observed_snr_db = Some(-2.01);
+        assert_eq!(status(&r), MarkStatus::Invalid);
+        for modality in [
+            SensorModality::ThermalLwirNormalized,
+            SensorModality::ThermalLwirRadiometric,
+        ] {
+            let mut r = multiscale();
+            r.modality = modality;
+            assert_eq!(status(&r), MarkStatus::Invalid);
+            r.nuc_state = NucState::Idle;
+            assert_eq!(status(&r), MarkStatus::Ok);
+            for nuc in [NucState::InProgress, NucState::Unknown] {
+                r.nuc_state = nuc;
+                assert_eq!(status(&r), MarkStatus::Invalid);
+            }
+            r.barrier_basis = BarrierEvidenceBasis::SensorModalityClassifier;
+            r.overhead_or_medium_barrier = true;
+            r.bands[0].verdict = ScaleBandVerdict::Abstain;
+            r.bands[0].remediation_class = TransientSensorState;
+            assert_eq!(status(&r), MarkStatus::Invalid);
+            r.nuc_state = NucState::InProgress;
+            assert_eq!(status(&r), MarkStatus::Degraded);
+            r.nuc_state = NucState::Idle;
+            assert_eq!(status(&r), MarkStatus::Invalid);
+            r.bands[0].remediation_class = CrossModalityOrSurfaceRequired;
+            assert_eq!(status(&r), MarkStatus::Degraded);
+        }
     }
 
     fn assessment() -> ObservabilityAssessment {

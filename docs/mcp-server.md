@@ -34,7 +34,7 @@ The installed `musubi-mcp` entry point accepts the same flag. Root selection use
 
 ## Tools
 
-The server lists 32 tools.
+The server lists 33 tools.
 
 | Tool | Inputs and result |
 |---|---|
@@ -47,6 +47,7 @@ The server lists 32 tools.
 | `musubi_import_c2a_tlm` | Supply `text` containing CSV or a JSON field list for one telemetry payload with name, type, byte offset (offset), unit, scale and bias. Returns Atlas and binary profiles with synthetic self-test details. |
 | `musubi_list_capabilities` | Lists Tier-1 adapters, profile formats, node and adapter kit paths, the declarative profile count and the atlas and synthesizer module paths. |
 | `musubi_node_health` | Reads health from a running node. Supply a checkout-local `unix` socket (default `musubi-node.sock`), or a TCP `port` and optional loopback `host`. |
+| `musubi_audit_embodied_evidence` | Read a local observation window using the node endpoint and optional `after` cursor, or supply `observations_json` as an array, JSON text or NDJSON. Optional `invalidations_json` entries contain `cell_id` and `invalidated_at_utc_ms`. Returns active coverage, history, spatial differences, keyframes, field resolutions, timing uncertainty and a `scene_sui` overlay for Studio. The clock offset visualizes the reported error bound. |
 | `musubi_node_stats` | Reads counters from the same endpoint choices. |
 | `musubi_bridge_ocean_csv` | Supply `csv` (up to 1 MiB UTF-8), `profile_id`, and `platform_id`. Choose `format` (`civil` or decoded `imc`), and declare `vertical_datum` if known. Returns a VerticalProfile envelope with a SHA-256 digest and its MARK status. |
 | `musubi_scaffold_adapter` | Supply a lowercase `name`, optional `kind` (`rust` or `ocean-csv`) and `domain`. Creates a fresh directory at `adapters/<name>` or `target_dir` under `adapters/`. Returns paths and commands to run from the generated directory. |

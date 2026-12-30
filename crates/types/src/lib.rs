@@ -71,6 +71,97 @@ pub enum ObservabilityDisposition {
     Abstain = 2,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum OcclusionRemediationClass {
+    Unspecified = 0,
+    TransientSensorState = 1,
+    RepositionSameModality = 2,
+    CrossModalityOrSurfaceRequired = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum BarrierEvidenceBasis {
+    Unspecified = 0,
+    ElevationDeltaDsmDem = 1,
+    SensorModalityClassifier = 2,
+    AcousticPropagationShadow = 3,
+    DeclaredMapMask = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum EvidenceOriginBasis {
+    Measured = 0,
+    Reported = 1,
+    Inferred = 2,
+    Simulated = 3,
+    SyntheticFixture = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ScaleBandVerdict {
+    Observed = 0,
+    Abstain = 1,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TargetScaleBand {
+    pub band_id: String,
+    pub characteristic_extent_mm: u32,
+    pub min_required_pixels_permille: Option<u32>,
+    pub min_snr_cb: Option<i32>,
+    pub verdict: ScaleBandVerdict,
+    pub remediation_class: OcclusionRemediationClass,
+    pub reason_code: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiScaleObservabilityRecord {
+    pub observation_id: String,
+    pub subject_id: String,
+    pub sensor_id: String,
+    pub modality: SensorModality,
+    pub origin_basis: EvidenceOriginBasis,
+    pub barrier_basis: BarrierEvidenceBasis,
+    pub validity_window_ms: Option<u64>,
+    pub slant_range_m: Option<f64>,
+    pub effective_ifov_rad: Option<f64>,
+    pub incidence_cos_permille: Option<u16>,
+    pub observed_snr_db: Option<f64>,
+    pub nuc_state: NucState,
+    pub self_occluded: bool,
+    pub overhead_or_medium_barrier: bool,
+    pub bands: Vec<TargetScaleBand>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum FieldResolutionKind {
+    Rescued = 0,
+    SelfEvacuated = 1,
+    ShelteringInPlace = 2,
+    NotFoundOnArrival = 3,
+    HazardSecured = 4,
+}
+
+/// Append-only response associated with a finding in one episode.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FieldResolutionRecord {
+    pub resolution_id: String,
+    pub finding_id: String,
+    pub episode_id: String,
+    pub outcome: FieldResolutionKind,
+    pub resolved_at_utc_ms: i64,
+    pub responder_role: String,
+    pub on_scene_start_utc_ms: Option<i64>,
+    pub on_scene_end_utc_ms: Option<i64>,
+    pub on_scene_radius_m: Option<f64>,
+    pub signature_hex: String,
+}
+
 /// Sensor evidence and the detector contract for one sampling instant.
 #[derive(Debug, Clone, PartialEq)]
 #[expect(

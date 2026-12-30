@@ -57,6 +57,11 @@ def tool(description, properties, required=()):
 
 DOCUMENT = {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}
 TOOLS = {
+    "musubi_audit_embodied_evidence": tool(
+        "Audit saved JSON or NDJSON evidence or read a local observation window.",
+        {**ENDPOINT, "after": {"type": "integer", "minimum": 0, "maximum": 2**64-1},
+         "observations_json": {"type": ["string", "array"]},
+         "invalidations_json": {"type": ["string", "array"]}}),
     'musubi_sim_export': tool('Export offline physics, MJCF, URDF and feedback screening.',
                               {'run_id': STRING, 'rig_path': STRING, 'param_text': DOCUMENT}),
     'musubi_sim_present': tool('Audit JSON or NDJSON simulation frames and optionally select a local replay.',
@@ -318,7 +323,10 @@ class LocalClient(MusubiNodeClient):
     """Use the client's health/stats interface with a bounded response transport."""
 
     def request(self, op, **fields):
-        if fields or op not in ("health", "stats"):
+        if op == "observations":
+            if set(fields) != {"after"} or type(fields["after"]) is not int or not 0 <= fields["after"] < 2**64:
+                raise ValueError("invalid observation cursor")
+        elif fields or op not in ("health", "stats"):
             raise ValueError("unsupported node operation")
         if self.unix is not None:
             family, address = socket.AF_UNIX, str(self.unix)
@@ -329,7 +337,7 @@ class LocalClient(MusubiNodeClient):
         with socket.socket(family, socket.SOCK_STREAM) as conn:
             conn.settimeout(self.timeout)
             conn.connect(address)
-            conn.sendall(json.dumps({"op": op}).encode() + b"\n")
+            conn.sendall(json.dumps({"op": op, **fields}).encode() + b"\n")
             data = bytearray()
             while len(data) <= LIMIT:
                 remaining = deadline - time.monotonic()
@@ -375,7 +383,10 @@ def node(root, args, name):
     else:
         path = socket_path(root, args.get("unix", "musubi-node.sock"))
         client = LocalClient(unix=path, timeout=2)
-    result = client.health() if name == "musubi_node_health" else client.stats()
+    if name == "musubi_audit_embodied_evidence":
+        result = client.request("observations", after=args.get("after", 0))
+    else:
+        result = client.health() if name == "musubi_node_health" else client.stats()
     if not isinstance(result, dict) or result.get("ok") is not True:
         raise ValueError("node did not return a successful response")
     return result
@@ -555,8 +566,36 @@ def _load_checkout_rig(root, rel_value, definitions):
     return normalize_rig(obj, asset_catalog=definitions)
 
 
+def _evidence_rows(value):
+    if isinstance(value, str):
+        try:
+            value = _strict_json(value, "evidence")
+        except json.JSONDecodeError:
+            value = [_strict_json(line, "evidence") for line in value.splitlines() if line.strip()]
+            if not value:
+                raise ValueError("empty evidence")
+        if isinstance(value, dict):
+            value = value.get("items", [value])
+    if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
+        raise ValueError("expected evidence objects")
+    json.dumps(value, allow_nan=False)
+    return value
+
+
 def call(root, name, args, studio_dir=None):
     validate(name, args)
+    if name == "musubi_audit_embodied_evidence":
+        from musubi_bench.embodied_view import build_embodied_spatial_ui
+        from musubi_py import summarize_embodied_observations
+        if "observations_json" in args:
+            if args.keys() & (ENDPOINT.keys() | {"after"}):
+                raise ValueError("choose saved evidence or a local endpoint")
+            items = args["observations_json"]
+        else:
+            items = node(root, args, name).get("items")
+        report = summarize_embodied_observations(
+            _evidence_rows(items), invalidations=_evidence_rows(args.get("invalidations_json", [])))
+        return dict(report, scene_sui=build_embodied_spatial_ui(report))
     if name in ("musubi_evaluate_system_assembly", "musubi_evaluate_inverse_dynamics", "musubi_evaluate_system_drc", "musubi_evaluate_hbom_swap", "musubi_import_c2a_tlm"):
         from musubi_bench.mechanism_graph import evaluate_configuration_space_drc
         from musubi_bench.open_hbom import evaluate_part_swap_impact

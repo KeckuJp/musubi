@@ -4,7 +4,7 @@ const fields = {
   GhostPose:'pose cov style', CylinderGauge:'anchor values ceiling wake vector kind',
   EnvelopeShape:'anchor kind radius ratio wake axes', PhaseArc:'anchor angle_deg limit_deg wake kind',
   ModalDeform:'anchor freq rms lens', StressRipple:'from to intensity kind', RayBundle:'from to nis gate',
-  FrustumField:'anchor occluded clock_skew_ms skew_ms sampling_window_ms wake ratio', SensorEyePip:'anchor jello streak wake occluded',
+  FrustumField:'anchor occluded clock_skew_ms skew_ms sampling_window_ms wake ratio hfov_deg vfov_deg mount_rpy_deg', SensorEyePip:'anchor jello streak wake occluded',
   CometMarker:'anchor position radius vector wake', RibbonTrack:'bands', PokeHandle:'anchor kind',
   StrobeLens:'lock_hz apparent_hz gain', Scene:'nodes', DrawerSection:'kind body',
 };
@@ -93,9 +93,9 @@ export function spatialStream(rig={},frame={},catalog={}) {
         if(valid.length!==list.length) warn(prose);
         if(key==='bands') props.bands=valid.slice(0,4);
         else if(valid.length) props[key]=valid[0];
-      } else if(['pose','cov','values','vector','axes','position'].includes(key) && Array.isArray(value) &&
+      } else if(['pose','cov','values','vector','axes','position','mount_rpy_deg'].includes(key) && Array.isArray(value) &&
         (key==='values'||value.length===3) && value.every(numeric)) props[key]=value.slice(0,64);
-      else if(numeric(value)&&!['nodes','lens','body','pose','cov','values','vector','axes','position'].includes(key)) props[key]=value;
+      else if(numeric(value)&&!['nodes','lens','body','pose','cov','values','vector','axes','position','mount_rpy_deg'].includes(key)) props[key]=value;
       else warn(typeof value==='string'?prose:'INVALID_VALUE');
       if(words[pos]!==',') break;
       pos++;
