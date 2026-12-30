@@ -2,8 +2,10 @@
 use crate::durable_store::{DrainReceipt, DurableStoreAndForward, Event, Item};
 use crate::profile::{ProfileObservation, ProfileWire};
 use musubi_core::embodied::{
-    keyframe_eviction_content_digest, keyframe_eviction_mark, observability_content_digest,
-    observability_mark, resolve_msl_mesh_layer, spatial_diff_content_digest, spatial_diff_mark,
+    field_resolution_content_digest, field_resolution_mark, keyframe_eviction_content_digest,
+    keyframe_eviction_mark, multi_scale_observability_content_digest,
+    multi_scale_observability_mark, observability_content_digest, observability_mark,
+    resolve_msl_mesh_layer, spatial_diff_content_digest, spatial_diff_mark,
     spatial_keyframe_content_digest, spatial_keyframe_mark, vertical_position_content_digest,
 };
 use musubi_core::ocean_summary::encode_vertical_profile_summary;
@@ -13,12 +15,14 @@ use musubi_core::{
     seal_observation,
 };
 use musubi_types::{
-    BaselineRef, BaselineSourceKind, Claim, ComObject, EvidenceEnvelope, GeoidModelKind,
-    KeyframeEvictionReason, KeyframeEvictionRecord, Mark, MarkStatus, NodeRoleKind, NucState,
-    ObservabilityAssessment, ObservabilityDisposition, PlatformDomain, PlatformState, Position,
-    RadiometricBasis, SensorModality, SpatialDiffAssessment, SpatialDiffDisposition,
-    SpatialKeyframeRecord, SpatialRegionKind, Timestamps, VerticalPositionContext, VerticalProfile,
-    VerticalReferenceDatum,
+    BarrierEvidenceBasis, BaselineRef, BaselineSourceKind, Claim, ComObject, EvidenceEnvelope,
+    EvidenceOriginBasis, FieldResolutionKind, FieldResolutionRecord, GeoidModelKind,
+    KeyframeEvictionReason, KeyframeEvictionRecord, Mark, MarkStatus,
+    MultiScaleObservabilityRecord, NodeRoleKind, NucState, ObservabilityAssessment,
+    ObservabilityDisposition, OcclusionRemediationClass, PlatformDomain, PlatformState, Position,
+    RadiometricBasis, ScaleBandVerdict, SensorModality, SpatialDiffAssessment,
+    SpatialDiffDisposition, SpatialKeyframeRecord, SpatialRegionKind, TargetScaleBand, Timestamps,
+    VerticalPositionContext, VerticalProfile, VerticalReferenceDatum,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -102,6 +106,16 @@ fn sensor_modality(name: &str) -> io::Result<SensorModality> {
     })
 }
 
+fn nuc_state(name: &str) -> Option<NucState> {
+    Some(match name {
+        "not_applicable" => NucState::NotApplicable,
+        "idle" => NucState::Idle,
+        "in_progress" => NucState::InProgress,
+        "unknown" => NucState::Unknown,
+        _ => return None,
+    })
+}
+
 impl ObservabilityFields {
     fn assessment(&self) -> io::Result<ObservabilityAssessment> {
         Ok(ObservabilityAssessment {
@@ -117,13 +131,8 @@ impl ObservabilityFields {
                 _ => return Err(invalid("invalid-observability-context")),
             },
             requires_quantitative_temperature: self.requires_quantitative_temperature,
-            nuc_state: match self.nuc_state.as_str() {
-                "not_applicable" => NucState::NotApplicable,
-                "idle" => NucState::Idle,
-                "in_progress" => NucState::InProgress,
-                "unknown" => NucState::Unknown,
-                _ => return Err(invalid("invalid-observability-context")),
-            },
+            nuc_state: nuc_state(&self.nuc_state)
+                .ok_or_else(|| invalid("invalid-observability-context"))?,
             sof_monotonic_ns: self.sof_monotonic_ns,
             time_coupled: self.time_coupled,
             calibration_id: self.calibration_id.clone(),
@@ -147,6 +156,200 @@ impl ObservabilityFields {
                 _ => return Err(invalid("invalid-observability-disposition")),
             },
         })
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MultiScaleObservabilityWire(Box<MultiScaleObservabilityFields>);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MultiScaleObservabilityFields {
+    observation_id: String,
+    subject_id: String,
+    sensor_id: String,
+    modality: String,
+    origin_basis: String,
+    barrier_basis: String,
+    validity_window_ms: Option<u64>,
+    slant_range_m: Option<f64>,
+    effective_ifov_rad: Option<f64>,
+    incidence_cos_permille: Option<u16>,
+    observed_snr_db: Option<f64>,
+    nuc_state: String,
+    self_occluded: bool,
+    overhead_or_medium_barrier: bool,
+    bands: Vec<TargetScaleBandWire>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TargetScaleBandWire {
+    band_id: String,
+    characteristic_extent_mm: u32,
+    min_required_pixels_permille: Option<u32>,
+    min_snr_cb: Option<i32>,
+    verdict: String,
+    remediation_class: String,
+    reason_code: String,
+}
+
+impl TargetScaleBandWire {
+    fn band(&self) -> io::Result<TargetScaleBand> {
+        Ok(TargetScaleBand {
+            band_id: self.band_id.clone(),
+            characteristic_extent_mm: self.characteristic_extent_mm,
+            min_required_pixels_permille: self.min_required_pixels_permille,
+            min_snr_cb: self.min_snr_cb,
+            verdict: match self.verdict.as_str() {
+                "observed" => ScaleBandVerdict::Observed,
+                "abstain" => ScaleBandVerdict::Abstain,
+                _ => return Err(invalid("invalid-multiscale-band-verdict")),
+            },
+            remediation_class: match self.remediation_class.as_str() {
+                "unspecified" => OcclusionRemediationClass::Unspecified,
+                "transient_sensor_state" => OcclusionRemediationClass::TransientSensorState,
+                "reposition_same_modality" => OcclusionRemediationClass::RepositionSameModality,
+                "cross_modality_or_surface_required" => {
+                    OcclusionRemediationClass::CrossModalityOrSurfaceRequired
+                }
+                _ => return Err(invalid("invalid-multiscale-band-verdict")),
+            },
+            reason_code: self.reason_code.clone(),
+        })
+    }
+}
+
+impl MultiScaleObservabilityFields {
+    fn record(&self) -> io::Result<MultiScaleObservabilityRecord> {
+        let context = || invalid("invalid-multiscale-observability-context");
+        Ok(MultiScaleObservabilityRecord {
+            observation_id: self.observation_id.clone(),
+            subject_id: self.subject_id.clone(),
+            sensor_id: self.sensor_id.clone(),
+            modality: sensor_modality(&self.modality).map_err(|_| context())?,
+            origin_basis: match self.origin_basis.as_str() {
+                "measured" => EvidenceOriginBasis::Measured,
+                "reported" => EvidenceOriginBasis::Reported,
+                "inferred" => EvidenceOriginBasis::Inferred,
+                "simulated" => EvidenceOriginBasis::Simulated,
+                "synthetic_fixture" => EvidenceOriginBasis::SyntheticFixture,
+                _ => return Err(context()),
+            },
+            barrier_basis: match self.barrier_basis.as_str() {
+                "unspecified" => BarrierEvidenceBasis::Unspecified,
+                "elevation_delta_dsm_dem" => BarrierEvidenceBasis::ElevationDeltaDsmDem,
+                "sensor_modality_classifier" => BarrierEvidenceBasis::SensorModalityClassifier,
+                "acoustic_propagation_shadow" => BarrierEvidenceBasis::AcousticPropagationShadow,
+                "declared_map_mask" => BarrierEvidenceBasis::DeclaredMapMask,
+                _ => return Err(context()),
+            },
+            validity_window_ms: self.validity_window_ms,
+            slant_range_m: self.slant_range_m,
+            effective_ifov_rad: self.effective_ifov_rad,
+            incidence_cos_permille: self.incidence_cos_permille,
+            observed_snr_db: self.observed_snr_db,
+            nuc_state: nuc_state(&self.nuc_state).ok_or_else(context)?,
+            self_occluded: self.self_occluded,
+            overhead_or_medium_barrier: self.overhead_or_medium_barrier,
+            bands: self
+                .bands
+                .iter()
+                .map(TargetScaleBandWire::band)
+                .collect::<io::Result<_>>()?,
+        })
+    }
+
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let record = self.record()?;
+        let mark = multi_scale_observability_mark(&record);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        notes.push(QualityNote::neutral(format!(
+            "multiscale_observation_id:{}",
+            self.observation_id
+        )));
+        notes.push(QualityNote::neutral(format!(
+            "multiscale_observability_digest:{}",
+            hex(&multi_scale_observability_content_digest(&record))
+        )));
+        for b in &self.bands {
+            notes.push(QualityNote::neutral(format!(
+                "scale_band:{}:{}:{}:{}",
+                b.band_id, b.verdict, b.remediation_class, b.reason_code
+            )));
+        }
+        if mark.status == MarkStatus::Degraded {
+            for token in mark.reason_code.split('|') {
+                notes.push(QualityNote::degraded("multiscale-observability", token));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct FieldResolutionWire(Box<FieldResolutionFields>);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FieldResolutionFields {
+    resolution_id: String,
+    finding_id: String,
+    episode_id: String,
+    outcome: String,
+    resolved_at_utc_ms: i64,
+    responder_role: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    on_scene_start_utc_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    on_scene_end_utc_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    on_scene_radius_m: Option<f64>,
+    signature_hex: String,
+}
+
+impl FieldResolutionFields {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let record = FieldResolutionRecord {
+            resolution_id: self.resolution_id.clone(),
+            finding_id: self.finding_id.clone(),
+            episode_id: self.episode_id.clone(),
+            outcome: match self.outcome.as_str() {
+                "rescued" => FieldResolutionKind::Rescued,
+                "self_evacuated" => FieldResolutionKind::SelfEvacuated,
+                "sheltering_in_place" => FieldResolutionKind::ShelteringInPlace,
+                "not_found_on_arrival" => FieldResolutionKind::NotFoundOnArrival,
+                "hazard_secured" => FieldResolutionKind::HazardSecured,
+                _ => return Err(invalid("invalid-field-resolution-context")),
+            },
+            resolved_at_utc_ms: self.resolved_at_utc_ms,
+            responder_role: self.responder_role.clone(),
+            on_scene_start_utc_ms: self.on_scene_start_utc_ms,
+            on_scene_end_utc_ms: self.on_scene_end_utc_ms,
+            on_scene_radius_m: self.on_scene_radius_m,
+            signature_hex: self.signature_hex.clone(),
+        };
+        let mark = field_resolution_mark(&record);
+        if mark.status == MarkStatus::Invalid {
+            return Err(invalid(mark.reason_code));
+        }
+        let digest = hex(&field_resolution_content_digest(&record));
+        for (key, value) in [
+            ("id", &self.resolution_id),
+            ("finding_id", &self.finding_id),
+            ("episode_id", &self.episode_id),
+            ("outcome", &self.outcome),
+            ("digest", &digest),
+        ] {
+            notes.push(QualityNote::neutral(format!(
+                "field_resolution_{key}:{value}"
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -568,6 +771,10 @@ pub struct Observation {
     adapter: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     observability: Option<ObservabilityWire>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_scale_observability: Option<MultiScaleObservabilityWire>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field_resolution: Option<FieldResolutionWire>,
     #[serde(skip_serializing_if = "Option::is_none")]
     spatial_diff: Option<SpatialDiffWire>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -658,6 +865,22 @@ impl Observation {
                 &e.reason,
             )
         });
+        let multiscale = o.multi_scale_observability.as_ref().map(|wire| {
+            let m = &wire.0;
+            (&m.observation_id, &m.sensor_id, &m.subject_id)
+        });
+        // A distinct tuple length keeps resolution IDs separate from sensor IDs,
+        // even when all three strings match a multiscale observation.
+        if let Some(wire) = &o.field_resolution {
+            let r = &wire.0;
+            let resolution = (&r.resolution_id, &r.finding_id, &r.episode_id);
+            return Ok(serde_json::to_string(&(
+                base, frame, eviction, multiscale, resolution,
+            ))?);
+        }
+        if let Some(scope) = multiscale {
+            return Ok(serde_json::to_string(&(base, frame, eviction, scope))?);
+        }
         if frame.is_none() && eviction.is_none() {
             return Ok(base);
         }
@@ -713,6 +936,9 @@ impl Observation {
         if let Some(obs) = &o.observability {
             obs.append_notes(&mut notes)?;
         }
+        if let Some(m) = &o.multi_scale_observability {
+            m.0.append_notes(&mut notes)?;
+        }
         if let Some(d) = &o.spatial_diff {
             d.0.append_notes(&mut notes)?;
         }
@@ -721,6 +947,9 @@ impl Observation {
         }
         if let Some(e) = &o.keyframe_eviction {
             e.0.append_notes(&mut notes)?;
+        }
+        if let Some(resolution) = &o.field_resolution {
+            resolution.0.append_notes(&mut notes)?;
         }
         let mark = derive_mark(&ObservationQuality {
             source_id: source.to_owned(),
@@ -1245,18 +1474,38 @@ impl NodeState {
         let include_envelope = matches!(&envelope, StoredEnvelope::Profile(_));
         let wire = serde_json::to_value(&envelope)?;
         let key = musubi_core::store_and_forward::replay_key(core);
-        let outcome = self.store.push(
-            route.map(|route| Item {
-                wal_item_id: 0,
-                route,
-                envelope,
-                vc: vc.clone(),
-                queued_ms: now,
-            }),
-            vc,
-            key,
-            &digest,
-        )?;
+        // Apply the same P1 floor to ingest and relay, preserving explicit P0.
+        let mut route = route;
+        let mut would_evict = false;
+        if let (Some(route), StoredEnvelope::Platform(e)) = (&mut route, &envelope) {
+            let resolution = e.observation.field_resolution.is_some();
+            if (resolution || e.observation.multi_scale_observability.is_some())
+                && route.priority.0 > 1
+            {
+                route.priority = Lane(1);
+            }
+            // A resolution may never displace pending sensor evidence at capacity.
+            if resolution {
+                let stats = self.store.observation_stats();
+                would_evict = stats["pending_len"] == stats["capacity"];
+            }
+        }
+        let outcome = if would_evict {
+            "rejected_priority"
+        } else {
+            self.store.push(
+                route.map(|route| Item {
+                    wal_item_id: 0,
+                    route,
+                    envelope,
+                    vc: vc.clone(),
+                    queued_ms: now,
+                }),
+                vc,
+                key,
+                &digest,
+            )?
+        };
         let accepted = !outcome.starts_with("rejected_");
         let mut result =
             json!({"ok":accepted,"outcome":outcome,"content_digest":digest,"mark":mark,"vc":vc});

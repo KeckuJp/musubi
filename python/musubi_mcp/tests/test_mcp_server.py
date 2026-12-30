@@ -42,7 +42,7 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([init["id"], listing["id"], result["id"]], [1, 2, 3])
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual({t["name"] for t in listing["result"]["tools"]}, set(tools.TOOLS))
-        self.assertEqual(len(listing["result"]["tools"]), 32)
+        self.assertEqual(len(listing["result"]["tools"]), 33)
         self.assertLessEqual({'musubi_sim_export','musubi_sim_present'}, set(tools.TOOLS))
         self.assertEqual(json.loads(result["result"]["content"][0]["text"])["observation"],
                          "VerticalProfile")
@@ -500,6 +500,40 @@ class ToolTest(unittest.TestCase):
         file.unlink()
         file.write_bytes(b"x" * (tools.LIMIT + 1))
         self.rejected("check_adapter_surface", path="src/lib.rs")
+
+    def test_embodied_sources_and_scene(self):
+        from musubi_bench.spatial_ui import parse_spatial_ui
+        band = dict(band_id="small", characteristic_extent_mm=500, reason_code="below-threshold",
+                    verdict="abstain", remediation_class="reposition_same_modality")
+        record = dict(subject_id="cell", sensor_id="cam", observation_id="capture", modality="optical_rgb",
+                      nuc_state="not_applicable", self_occluded=False, overhead_or_medium_barrier=False,
+                      origin_basis="simulated", barrier_basis="unspecified", bands=[band])
+        item = dict(platform_domain="ground", observed_at_us=3000, multi_scale_observability=record)
+        rows = [dict(envelope=dict(observation=item)), dict(observation=dict(clock_synced=False))]
+        name = "audit_embodied_evidence"
+        for value in (rows, json.dumps(rows), "\n".join(map(json.dumps, rows))):
+            report = self.success(name, observations_json=value)
+            self.assertEqual(report["order_unknown_count"], 1)
+            self.assertEqual(report["reposition_same_modality"], ["cell"])
+            scene = parse_spatial_ui(report["scene_sui"])
+            self.assertEqual(scene["warnings"], [])
+            self.assertEqual(scene["nodes"][1]["props"]["kind"], "torus")
+        cuts = [dict(cell_id="cell", invalidated_at_utc_ms=4)]
+        self.assertFalse(self.success(name, observations_json=rows, invalidations_json=json.dumps(cuts))["coverage"])
+        for args in [dict(observations_json=v) for v in ("{", "[1]", "[NaN]", "", [{}])] + [
+                dict(port=1, observations_json=rows), dict(port=1, after=-1), dict(unix="../sock"),
+                dict(host="192.0.2.1", port=1), dict(observations_json=rows, invalidations_json=[{}])]:
+            self.rejected(name, **args)
+
+    def test_embodied_local_cursor(self):
+        with patch("socket.socket", autospec=True) as factory:
+            conn = factory.return_value.__enter__.return_value
+            conn.recv.side_effect = [b'{"ok":true,', b'"items":[]}\n', b'{"ok":false}\n']
+            report = self.success("audit_embodied_evidence", port=9000, after=7)
+            self.assertEqual(report["coverage"], [])
+            conn.connect.assert_called_once_with(("127.0.0.1", 9000))
+            self.assertEqual(json.loads(conn.sendall.call_args.args[0]), {"op": "observations", "after": 7})
+            self.rejected("audit_embodied_evidence", port=9000)
 
     def test_node_transport(self):
         for op in ("health", "stats"):

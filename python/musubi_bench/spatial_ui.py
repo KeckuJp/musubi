@@ -9,7 +9,7 @@ FIELDS = {
     'GhostPose': 'pose cov style', 'CylinderGauge': 'anchor values ceiling wake vector kind',
     'EnvelopeShape': 'anchor kind radius ratio wake axes', 'PhaseArc': 'anchor angle_deg limit_deg wake kind',
     'ModalDeform': 'anchor freq rms lens', 'StressRipple': 'from to intensity kind', 'RayBundle': 'from to nis gate',
-    'FrustumField': 'anchor occluded clock_skew_ms skew_ms sampling_window_ms wake ratio', 'SensorEyePip': 'anchor jello streak wake occluded',
+    'FrustumField': 'anchor occluded clock_skew_ms skew_ms sampling_window_ms wake ratio hfov_deg vfov_deg mount_rpy_deg', 'SensorEyePip': 'anchor jello streak wake occluded',
     'CometMarker': 'anchor position radius vector wake', 'RibbonTrack': 'bands', 'PokeHandle': 'anchor kind',
     'StrobeLens': 'lock_hz apparent_hz gain', 'Scene': 'nodes', 'DrawerSection': 'kind body',
 }
@@ -21,7 +21,7 @@ CHOICES = {
 }
 TOKEN = re.compile(r'\s*("(?:[^"\\]|\\.)*"|\$\w+\.[\w.]+|[a-zA-Z_]\w*|[-+.\d][\d.eE+-]*|[=()[\],])', re.ASCII)
 ANCHOR = re.compile(r'body|ground|cog|world:sky|belief|(?:rotor|part|sensor):[\w.*-]+|(?:link|joint):[\w.-]+(?:::[\w.-]+)?', re.ASCII)
-VECTORS = {'pose', 'cov', 'values', 'vector', 'axes', 'position'}
+VECTORS = {'pose', 'cov', 'values', 'vector', 'axes', 'position', 'mount_rpy_deg'}
 PROSE = 'TIER0_PROSE_STRIPPED'
 
 

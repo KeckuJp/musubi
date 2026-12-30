@@ -1,0 +1,512 @@
+"""Read-only evidence projections. Keep capture facts separate from derived claims."""
+from copy import deepcopy
+import hashlib
+import json
+import math
+import re
+
+from .multiscale_observability import (
+    _DOMAINS, _MODALITIES, _finite, _integer, _text, multi_scale_observability_mark,
+)
+
+_DATUM = ("unspecified", "wgs84_ellipsoid_hae", "msl_geoid", "agl_ground", "relative_home",
+          "depth_below_surface", "pressure_standard")
+_MODELS = ("unspecified", "gsigeo2011_jgd2011", "egm96", "egm2008", "declared_separation")
+_ROLES = dict(small_uav="air", tethered_uav="air", stratospheric_haps="air",
+              ground_fixed_radio="ground", ground_mobile_radio="ground", surface_vessel="surface",
+              subsurface_vehicle="subsurface", spacecraft="space", reference_station=None)
+_U64 = 2**64 - 1
+_I64 = 2**63 - 1
+
+
+def _mark(kind, reasons=(), *, invalid=None, **details):
+    return dict(status="INVALID" if invalid else "DEGRADED" if reasons else "OK",
+                reason_code=invalid or "|".join(reasons) or kind + "-verified",
+                provenance=[kind + "-v1"], **details)
+
+
+def _valid(value, rule):
+    if isinstance(rule, tuple):
+        return value in rule
+    if rule == "text":
+        return _text(value)
+    if rule == "flag":
+        return type(value) is bool
+    if rule in ("sha", "signature"):
+        return isinstance(value, str) and bool(re.fullmatch(
+            r"[0-9a-f]{64}" if rule == "sha" else r"[0-9a-f]{128}", value))
+    if rule in ("number", "positive", "sigma"):
+        return _finite(value) and (rule == "number" or (value > 0 if rule == "positive" else value >= 0))
+    return _integer(value, 0, {"utc": _I64, "u64": _U64, "u32": 2**32-1, "coverage": 1000}[rule])
+
+
+def _fields(data, required, optional=None):
+    optional = optional or {}
+    return (isinstance(data, dict) and data.keys() <= required.keys() | optional.keys()
+            and all(_valid(data.get(k), rule) for k, rule in required.items())
+            and all(data.get(k) is None or _valid(data[k], rule) for k, rule in optional.items()))
+
+
+def _wire(domain, name, record, mark):
+    if domain not in _DOMAINS:
+        raise ValueError("invalid platform_domain")
+    if mark["status"] == "INVALID":
+        raise ValueError(mark["reason_code"])
+    return {"platform_domain": domain, name: deepcopy(record)}
+
+
+def vertical_position_mark(domain, context):
+    kind = "vertical-position"
+    invalid = _mark(kind, invalid="invalid-vertical-position-context")
+    if not _fields(context, dict(node_role=tuple(_ROLES), horizontal_crs="text"),
+                   dict(alt_m="number", vertical_datum=_DATUM, geoid_model=_MODELS,
+                        geoid_separation_m="number", mesh_layer_step_m="positive", mesh_base_msl_m="number")):
+        return invalid
+    if domain not in _DOMAINS or _ROLES[context["node_role"]] not in (None, domain):
+        return _mark(kind, invalid="node-role-domain-mismatch")
+    if re.search(r"[;|\x00-\x1f\x7f-\x9f]", context["horizontal_crs"]):
+        return invalid
+    alt, datum = context.get("alt_m"), context.get("vertical_datum") or "unspecified"
+    step, base = context.get("mesh_layer_step_m"), context.get("mesh_base_msl_m")
+    if alt is None:
+        return _mark(kind, ["field-missing:alt"])
+    if datum == "unspecified":
+        return _mark(kind, ["vertical-datum-unspecified"])
+    provenance = "direct-msl"
+    if datum == "wgs84_ellipsoid_hae":
+        if context.get("geoid_separation_m") is None or context.get("geoid_model") in (None, "unspecified"):
+            return _mark(kind, ["geoid-separation-missing"])
+        alt = float(alt) - float(context["geoid_separation_m"])
+        provenance = "converted-hae-to-msl"
+    elif datum != "msl_geoid":
+        return _mark(kind, ["msl-conversion-reference-missing"] if step is not None else [])
+    if not _finite(alt):
+        return invalid
+    layer = None
+    if step is not None and base is not None:
+        index = (float(alt) - float(base)) / step
+        if not -2**63 <= index < 2**63:
+            return invalid
+        layer = math.floor(index)
+    return _mark(kind, msl_alt_m=alt, layer_index=layer, conversion_provenance=provenance)
+
+
+def vertical_position_wire(domain, context):
+    result = _wire(domain, "vertical_context", context, vertical_position_mark(domain, context))
+    result["alt_m"] = result["vertical_context"].pop("alt_m", None)
+    return result
+
+
+def _observability_reasons(o):
+    """None means invalid. Otherwise preserve the physical MARK reason order."""
+    required = dict(subject_id="text", sensor_id="text", modality=_MODALITIES, pipeline_modality=_MODALITIES,
+                    radiometric_basis=("raw", "calibrated", "vendor_autocorrected", "not_applicable"),
+                    nuc_state=("not_applicable", "idle", "in_progress", "unknown"), candidate_count="u32",
+                    disposition=("candidate_observed", "no_candidate_in_observable_region", "abstain"),
+                    requires_quantitative_temperature="flag", self_occluded="flag", time_coupled="flag",
+                    window_fouling_or_wetting="flag", thermal_contrast_collapsed="flag")
+    ids = ("calibration_id", "threshold_calibration_id")
+    if not isinstance(o, dict) or any(o.get(k) is not None and not isinstance(o[k], str) for k in ids):
+        return None
+    if not _fields({k: v for k, v in o.items() if k not in ids}, required,
+                   dict(sof_monotonic_ns="u64", slant_range_m="positive", effective_ifov_rad="positive",
+                        projected_target_extent_m="sigma", min_detectable_extent_px="positive",
+                        observed_snr_db="number", min_detectable_snr_db="number")):
+        return None
+    modality, nuc, basis = o["modality"], o["nuc_state"], o["radiometric_basis"]
+    thermal = modality.startswith("thermal")
+    abstain = o["disposition"] == "abstain"
+    if (modality != o["pipeline_modality"] or thermal == (nuc == "not_applicable")
+            or (o["requires_quantitative_temperature"] and
+                (modality != "thermal_lwir_radiometric" or basis != "calibrated"))
+            or (modality == "thermal_lwir_normalized" and basis == "calibrated")
+            or (not abstain and bool(o["candidate_count"]) != (o["disposition"] == "candidate_observed"))):
+        return None
+    reasons = [code for fault, code in (
+        (o["time_coupled"] and o.get("sof_monotonic_ns") is None, "sof-timestamp-missing"),
+        (o["self_occluded"], "self-occluded"), (nuc == "in_progress", "nuc-in-progress"),
+        (thermal and nuc == "unknown", "nuc-state-unknown"),
+        (o["window_fouling_or_wetting"], "window-fouling-or-wetting"),
+        (o["thermal_contrast_collapsed"], "thermal-contrast-collapsed"),
+        (basis == "vendor_autocorrected", "radiometric-vendor-autocorrected"),
+        (not _text(o.get(ids[0])), "calibration-missing"),
+        (not _text(o.get(ids[1])), "observability-threshold-uncalibrated")) if fault]
+    sonar = modality == "acoustic_sonar"
+    keys = (("observed_snr_db", "min_detectable_snr_db") if sonar else
+            ("projected_target_extent_m", "min_detectable_extent_px", "effective_ifov_rad"))
+    if o.get("slant_range_m") is None:
+        reasons.append("slant-range-unknown")
+    elif any(o.get(k) is None for k in keys):
+        if "calibration-missing" not in reasons:
+            reasons.append("calibration-missing")
+    else:
+        footprint = 1 if sonar else float(o["slant_range_m"]) * o[keys[2]]
+        extent = o[keys[0]] / footprint if footprint else math.inf
+        if not _finite(extent) or extent < o[keys[1]]:
+            reasons.append("observability-below-threshold")
+    if reasons and not abstain and not o["candidate_count"]:
+        return None
+    return reasons or (["observability-abstained"] if abstain else [])
+
+
+def _diff(record, *, allow_partial_wire_candidate=False):
+    """Project local candidate identifiers to the count supported by the node."""
+    if not isinstance(record, dict):
+        return {}
+    data = dict(record)
+    if "global_disposition" in data:
+        disposition = data.pop("global_disposition")
+        if "disposition" in data or disposition not in ("abstain", "change_detected"):
+            return {}
+        if disposition == "change_detected" and data.get("observed_coverage_permille") != 1000:
+            return {"_invalid_disposition": True}
+        data["disposition"] = "abstain" if disposition == "abstain" else "change_or_obstruction_candidate"
+    elif not allow_partial_wire_candidate and data.get("disposition") == "change_or_obstruction_candidate" and data.get("observed_coverage_permille") != 1000:
+        return {"_invalid_disposition": True}
+    if "local_candidates" in data:
+        candidates = data.pop("local_candidates")
+        if isinstance(candidates, list):
+            if not all(_text(c) or (isinstance(c, dict) and _text(c.get("candidate_id"))) for c in candidates):
+                return {}
+            candidates = len(candidates)
+        if not _valid(candidates, "u32") or data.get("change_candidate_count", candidates) != candidates:
+            return {}
+        data["change_candidate_count"] = candidates
+    return data
+
+
+def spatial_diff_mark(record, *, allow_partial_wire_candidate=False):
+    kind = "spatial-diff"
+    data = _diff(record, allow_partial_wire_candidate=allow_partial_wire_candidate)
+    if data == {"_invalid_disposition": True}:
+        return _mark(kind, invalid="invalid-spatial-diff-disposition")
+    baseline = data.pop("baseline", None)
+    obs = data.pop("observability", None)
+    reasons = _observability_reasons(obs)
+    sources = ("pre_event_dem", "pre_event_ortho", "vector_road_map", "navigational_chart", "prior_survey")
+    disposition = data.pop("disposition", None)
+    if (reasons is None or not _fields(baseline, dict(baseline_id="text", source_kind=sources,
+                                                     edition="text", sha256_hex="sha"), dict(captured_at_ms="utc"))
+            or not _fields(data, dict(region_id="text", region_kind=("area_cell", "linear_corridor"),
+                                      observed_coverage_permille="coverage", change_candidate_count="u32",
+                                      shadow_or_seasonal_ambiguity="flag", baseline_staleness_suspected="flag"))):
+        return _mark(kind, invalid="invalid-spatial-diff-context")
+    partial = data["observed_coverage_permille"] < 1000
+    valid_dispositions = ("abstain", "change_or_obstruction_candidate",
+                          "no_change_candidate_in_fully_observed_region")
+    if (disposition not in valid_dispositions
+            or (disposition == "change_or_obstruction_candidate"
+                and (not data["change_candidate_count"] or (partial and not allow_partial_wire_candidate)))
+            or (disposition == "no_change_candidate_in_fully_observed_region"
+                and (partial or data["change_candidate_count"] or data["shadow_or_seasonal_ambiguity"]
+                     or reasons or obs.get("disposition") == "abstain"))):
+        return _mark(kind, invalid="invalid-spatial-diff-disposition")
+    if partial:
+        reasons.append("partial-coverage-unobserved")
+    if data["shadow_or_seasonal_ambiguity"]:
+        reasons.append("shadow-or-seasonal-ambiguity")
+    if data["baseline_staleness_suspected"]:
+        reasons.append("baseline-staleness-suspected")
+    if not reasons and disposition == "abstain":
+        reasons.append("spatial-diff-abstained")
+    return _mark(kind, reasons)
+
+
+def spatial_diff_wire(domain, record):
+    return _wire(domain, "spatial_diff", _diff(record), spatial_diff_mark(record))
+
+
+def _frame(record):
+    data = dict(record) if isinstance(record, dict) else {}
+    if "artifact_sha256" in data and "artifact_sha256_hex" not in data:
+        data["artifact_sha256_hex"] = data.pop("artifact_sha256")
+    return data
+
+
+def spatial_keyframe_mark(record):
+    k = _frame(record)
+    limits = dict(lat_deg=90, lon_deg=180)
+    for prefix in ("", "mount_"):
+        limits.update({prefix + axis + "_deg": limit for axis, limit in zip(("roll", "pitch", "yaw"), (180, 90, 360))})
+    required = dict(keyframe_id="text", subject_id="text", sensor_id="text", modality=_MODALITIES,
+                    sof_monotonic_ns="u64", clock_synced="flag", vertical_datum=_DATUM,
+                    hfov_deg="positive", vfov_deg="positive", artifact_sha256_hex="sha",
+                    artifact_length_bytes="u64", **dict.fromkeys(limits, "number"))
+    sigmas = ("pos_sigma_m", "alt_sigma_m", "att_sigma_deg")
+    optional = dict(handling_profile_id="text", clock_max_error_ms="u64", captured_utc_ms="utc",
+                    alt_m="number", **dict.fromkeys(sigmas, "sigma"))
+    if (not _fields(k, required, optional) or any(abs(k[name]) > limit for name, limit in limits.items())
+            or max(k["hfov_deg"], k["vfov_deg"]) >= 180 or not k["artifact_length_bytes"]
+            or (k["clock_synced"] and (k.get("captured_utc_ms") is None or k.get("clock_max_error_ms") is None))):
+        return _mark("spatial-keyframe", invalid="invalid-spatial-keyframe-context")
+    reasons = []
+    if not k["clock_synced"]:
+        reasons.append("clock-unanchored")
+    if k.get("alt_m") is not None and k["vertical_datum"] == "unspecified":
+        reasons.append("vertical-datum-unspecified")
+    if any(k.get(s) is None for s in sigmas):
+        reasons.append("keyframe-uncertainty-incomplete")
+    return _mark("spatial-keyframe", reasons)
+
+
+def spatial_keyframe_wire(domain, record):
+    return _wire(domain, "spatial_keyframe", _frame(record), spatial_keyframe_mark(record))
+
+
+def keyframe_eviction_wire(domain, record):
+    data = dict(record) if isinstance(record, dict) else {}
+    ids = data.pop("evicted_ids", [])
+    required = dict(spool_id="text", subject_id="text", sensor_id="text", evicted_count="u64",
+                    window_start_monotonic_ns="u64", window_end_monotonic_ns="u64", freed_bytes="u64",
+                    reason=("spool-quota-exceeded", "retention-ttl-expired"))
+    start, end = data.get("window_start_utc_ms"), data.get("window_end_utc_ms")
+    if (not _fields(data, required, dict(window_start_utc_ms="utc", window_end_utc_ms="utc"))
+            or not data["evicted_count"] or not data["freed_bytes"] or not isinstance(ids, list)
+            or not all(map(_text, ids)) or len(set(ids)) != len(ids) or (ids and len(ids) != data["evicted_count"])
+            or data["window_start_monotonic_ns"] > data["window_end_monotonic_ns"]
+            or (start is not None and end is not None and start > end)):
+        raise ValueError("invalid-keyframe-eviction-context")
+    return _wire(domain, "keyframe_eviction", record, _mark("keyframe-eviction", ["keyframe-p3-evicted"]))
+
+
+_OUTCOMES = ("rescued", "self_evacuated", "sheltering_in_place", "not_found_on_arrival", "hazard_secured")
+_SCENE = dict(on_scene_start_utc_ms="utc", on_scene_end_utc_ms="utc", on_scene_radius_m="sigma")
+
+
+def _scene_valid(data):
+    return (all(_valid(data.get(k), rule) for k, rule in _SCENE.items())
+            and 0 < data["on_scene_start_utc_ms"] <= data["on_scene_end_utc_ms"])
+
+
+def field_resolution_mark(record):
+    ids = ("resolution_id", "finding_id", "episode_id", "responder_role")
+    required = dict(outcome=_OUTCOMES, resolved_at_utc_ms="utc", signature_hex="signature", **dict.fromkeys(ids, "text"))
+    if (not _fields(record, required, _SCENE) or not record["resolved_at_utc_ms"]
+            or any(";" in record[k] for k in ids)
+            or (any(record.get(k) is not None for k in _SCENE) and not _scene_valid(record))):
+        return _mark("field-resolution", invalid="invalid-field-resolution-context")
+    return _mark("field-resolution")
+
+
+def field_resolution_wire(domain, record):
+    return _wire(domain, "field_resolution", record, field_resolution_mark(record))
+
+
+def _position(o):
+    return {k: o.get(k) for k in ("lat_deg", "lon_deg", "sigma_m")}
+
+
+def _coordinates(o):
+    return all(_finite(o.get(k)) and abs(o[k]) <= limit
+               for k, limit in (("lat_deg", 90), ("lon_deg", 180)))
+
+
+def _overlaps(row, window):
+    t = row.get("captured_utc_ms")
+    if (t is None or not window["on_scene_start_utc_ms"] <= t <= window["on_scene_end_utc_ms"]
+            or not _coordinates(row)):
+        return False
+    lat, other = map(math.radians, (row["lat_deg"], window["lat_deg"]))
+    delta = math.radians(row["lon_deg"] - window["lon_deg"])
+    a = math.sin((lat-other)/2)**2 + math.cos(lat)*math.cos(other)*math.sin(delta/2)**2
+    distance = 12742000 * math.asin(math.sqrt(min(1, a)))
+    return distance <= window["on_scene_radius_m"] + (row.get("sigma_m") or 0)
+
+
+def _interval(o, k):
+    """Closed UTC intervals in ns, including rounded-up drift for anchored instants."""
+    anchor = o.get("clock_anchor")
+    if anchor is None:
+        t, error = k.get("captured_utc_ms"), k.get("clock_max_error_ms")
+        if _valid(t, "utc") and _valid(error, "u64") and k.get("clock_synced") is True:
+            return (t-error)*1000000, (t+error)*1000000
+        return None
+    if not isinstance(anchor, dict):
+        return None
+    ns = o.get("observed_monotonic_ns", k.get("sof_monotonic_ns"))
+    window = anchor.get("valid_window_monotonic_ns")
+    utc = anchor.get("correlated_utc_ref_ns")
+    if (anchor.get("status") != "synchronized" or not _text(anchor.get("clock_id"))
+            or not _integer(utc, 1577836800000000000, 2**127-1)
+            or not all(_valid(anchor.get(key), "u64") for key in
+                       ("boot_epoch", "drift_ppb", "monotonic_ref_ns", "base_uncertainty_ns"))
+            or not isinstance(window, (list, tuple)) or len(window) != 2
+            or not all(_valid(x, "u64") for x in (*window, ns)) or not window[0] <= ns <= window[1]):
+        return None
+    delta = ns - anchor["monotonic_ref_ns"]
+    error = anchor["base_uncertainty_ns"] + (abs(delta)*anchor["drift_ppb"] + 999999999)//1000000000
+    if error <= _U64 and utc + delta < 2**127:
+        return utc + delta - error, utc + delta + error
+    return None
+
+
+def _coverage(rows, invalidations):
+    cuts = {}
+    for event in invalidations:
+        if (not isinstance(event, dict) or not _text(event.get("cell_id"))
+                or not _valid(event.get("invalidated_at_utc_ms"), "utc")):
+            raise ValueError("invalid epoch event")
+        cell = event["cell_id"]
+        cuts[cell] = max(cuts.get(cell, -1), event["invalidated_at_utc_ms"])
+    active = {}
+    for row in rows:
+        cell, t = row["cell_id"], row["captured_utc_ms"]
+        row["active_epoch"] = cell not in cuts or (t is not None and t > cuts[cell])
+        if not row["active_epoch"]:
+            continue
+        key = cell, row["band_id"]
+        observed = row["verdict"] == "observed"
+        # An abstention never erases a sighting. Prefer higher confidence,
+        # tighter uncertainty, then newer evidence with a stable tie break.
+        rank = (observed, row["confidence"], -math.inf if row["sigma_m"] is None else -row["sigma_m"],
+                -1 if t is None else t, row["observation_ref"])
+        prior, best, first = active.get(key, ((), None, None))
+        if observed and t is not None:
+            first = t if first is None else min(first, t)
+        active[key] = (rank, row, first) if rank > prior else (prior, best, first)
+    return [dict(best, first_observed_utc_ms=first, best_observation_ref=best["observation_ref"])
+            for _, (_, best, first) in sorted(active.items())]
+
+
+def _attachments(artifacts):
+    """Accept content bytes or previously checked artifact digest and length pairs."""
+    pairs = set()
+    for item in artifacts:
+        if isinstance(item, bytes):
+            pairs.add((hashlib.sha256(item).hexdigest(), len(item)))
+        elif isinstance(item, dict):
+            digest = item.get("artifact_sha256_hex", item.get("artifact_sha256", item.get("sha256")))
+            length = item.get("artifact_length_bytes", item.get("size_bytes"))
+            if not _valid(digest, "sha") or not _integer(length, 1, _U64):
+                raise ValueError("invalid attachment")
+            pairs.add((digest, length))
+        else:
+            raise ValueError("invalid attachment")
+    return pairs
+
+
+def summarize_embodied_observations(items, *, invalidations=(), attached_artifacts=(), responder_windows=()):
+    """Reduce saved or live envelopes without changing source rows or inferring absence."""
+    if isinstance(items, (str, bytes)):
+        try:
+            items = json.loads(items)
+        except json.JSONDecodeError:
+            items = [json.loads(line) for line in items.splitlines() if line.strip()]
+    if isinstance(items, dict):
+        items = items.get("items", [items])
+    history, frames, diffs, resolutions, vertical, evictions = [], [], [], [], [], []
+    windows = list(responder_windows)
+    intervals, unknown, captures = [], set(), []
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ValueError("expected observation object")
+        envelope = item.get("envelope", item)
+        o = envelope.get("observation", envelope) if isinstance(envelope, dict) else None
+        if not isinstance(o, dict) or not o:
+            raise ValueError("invalid observation")
+        o = deepcopy(o)
+        domain = o.get("platform_domain")
+        if domain not in (*_DOMAINS, "unknown", None):
+            raise ValueError("invalid platform_domain")
+        wire_domain = domain if domain in _DOMAINS else "air"
+        mark = envelope.get("mark", {})
+        if not isinstance(mark, dict) or mark.get("status") == "INVALID":
+            raise ValueError("invalid envelope")
+        pos = _position(o)
+        if pos["sigma_m"] is not None and not _valid(pos["sigma_m"], "sigma"):
+            raise ValueError("invalid sigma")
+        if "vertical_context" in o:
+            if not isinstance(o["vertical_context"], dict) or "alt_m" in o["vertical_context"]:
+                raise ValueError("invalid-vertical-position-context")
+            ctx = dict(o["vertical_context"], alt_m=o.get("alt_m"))
+            mark = vertical_position_mark(domain, ctx)
+            if mark["status"] == "INVALID":
+                raise ValueError(mark["reason_code"])
+            vertical.append(dict(ctx, mark=mark))
+        if "field_resolution" in o:
+            r = field_resolution_wire(wire_domain, o["field_resolution"])["field_resolution"]
+            resolutions.append(dict(r, **pos))
+            if r.get("on_scene_radius_m") is not None:
+                windows.append(resolutions[-1])
+        if "keyframe_eviction" in o:
+            evictions.append(keyframe_eviction_wire(wire_domain, o["keyframe_eviction"])["keyframe_eviction"])
+        if "spatial_diff" in o:
+            d = _diff(o["spatial_diff"], allow_partial_wire_candidate=True)
+            diff_mark = spatial_diff_mark(d, allow_partial_wire_candidate=True)
+            if diff_mark["status"] == "INVALID":
+                raise ValueError(diff_mark["reason_code"])
+            partial_diff = d["observed_coverage_permille"] < 1000
+            global_disp = ("abstain" if (partial_diff or d["disposition"] != "change_or_obstruction_candidate")
+                           else "change_detected")
+            diffs.append(dict(d, **pos, mark=diff_mark, local_candidates=d["change_candidate_count"],
+                              global_disposition=global_disp))
+        frame = {}
+        if "spatial_keyframe" in o:
+            frame = spatial_keyframe_wire(wire_domain, o["spatial_keyframe"])["spatial_keyframe"]
+            frame.update(mark=spatial_keyframe_mark(frame), sigma_m=pos["sigma_m"] if pos["sigma_m"] is not None
+                         else frame.get("pos_sigma_m"))
+            frames.append(frame)
+        clock = frame or o
+        if (type(clock.get("clock_synced", True)) is not bool or
+                (clock.get("clock_max_error_ms") is not None and not _valid(clock["clock_max_error_ms"], "u64"))):
+            raise ValueError("invalid capture clock")
+        interval = _interval(o, clock)
+        if (item.get("order_unknown") or clock.get("clock_synced") is False
+                or ("clock_anchor" in o and interval is None)):
+            unknown.add(i)
+        elif interval:
+            intervals.append((*interval, i))
+        t = clock.get("captured_utc_ms")
+        if t is None and not frame and o.get("observed_at_us") is not None:
+            if not _integer(o["observed_at_us"], 0, _I64):
+                raise ValueError("invalid observation time")
+            t = o["observed_at_us"] // 1000
+        if t is not None and not _valid(t, "utc"):
+            raise ValueError("invalid capture time")
+        ref = envelope.get("content_digest", o.get("observation_id", str(i)))
+        first_band = len(history)
+        if "multi_scale_observability" in o:
+            m = o["multi_scale_observability"]
+            mark = multi_scale_observability_mark(m)
+            if mark["status"] == "INVALID":
+                raise ValueError(mark["reason_code"])
+            confidence = o.get("confidence", 1)
+            if not _finite(confidence) or not 0 <= confidence <= 1:
+                raise ValueError("invalid confidence")
+            ref = m["observation_id"]
+            for band in m["bands"]:
+                history.append(dict(band, **pos, mark=mark, cell_id=m["subject_id"], confidence=confidence,
+                                    captured_utc_ms=t, observation_ref=ref, modality=m["modality"]))
+        if "field_resolution" not in o and "keyframe_eviction" not in o:
+            captures.append((frame or dict(pos, captured_utc_ms=t), ref, history[first_band:]))
+
+    # Count each observation at most once, even in chains of overlapping intervals.
+    last_end, prior = None, None
+    for start, end, i in sorted(intervals):
+        if last_end is not None and start <= last_end:
+            unknown.update((prior, i))
+        if last_end is None or end > last_end:
+            last_end, prior = end, i
+    if any(not isinstance(w, dict) or not _scene_valid(w) or not _coordinates(w) for w in windows):
+        raise ValueError("invalid responder window")
+    overlap = []
+    for capture, ref, bands in captures:
+        matches = [w.get("resolution_id") for w in windows if _overlaps(capture, w)]
+        capture["responder_presence_overlap"] = bool(matches)
+        for band in bands:
+            band["responder_presence_overlap"] = bool(matches)
+        if matches:
+            overlap.append(dict(observation_ref=ref, resolution_ids=matches))
+    evicted = {(e["subject_id"], e["sensor_id"], kid) for e in evictions for kid in e.get("evicted_ids", [])}
+    attached = _attachments(attached_artifacts)
+    for k in frames:
+        key = k["subject_id"], k["sensor_id"], k["keyframe_id"]
+        pair = k["artifact_sha256_hex"], k["artifact_length_bytes"]
+        k["status"] = "evicted" if key in evicted else "verified_attached" if pair in attached else "pending_p3"
+    coverage = _coverage(history, invalidations)
+    report = dict(coverage=coverage, coverage_history=history, vertical_positions=vertical, spatial_diffs=diffs,
+                  keyframes=frames, keyframe_evictions=evictions, field_resolutions=resolutions,
+                  responder_presence_overlap=overlap, order_unknown_count=len(unknown))
+    for name in ("reposition_same_modality", "cross_modality_or_surface_required"):
+        report[name] = sorted({r["cell_id"] for r in coverage if r["remediation_class"] == name})
+    return report

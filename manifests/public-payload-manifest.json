@@ -1,11 +1,11 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "1d49cefb95b5730f71e2224485eea33777f7b32d",
-  "payloadGitTreeOid": "3cda30338d575b51151a1c44ad093e503bb28907",
-  "payloadTreeDigest": "sha256:fa7a1afa6f8139bcdc01b639b03d67add7f189d6773ad2f3c5cbd75f8aa22f6e",
+  "payloadCommit": "c5a9cc5ec326eb544025d2e8925c9c0cbe28dcec",
+  "payloadGitTreeOid": "5d24b278eea85aa146e5ccd3c459c3e335a99d97",
+  "payloadTreeDigest": "sha256:50eb7166648192cbf35d5ed8df0f13b8d2317ec7880ea51b08dbe05cc73c1605",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1772,
+  "fileCount": 1776,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -354,7 +354,7 @@
     },
     {
       "path": "crates/core/src/embodied.rs",
-      "contentDigest": "sha256:38d435e9b8a5ed0f9c28d2381b2038e5cdcccfce78509a83f5fd802f844acaaf",
+      "contentDigest": "sha256:d2de3a5711a839a803bfd341518afc69f1421d8403fcb427c76ce869dd60a7bf",
       "mode": "100644"
     },
     {
@@ -639,12 +639,12 @@
     },
     {
       "path": "crates/musubi-node/src/protocol.rs",
-      "contentDigest": "sha256:7815700ece1d515dbcb3df98bb7d148ace212f018d5e3eca7042ac9123c46a5b",
+      "contentDigest": "sha256:c3299ade00e49f4639ee57b286f1a74516ff2f8069051df90b041aa7dfd2150c",
       "mode": "100644"
     },
     {
       "path": "crates/musubi-node/tests/ddil_orthogonal_and_subsurface_json.rs",
-      "contentDigest": "sha256:b5fa0514cd30f8f4f7fd1df0c7dffa4686d1042bdbc413dd8aa7b006e420102a",
+      "contentDigest": "sha256:2350afd8e22f171d4a6ce34fc2b965b81bbc7caae3c2f016bc9e6e81f01079b8",
       "mode": "100644"
     },
     {
@@ -1644,7 +1644,7 @@
     },
     {
       "path": "crates/types/src/lib.rs",
-      "contentDigest": "sha256:d2a947af42f05f1e0e7677cc8b9ea9451171b92f9494339be2251906bb3a146b",
+      "contentDigest": "sha256:89108f7a1085dafd8eeed4611727e641c4eb6ab4f0d81dcb374f74365b5001a2",
       "mode": "100644"
     },
     {
@@ -1739,7 +1739,7 @@
     },
     {
       "path": "docs/mcp-server.md",
-      "contentDigest": "sha256:9174445e99ce6befa00427395faf35315ed8ac51d025fdf1e2dbbd5787583a6e",
+      "contentDigest": "sha256:187b58edafde842f73e42bb14f283cc2da6af51528304fc70da009745d2a7eb4",
       "mode": "100644"
     },
     {
@@ -5763,6 +5763,11 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_bench/embodied_view.py",
+      "contentDigest": "sha256:0374fb71e27d9fd2328718c44c5ef121ef592b54f484381a2de3f52b96725853",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_bench/engine.py",
       "contentDigest": "sha256:f3290b91fc1d19d5a4b2ded81dff050372828644d5e28c72901160f14e960aa5",
       "mode": "100644"
@@ -5899,7 +5904,7 @@
     },
     {
       "path": "python/musubi_bench/spatial_ui.py",
-      "contentDigest": "sha256:b536545cf461a698fd9ea2eb8731fbccba073a7f2048ee9eb7bcc074c4409364",
+      "contentDigest": "sha256:78076ea6decf38fb6a51c8f843537e67002ad362aab161ad026f127661d1067f",
       "mode": "100644"
     },
     {
@@ -6009,12 +6014,12 @@
     },
     {
       "path": "python/musubi_bench/ui/spatial_draw.js",
-      "contentDigest": "sha256:b52e0b36d2154ccd9949e2fdc9150a97071ebcb62c99f37fbdb9c15a979a99e7",
+      "contentDigest": "sha256:8e4d0801fca6a7afd2618cce89e54a0600048c7b7b9968f71ec2f3ff46722dbd",
       "mode": "100644"
     },
     {
       "path": "python/musubi_bench/ui/spatial_ui.js",
-      "contentDigest": "sha256:b472818b7bea7d719ef705aba0e179eaaf25bdd61bc995322e67be21d780468c",
+      "contentDigest": "sha256:d84b1eb2a394621d6f028a5dda49dd9785e2f14168943670438a26b6d1e4d49b",
       "mode": "100644"
     },
     {
@@ -6174,12 +6179,12 @@
     },
     {
       "path": "python/musubi_mcp/tests/test_mcp_server.py",
-      "contentDigest": "sha256:34f71cef524a00f92c903a3617f443c62552e7e01b376877dd169367669e3fc8",
+      "contentDigest": "sha256:2e7e20b9c083533b9a6696d325d0e0a6b8eed0713f8fc509590f9b31b798a220",
       "mode": "100644"
     },
     {
       "path": "python/musubi_mcp/tools.py",
-      "contentDigest": "sha256:b9cc0e84693b09052fc654a1ce6c3cd4b05e1a25a5304f0ebfff0c9495c4d1bb",
+      "contentDigest": "sha256:fa0645836822e41614122cd6c4bafe03f2206dca974bf498e7575c0afa9ac539",
       "mode": "100644"
     },
     {
@@ -6214,12 +6219,27 @@
     },
     {
       "path": "python/musubi_py/__init__.py",
-      "contentDigest": "sha256:8461c90aedf3ccb8497d3e3edf1ceb5d9c99bd427b4d9719e3160b4c35023b6c",
+      "contentDigest": "sha256:a41c47e06968c7c288889240cdc9ce379354a606ad6e042f417e3aad12f6dc4b",
       "mode": "100644"
     },
     {
       "path": "python/musubi_py/client.py",
       "contentDigest": "sha256:716a92a42efb235ccdacc7beb347a1e582e1bb6ff36d2eed76dfce3805e28431",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_py/embodied_evidence.py",
+      "contentDigest": "sha256:cfd99aed9af8537c902881c5483ad571bfde9f561ba4698e0a166937a821077e",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_py/multiscale_observability.py",
+      "contentDigest": "sha256:70b04f008e895ae4d92f6510dd86b7d2662f45afdb489ddc87f63d60ac01fc39",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_py/tests/test_embodied_evidence.py",
+      "contentDigest": "sha256:baf13642702ef54c5ad80be01d426d14874166eb06a38e85b7bf444c78870458",
       "mode": "100644"
     },
     {
@@ -6229,7 +6249,7 @@
     },
     {
       "path": "python/pyproject.toml",
-      "contentDigest": "sha256:e732a2284ec1effafadd0f315d1abd83f508d95368bd84a387fcb4453e237725",
+      "contentDigest": "sha256:af4f9cecfc25ab580f38692b8cc471bc96297040319ab376a944414a240c3880",
       "mode": "100644"
     },
     {
@@ -6254,7 +6274,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:37e4558a20c47238b154b78644a23b63b1f9b50c52a32bb215b4192e2e9ac4b0",
+      "contentDigest": "sha256:f80a932189c5d6cf40715e98f914b8bb26c7ba43f6f3252d9a3ec79b78f7b7b3",
       "mode": "100644"
     },
     {

@@ -556,6 +556,7 @@ fn legacy_platform_seal_and_json_omit_observability() -> io::Result<()> {
         "spatial_diff",
         "spatial_keyframe",
         "keyframe_eviction",
+        "field_resolution",
         "vertical_context",
     ] {
         assert!(env["observation"].get(field).is_none());
@@ -1283,4 +1284,318 @@ mod vertical_position {
         );
         Ok(())
     }
+}
+
+fn multiscale_request(domain: &str) -> Value {
+    let mut req = uxv_ingest_request(domain, "station", 42, Some(1.0), None);
+    req["multi_scale_observability"] = json!({
+        "observation_id":"capture-1", "subject_id":"scene", "sensor_id":"cam",
+        "modality":"optical_rgb", "nuc_state":"not_applicable",
+        "origin_basis":"synthetic_fixture", "barrier_basis":"unspecified",
+        "validity_window_ms":100, "slant_range_m":100.0, "effective_ifov_rad":0.001,
+        "incidence_cos_permille":500, "observed_snr_db":-2.0,
+        "self_occluded":false, "overhead_or_medium_barrier":false,
+        "bands":[
+            {"band_id":"large", "characteristic_extent_mm":1000, "min_required_pixels_permille":5000,
+             "min_snr_cb":-20, "verdict":"observed", "remediation_class":"unspecified", "reason_code":"resolved"},
+            {"band_id":"small", "characteristic_extent_mm":100, "min_required_pixels_permille":5000,
+             "min_snr_cb":null, "verdict":"abstain", "remediation_class":"cross_modality_or_surface_required",
+             "reason_code":"shadow"}
+        ]
+    });
+    req
+}
+
+#[test]
+fn multiscale_seals_bands_and_preserves_priority_through_wal_and_relay()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("sensor")?;
+    let mut req = multiscale_request("ground");
+    let first = call_ok(&mut node, &req);
+    assert_eq!(first["mark"], "DEGRADED");
+    assert_eq!(call(&mut node, &req)["outcome"], "rejected_duplicate");
+    for (id, priority) in [("capture-2", 3), ("capture-3", 0)] {
+        req["multi_scale_observability"]["observation_id"] = json!(id);
+        req["priority"] = json!(priority);
+        let next = call_ok(&mut node, &req);
+        assert_ne!(next["content_digest"], first["content_digest"]);
+    }
+    drop(node);
+    let mut node = dir.open_node("sensor")?;
+    let drain = call_ok(&mut node, &json!({"op":"drain"}));
+    let items = drain["items"].as_array().ok_or("missing replay")?;
+    assert_eq!(items.len(), 3);
+    for item in items {
+        let id = &item["envelope"]["observation"]["multi_scale_observability"]["observation_id"];
+        assert_eq!(item["priority"], u8::from(id != "capture-3"));
+    }
+    let item = &items[0];
+    let env = &item["envelope"];
+    assert_eq!(env["content_digest"], first["content_digest"]);
+    assert_eq!(
+        env["mark"]["reason_code"],
+        "overhead-or-medium-barrier-occluded|multiscale-band-abstained|barrier-origin-inferred-or-simulated"
+    );
+    let notes = env["mark"]["provenance"]
+        .as_array()
+        .ok_or("missing notes")?;
+    for note in [
+        "multiscale_observation_id:capture-1",
+        "multiscale_observability_digest:a498ab51fc964d9acb0ba0b3768c147135ed2abf8726b67e637bed92f3771188",
+        "scale_band:large:observed:unspecified:resolved",
+        "scale_band:small:abstain:cross_modality_or_surface_required:shadow",
+    ] {
+        assert!(notes.contains(&json!(note)), "{notes:?}");
+    }
+    assert_eq!(
+        notes
+            .iter()
+            .filter(|n| *n == "multiscale-observability")
+            .count(),
+        3
+    );
+    let peer_dir = TempStateDir::new()?;
+    let mut peer = peer_dir.open_node("peer")?;
+    let receive = json!({"op":"receive", "envelope":env, "vc":item["vc"]});
+    let mut changed = receive.clone();
+    changed["envelope"]["mark"] = Value::Null;
+    changed["envelope"]["observation"]["multi_scale_observability"]["validity_window_ms"] =
+        json!(101);
+    assert_eq!(
+        call(&mut peer, &changed)["error"],
+        "content_digest mismatch"
+    );
+    call_ok(&mut peer, &receive);
+    let relayed = call_ok(&mut peer, &json!({"op":"drain"}));
+    assert_eq!(relayed["items"][0]["priority"], 1);
+    assert_eq!(relayed["items"][0]["envelope"], *env);
+    Ok(())
+}
+
+#[test]
+fn multiscale_bad_context_and_overclaims_never_enter_queue() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("reject")?;
+    let context = "invalid-multiscale-observability-context";
+    let verdict = "invalid-multiscale-band-verdict";
+    for (path, value, expected) in [
+        ("/observation_id", json!(" "), context),
+        ("/sensor_id", json!(""), context),
+        ("/subject_id", json!(""), context),
+        ("/bands", json!([]), context),
+        ("/bands/0/band_id", json!("small"), context),
+        ("/bands/1/reason_code", json!("not-CleARED"), context),
+        ("/bands/0/characteristic_extent_mm", json!(0), context),
+        ("/bands/1/min_required_pixels_permille", json!(0), context),
+        ("/validity_window_ms", json!(0), context),
+        ("/incidence_cos_permille", json!(1001), context),
+        ("/nuc_state", json!("idle"), context),
+        ("/origin_basis", json!("unknown"), context),
+        ("/overhead_or_medium_barrier", json!(true), context),
+        ("/self_occluded", json!(true), verdict),
+        ("/slant_range_m", Value::Null, verdict),
+        ("/effective_ifov_rad", Value::Null, verdict),
+        ("/incidence_cos_permille", json!(499), verdict),
+        ("/observed_snr_db", json!(-2.01), verdict),
+        (
+            "/bands/0/min_required_pixels_permille",
+            Value::Null,
+            verdict,
+        ),
+        ("/bands/0/verdict", json!("detected"), verdict),
+        (
+            "/bands/0/remediation_class",
+            json!("transient_sensor_state"),
+            verdict,
+        ),
+        ("/bands/1/remediation_class", json!("unspecified"), verdict),
+    ] {
+        let mut req = multiscale_request("air");
+        let field = req["multi_scale_observability"]
+            .pointer_mut(path)
+            .ok_or_else(|| io::Error::other("bad test path"))?;
+        *field = value;
+        let response = call(&mut node, &req);
+        assert_eq!(response["error"], expected, "{path}: {response}");
+        assert_eq!(response["mark"], "INVALID");
+    }
+    assert_eq!(node.store.stats()["pending_len"], 0);
+    Ok(())
+}
+
+fn field_resolution() -> Value {
+    json!({
+        "resolution_id":"r", "finding_id":"f", "episode_id":"e",
+        "outcome":"rescued", "resolved_at_utc_ms":30, "responder_role":"responder",
+        "on_scene_start_utc_ms":10, "on_scene_end_utc_ms":20, "on_scene_radius_m":3.5,
+        "signature_hex":"ab".repeat(64)
+    })
+}
+
+#[test]
+fn field_resolution_appends_without_replacing_sensor_evidence_across_restart()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("station")?;
+    let mut req = uxv_ingest_request("ground", "station", 42, Some(1.0), None);
+    let primary = call_ok(&mut node, &req);
+    req["field_resolution"] = field_resolution();
+    let first = call_ok(&mut node, &req);
+    assert_eq!(first["mark"], "OK");
+    assert_ne!(first["content_digest"], primary["content_digest"]);
+    for (field, priority) in [("resolution_id", 0), ("finding_id", 2), ("episode_id", 3)] {
+        let mut next = req.clone();
+        next["field_resolution"][field] = json!("other");
+        next["priority"] = json!(priority);
+        call_ok(&mut node, &next);
+    }
+    drop(node);
+
+    let mut node = dir.open_node("station")?;
+    req["field_resolution"]["outcome"] = json!("self_evacuated");
+    assert_eq!(call(&mut node, &req)["outcome"], "rejected_duplicate");
+    let drain = call_ok(&mut node, &json!({"op":"drain"}));
+    let items = drain["items"].as_array().ok_or("missing WAL items")?;
+    assert_eq!(items.len(), 5);
+    for expected in [&primary, &first] {
+        assert!(
+            items
+                .iter()
+                .any(|item| item["envelope"]["content_digest"] == expected["content_digest"])
+        );
+    }
+    let peer = TempStateDir::new()?;
+    let mut receiver = peer.open_node("peer")?;
+    for item in items {
+        let env = &item["envelope"];
+        let Some(record) = env["observation"].get("field_resolution") else {
+            assert_eq!(env["content_digest"], primary["content_digest"]);
+            assert!(item.get("priority").is_none()); // Default P2 is implicit.
+            continue;
+        };
+        let priority = u8::from(record["resolution_id"] != "other");
+        assert_eq!(item["priority"], priority);
+        let mut receive = json!({"op":"receive","envelope":env,"vc":item["vc"]});
+        if priority == 0 {
+            receive["priority"] = json!(0);
+        } else if record["finding_id"] == "other" {
+            receive["priority"] = json!(3);
+        }
+        if env["content_digest"] == first["content_digest"] {
+            assert_eq!(*record, field_resolution());
+            assert_eq!(env["mark"]["reason_code"], "normalized");
+            let notes = env["mark"]["provenance"]
+                .as_array()
+                .ok_or("missing notes")?;
+            assert!(notes.ends_with(&[
+                json!("field_resolution_id:r"),
+                json!("field_resolution_finding_id:f"),
+                json!("field_resolution_episode_id:e"),
+                json!("field_resolution_outcome:rescued"),
+                json!("field_resolution_digest:5e620357ebecd56a749044bb14bab5396a8671c9db181f09c2303ddeb8b3a268"),
+            ]));
+            for (field, value) in [
+                ("responder_role", json!("other")),
+                ("resolved_at_utc_ms", json!(31)),
+                ("on_scene_start_utc_ms", json!(11)),
+                ("on_scene_end_utc_ms", json!(21)),
+                ("on_scene_radius_m", json!(3.6)),
+                ("signature_hex", json!("cd".repeat(64))),
+            ] {
+                let mut changed = receive.clone();
+                changed["envelope"]["mark"] = Value::Null;
+                changed["envelope"]["observation"]["field_resolution"][field] = value;
+                assert_eq!(
+                    call(&mut receiver, &changed)["error"],
+                    "content_digest mismatch",
+                    "{field}"
+                );
+            }
+        }
+        call_ok(&mut receiver, &receive);
+        let relayed = call_ok(&mut receiver, &json!({"op":"drain"}));
+        assert_eq!(relayed["items"][0]["envelope"], *env);
+        assert_eq!(relayed["items"][0]["priority"], priority);
+    }
+    Ok(())
+}
+
+#[test]
+fn field_resolution_and_multiscale_scopes_remain_distinct_in_every_domain() -> io::Result<()> {
+    for (domain, outcome) in [
+        ("air", "rescued"),
+        ("ground", "self_evacuated"),
+        ("surface", "sheltering_in_place"),
+        ("subsurface", "not_found_on_arrival"),
+        ("space", "hazard_secured"),
+    ] {
+        let dir = TempStateDir::new()?;
+        let mut node = dir.open_node("station")?;
+        let mut req = multiscale_request(domain);
+        let sensor = req["multi_scale_observability"].take();
+        req["field_resolution"] = json!({
+            "resolution_id":"capture-1", "finding_id":"cam", "episode_id":"scene",
+            "outcome":outcome, "resolved_at_utc_ms":30, "responder_role":"responder",
+            "signature_hex":"ab".repeat(64)
+        });
+        assert_eq!(call_ok(&mut node, &req)["mark"], "OK");
+        req["multi_scale_observability"] = sensor;
+        assert_eq!(call_ok(&mut node, &req)["mark"], "DEGRADED");
+        req["field_resolution"] = Value::Null;
+        assert_eq!(call_ok(&mut node, &req)["mark"], "DEGRADED");
+        assert_eq!(node.store.stats()["pending_len"], 3);
+    }
+    Ok(())
+}
+
+#[test]
+fn field_resolution_invalid_context_never_reaches_feed_or_wal() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("station")?;
+    let mut req = uxv_ingest_request("air", "station", 42, Some(1.0), None);
+    for (field, value) in [
+        ("resolution_id", json!(" ")),
+        ("finding_id", json!("f;")),
+        ("episode_id", json!("")),
+        ("responder_role", json!("a;b")),
+        ("outcome", json!("unknown")),
+        ("resolved_at_utc_ms", json!(0)),
+        ("signature_hex", json!("a".repeat(127))),
+        ("signature_hex", json!("AB".repeat(64))),
+        ("signature_hex", json!("gg".repeat(64))),
+        ("on_scene_start_utc_ms", json!(0)),
+        ("on_scene_end_utc_ms", json!(9)),
+        ("on_scene_radius_m", json!(-1.0)),
+        ("on_scene_radius_m", Value::Null),
+    ] {
+        req["field_resolution"] = field_resolution();
+        req["field_resolution"][field] = value;
+        let response = call(&mut node, &req);
+        assert_eq!(response["mark"], "INVALID", "{field}");
+        assert_eq!(
+            response["error"], "invalid-field-resolution-context",
+            "{field}"
+        );
+    }
+    assert_eq!(node.store.stats()["pending_len"], 0);
+    assert_eq!(node.observations(0)["items"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn field_resolution_cannot_evict_primary_evidence_from_a_full_wal() -> io::Result<()> {
+    let dir = TempStateDir::new()?;
+    let mut node = dir.open_node("station")?;
+    let mut req = uxv_ingest_request("surface", "station", 42, Some(1.0), None);
+    for time in 1..=32 {
+        req["observed_at_us"] = json!(time);
+        call_ok(&mut node, &req);
+    }
+    req["field_resolution"] = field_resolution();
+    req["priority"] = json!(0);
+    assert_eq!(call(&mut node, &req)["outcome"], "rejected_priority");
+    assert_eq!(node.store.stats()["evicted_total"], 0);
+    assert_eq!(node.store.stats()["pending_len"], 32);
+    Ok(())
 }

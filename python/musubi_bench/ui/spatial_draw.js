@@ -30,9 +30,17 @@ function anchor(stage,name='body') {
 export function exposureDirections(frame,mount=[0,0,0],props={}) {
   const channels=frame.channels??{}, rate=channels.angular_rate_rad_s??frame.rates??[0,0,0];
   const delay=((props.skew_ms??props.clock_skew_ms??channels.clock_skew_ms??0)+(props.sampling_window_ms??channels.sampling_window_ms??0)/2)/1000;
+  const {hfov_deg:h,vfov_deg:v}=props;
+  let outline;
+  if(h>0 && h<180 && v>0 && v<180) {
+    const y=Math.tan(h*DEG/2), z=Math.tan(v*DEG/2);
+    outline=[[1,-y,-z],[1,y,-z],[1,y,z],[1,-y,z],[1,-y,-z]].map(point=>unit(point));
+  } else {
+    outline=spatialRing([1,0,0],[.5,.5,.5],0,turn,4);
+  }
   return [0,delay].map(seconds=>{
-    const rotation=mul(rpyMatrix(frame.real_rpy_deg),mul(rpyMatrix(rate.map((value,index)=>value*seconds/DEG*(index===1?-1:1))),rpyMatrix(mount)));
-    return spatialRing([1,0,0],[.5,.5,.5],0,turn,4).map(point=>xformDir(rotation,point));
+    const rotation=mul(rpyMatrix(frame.real_rpy_deg),mul(rpyMatrix(rate.map((value,index)=>value*seconds/DEG*(index===1?-1:1))),rpyMatrix(props.mount_rpy_deg??mount)));
+    return outline.map(point=>xformDir(rotation,point));
   });
 }
 
@@ -235,7 +243,7 @@ export function drawSpatial(stage,layers) {
       const split=views[0].some((point,index)=>Math.hypot(...sub(point,views[1][index]))>1e-7);
       views.forEach((view,index)=>{
         const corners=view.map(point=>add(center,scale(point,span))), color=[...(index?violet:cyan),.92];
-        if(split) { lines.poly(corners,color); for(const point of corners) lines.seg(center,point,color); }
+        if(split || (!index && props.hfov_deg && props.vfov_deg)) { lines.poly(corners,color); for(const point of corners) lines.seg(center,point,color); }
         if(index && props.occluded) for(let sector=0;sector<4;sector++) {
           if(stage.shadows?.[sector] || sector<Math.ceil(4*(stage.reportedOcclusion??props.occluded))) faces.tri(center,corners[sector],corners[sector+1],[.55,0,.04,.72]);
         }
