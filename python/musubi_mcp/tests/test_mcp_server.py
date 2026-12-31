@@ -525,6 +525,20 @@ class ToolTest(unittest.TestCase):
                 dict(host="192.0.2.1", port=1), dict(observations_json=rows, invalidations_json=[{}])]:
             self.rejected(name, **args)
 
+    def test_handling_audit_in_existing_tool(self):
+        hold = dict(platform_domain="air", hold_id="h", policy_id="policy", reason="operator_review",
+                    authorized_role="incident_commander", authorization_signature_hex="f"*64,
+                    window_start_utc_ms=1, window_end_utc_ms=2, target_artifact_digests=[],
+                    created_at_utc_ms=3, expires_at_utc_ms=10)
+        row = dict(data_handling_profile="civil_open", retention_hold=hold)
+        report = self.success("audit_embodied_evidence", observations_json=[row])
+        self.assertEqual(report["handling_profile_counts"], {"civil_open": 1})
+        self.assertEqual(report["active_retention_holds"][0]["hold_id"], "h")
+        self.assertEqual(report["redaction_lineages"], [])
+        self.assertEqual(report["purge_audits"]["purged_bytes"], 0)
+        self.assertEqual(report["media_stream_anchors"]["preempted_stream_count"], 0)
+        self.assertIn("ACTIVE_RETENTION_HOLDS", report["scene_sui"])
+
     def test_embodied_local_cursor(self):
         with patch("socket.socket", autospec=True) as factory:
             conn = factory.return_value.__enter__.return_value

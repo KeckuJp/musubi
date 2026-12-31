@@ -1342,3 +1342,235 @@ fn exclusive_store_reopens_and_appends_at_zero_after_compaction() -> io::Result<
     assert_eq!(dir.open(None)?.store.stats()["pending_len"], 2);
     Ok(())
 }
+
+fn handling_request(domain: &str) -> Value {
+    json!({"op":"ingest","platform_id":"station","lat_deg":1,"lon_deg":5,"observed_at_us":1000,
+        "received_at_ms":42,"sigma_m":1,"platform_domain":domain,"priority":3,
+        "data_handling_profile":"unspecified",
+        "redaction_lineage":{
+            "redaction_id":"r","platform_domain":domain,"parent_observation_digest":"0".repeat(64),
+            "parent_artifact_sha256_hex":"1".repeat(64),"derived_artifact_sha256_hex":"2".repeat(64),
+            "transform_kind":"spatial_mask","tool_or_model_id":"mask","tool_version":"1",
+            "config_digest":"3".repeat(64),"applied_scope":"frame","generated_at_utc_ms":1,
+            "handling_profile_before":"civil_restricted_pii","handling_profile_after":"civil_open"},
+        "retention_hold":{
+            "hold_id":"h","platform_domain":domain,"policy_id":"policy","reason":"incident_investigation",
+            "authorized_role":"incident_commander","authorization_signature_hex":"a".repeat(64),
+            "window_start_utc_ms":1,"window_end_utc_ms":1,"target_artifact_digests":["a".repeat(64)],
+            "created_at_utc_ms":1,"expires_at_utc_ms":2},
+        "purge_audit":{
+            "purge_id":"p","platform_domain":domain,"purge_basis":"authorized_post_mission_purge",
+            "policy_id":"policy","handling_profile":"critical_infrastructure","authorized_role":"privacy_officer",
+            "authorization_signature_hex":"b".repeat(128),"terminal_rest_confirmed":true,
+            "active_retention_hold_overlap":false,"purged_artifact_digests":["c".repeat(64)],
+            "purged_bytes":15,"storage_verified_unlinked":true,"unmanaged_external_media_remaining":["card"],
+            "executed_at_utc_ms":3},
+        "media_stream_anchor":{
+            "stream_session_id":"session","platform_domain":domain,"sensor_id":"cam","modality":"optical_rgb",
+            "transport_kind":"recorded_clip_pull","handling_profile":"civil_open","clock_synced":false,
+            "pose_binding_status":"clock_unsynced_abstain","window_start_utc_ms":1,"window_end_utc_ms":9,
+            "frame_count":4,"allocated_media_kbps":0,"preemption_state":"paused_for_priority_preemption",
+            "preempted_duration_ms":5,"linked_keyframe_digests":["e".repeat(64)],
+            "clip_artifact_sha256_hex":"d".repeat(64)}})
+}
+
+const HANDLING_FIELDS: [&str; 5] = [
+    "data_handling_profile",
+    "redaction_lineage",
+    "retention_hold",
+    "purge_audit",
+    "media_stream_anchor",
+];
+
+#[test]
+fn legacy_contact_seal_omits_absent_handling_fields() -> io::Result<()> {
+    let mut request = json!({"op":"ingest","platform_id":"station","lat_deg":1,"lon_deg":5,
+        "observed_at_us":1000,"received_at_ms":42,"sigma_m":1,"boot_epoch":7,"task_refs":["task-1"],
+        "platform_domain":"ground","platform_contact_state":{"contact_state":"unknown","confirmation_basis":"unmeasured"}});
+    for explicit_null in [false, true] {
+        if explicit_null {
+            for field in HANDLING_FIELDS {
+                request[field] = Value::Null;
+            }
+        }
+        let dir = Dir::new()?;
+        let mut n = dir.open(None)?;
+        assert_eq!(
+            ok(&mut n, &request)["content_digest"],
+            "7844689bfc71c66b158858ef6f0871d1db4dcdf35edc22c8f4bf33c765782279"
+        );
+        let row = n.observations(0);
+        for field in HANDLING_FIELDS {
+            assert!(
+                row["items"][0]["envelope"]["observation"]
+                    .get(field)
+                    .is_none()
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn handling_wal_and_relay_preserve_priority_and_seal() -> io::Result<()> {
+    for domain in ["air", "ground", "surface", "subsurface", "space"] {
+        let dir = Dir::new()?;
+        let dest = Dir::new()?;
+        let mut n = capture_node(&dir, "source")?;
+        let mut peer = capture_node(&dest, "peer")?;
+        let full = handling_request(domain);
+        for field in HANDLING_FIELDS {
+            let mut request = full.clone();
+            for other in HANDLING_FIELDS {
+                if other != field {
+                    request[other] = Value::Null;
+                }
+            }
+            ok(&mut n, &request);
+        }
+        let mut urgent = full.clone();
+        urgent["priority"] = json!(0);
+        ok(&mut n, &urgent);
+        let before = ok(&mut n, &json!({"op":"peek_drain"}));
+        drop(n);
+        let mut n = capture_node(&dir, "source")?;
+        let batch = ok(&mut n, &json!({"op":"drain"}));
+        assert_eq!(before["items"], batch["items"]);
+        for (i, lane) in [3, 1, 1, 1, 2, 0].iter().enumerate() {
+            let item = &batch["items"][i];
+            assert_eq!(item["priority"].as_u64().unwrap_or(2), *lane);
+            let env = &item["envelope"];
+            if i == 5 {
+                assert_eq!(env["observation"]["retention_hold"]["hold_cleared"], false);
+                assert_eq!(
+                    env["mark"]["reason_code"],
+                    "handling-profile-unspecified|unmanaged-external-media-present|media-clock-unsynced-abstain"
+                );
+            }
+            let relay =
+                json!({"op":"receive","envelope":env,"vc":item["vc"],"priority":3,"relay":true});
+            if let Some(field) = HANDLING_FIELDS.get(i) {
+                let mut forged = relay.clone();
+                let r = &mut forged["envelope"]["observation"][*field];
+                match *field {
+                    "redaction_lineage" => r["tool_version"] = json!("2"),
+                    "retention_hold" => r["expires_at_utc_ms"] = json!(3),
+                    "purge_audit" => r["purged_bytes"] = json!(16),
+                    "media_stream_anchor" => r["frame_count"] = json!(5),
+                    _ => *r = json!("civil_open"),
+                }
+                assert_eq!(call(&mut peer, &forged)["error"], "MARK mismatch");
+            }
+            assert_eq!(
+                ok(&mut peer, &relay)["content_digest"],
+                item["content_digest"]
+            );
+        }
+        drop(peer);
+        let mut peer = capture_node(&dest, "peer")?;
+        let items = ok(&mut peer, &json!({"op":"drain"}));
+        for (i, lane) in [3, 1, 1, 1, 2, 1].iter().enumerate() {
+            assert_eq!(items["items"][i]["priority"].as_u64().unwrap_or(2), *lane);
+            assert_eq!(items["items"][i]["envelope"], batch["items"][i]["envelope"]);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn handling_failures_leave_wal_and_feed_untouched() -> io::Result<()> {
+    let dir = Dir::new()?;
+    let mut n = dir.open(None)?;
+    let wal = dir.0.join("wal.ndjson");
+    let before = fs::read(&wal)?;
+    for domain in ["air", "ground", "surface", "subsurface", "space"] {
+        for (field, key, value, reason) in [
+            (
+                "redaction_lineage",
+                "derived_artifact_sha256_hex",
+                json!("1".repeat(64)),
+                "redaction-lineage-invalid",
+            ),
+            (
+                "redaction_lineage",
+                "handling_profile_before",
+                json!("controlled_defense"),
+                "controlled-defense-downgrade-forbidden",
+            ),
+            (
+                "retention_hold",
+                "expires_at_utc_ms",
+                json!(1),
+                "retention-hold-invalid",
+            ),
+            (
+                "retention_hold",
+                "authorization_signature_hex",
+                json!("A".repeat(64)),
+                "retention-hold-invalid",
+            ),
+            (
+                "purge_audit",
+                "active_retention_hold_overlap",
+                json!(true),
+                "purge-blocked-by-retention-hold",
+            ),
+            (
+                "purge_audit",
+                "terminal_rest_confirmed",
+                json!(false),
+                "purge-in-flight-forbidden",
+            ),
+            (
+                "purge_audit",
+                "authorized_role",
+                Value::Null,
+                "purge-audit-invalid",
+            ),
+            (
+                "purge_audit",
+                "storage_verified_unlinked",
+                json!(false),
+                "purge-audit-invalid",
+            ),
+            (
+                "media_stream_anchor",
+                "allocated_media_kbps",
+                json!(1),
+                "media-preemption-nonzero-kbps",
+            ),
+            (
+                "media_stream_anchor",
+                "pose_binding_status",
+                json!("clock_synced_bound"),
+                "media-unsynced-pose-claim",
+            ),
+            (
+                "media_stream_anchor",
+                "clip_artifact_sha256_hex",
+                Value::Null,
+                "media-clip-digest-missing",
+            ),
+            (
+                "media_stream_anchor",
+                "linked_keyframe_digests",
+                json!(["bad"]),
+                "media-stream-anchor-invalid",
+            ),
+        ] {
+            let mut request = handling_request(domain);
+            request[field][key] = value;
+            let response = call(&mut n, &request);
+            assert_eq!(response["error"], reason, "{response}");
+            assert_eq!(response["mark"], "INVALID");
+        }
+        let mut request = handling_request(domain);
+        request["data_handling_profile"] = json!("undeclared");
+        assert_eq!(call(&mut n, &request)["mark"], "INVALID");
+    }
+    assert_eq!(n.observations(0)["items"], json!([]));
+    assert_eq!(fs::read(wal)?, before);
+    drop(n);
+    assert_eq!(dir.open(None)?.store.stats()["pending_len"], 0);
+    Ok(())
+}

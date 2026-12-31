@@ -17,6 +17,14 @@ def build_embodied_spatial_ui(summary_or_items, *, anchor="body"):
              "RESPONDER_PRESENCE_OVERLAP": len(report["responder_presence_overlap"])}
     groups = [[], [], [], [], []]
     coverage, diffs, frames, findings, alerts = groups
+    holds = len(report.get("active_retention_holds", []))
+    paused = report.get("media_stream_anchors", {}).get("preempted_stream_count", 0)
+    if holds:
+        codes["ACTIVE_RETENTION_HOLDS"] = holds
+        alerts.append(f'hold=EnvelopeShape(anchor={at},kind="torus",wake=0)')
+    if paused:
+        codes["MEDIA_PREEMPTED"] = paused
+        alerts.append(f'paused=CometMarker(anchor={at},wake=0)')
     for i, audit in enumerate(report.get("operating_envelope_audits", [])):
         verdict = audit["verdict"]
         codes[verdict] = codes.get(verdict, 0) + 1

@@ -32,6 +32,11 @@ use musubi_types::{
     SpatialFieldObservationSummary, SubsystemFaultInterval, SubsystemFaultKind,
     SubsystemFaultState, SuppressionReason,
 };
+use musubi_types::{
+    DataHandlingProfile, MediaPlaneTransportKind, MediaPoseBindingStatus, MediaPreemptionState,
+    MediaStreamAnchorRecord, PurgeAuditRecord, PurgeBasis, RedactionLineageRecord,
+    RedactionTransformKind, RetentionHoldReason, RetentionHoldRecord,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -1109,6 +1114,210 @@ impl OutboundSuppressionSummaryWire {
     }
 }
 
+// Remote derives keep serialization at the wire boundary. The underlying records
+// are the same pure data used by the canonical encoders and validators.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "DataHandlingProfile", rename_all = "snake_case")]
+enum DataHandlingProfileDef {
+    Unspecified,
+    PublicSynthetic,
+    CivilOpen,
+    CivilRestrictedPii,
+    CriticalInfrastructure,
+    ControlledDefense,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "RedactionTransformKind", rename_all = "snake_case")]
+enum RedactionTransformKindDef {
+    SpatialMask,
+    CoordinateCoarsening,
+    TemporalTrim,
+    RadiometricClamp,
+    MetadataScrub,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "RetentionHoldReason", rename_all = "snake_case")]
+enum RetentionHoldReasonDef {
+    IncidentInvestigation,
+    SafetyMishap,
+    LegalPreservation,
+    OperatorReview,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "PurgeBasis", rename_all = "snake_case")]
+enum PurgeBasisDef {
+    RetentionTtlExpired,
+    DeliveredAndRetired,
+    AuthorizedPostMissionPurge,
+    PrivacyMinimizationPurge,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "MediaPlaneTransportKind", rename_all = "snake_case")]
+enum MediaPlaneTransportKindDef {
+    WebRtc,
+    Rtsp,
+    Srt,
+    RecordedClipPull,
+    AcousticBurst,
+    SpacePayloadDownlink,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "MediaPreemptionState", rename_all = "snake_case")]
+enum MediaPreemptionStateDef {
+    ActiveNominal,
+    BitrateThrottled,
+    PausedForPriorityPreemption,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "MediaPoseBindingStatus", rename_all = "snake_case")]
+enum MediaPoseBindingStatusDef {
+    ClockSyncedBound,
+    ClockUnsyncedAbstain,
+    MountUnspecifiedDegraded,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "PlatformDomain", rename_all = "snake_case")]
+enum PlatformDomainDef {
+    Air,
+    Surface,
+    Ground,
+    Subsurface,
+    Space,
+    Unknown,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "SensorModality", rename_all = "snake_case")]
+enum SensorModalityDef {
+    OpticalRgb,
+    ThermalLwirRadiometric,
+    ThermalLwirNormalized,
+    AcousticSonar,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "RedactionLineageRecord", deny_unknown_fields)]
+struct RedactionLineageRecordDef {
+    redaction_id: String,
+    #[serde(with = "PlatformDomainDef")]
+    platform_domain: PlatformDomain,
+    parent_observation_digest: String,
+    parent_artifact_sha256_hex: String,
+    derived_artifact_sha256_hex: String,
+    #[serde(with = "RedactionTransformKindDef")]
+    transform_kind: RedactionTransformKind,
+    tool_or_model_id: String,
+    tool_version: String,
+    config_digest: String,
+    applied_scope: String,
+    generated_at_utc_ms: u64,
+    #[serde(with = "DataHandlingProfileDef")]
+    handling_profile_before: DataHandlingProfile,
+    #[serde(with = "DataHandlingProfileDef")]
+    handling_profile_after: DataHandlingProfile,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "RetentionHoldRecord", deny_unknown_fields)]
+struct RetentionHoldRecordDef {
+    hold_id: String,
+    #[serde(with = "PlatformDomainDef")]
+    platform_domain: PlatformDomain,
+    policy_id: String,
+    #[serde(with = "RetentionHoldReasonDef")]
+    reason: RetentionHoldReason,
+    authorized_role: String,
+    authorization_signature_hex: String,
+    window_start_utc_ms: u64,
+    window_end_utc_ms: u64,
+    target_artifact_digests: Vec<String>,
+    created_at_utc_ms: u64,
+    expires_at_utc_ms: u64,
+    #[serde(default)]
+    hold_cleared: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "PurgeAuditRecord", deny_unknown_fields)]
+struct PurgeAuditRecordDef {
+    purge_id: String,
+    #[serde(with = "PlatformDomainDef")]
+    platform_domain: PlatformDomain,
+    #[serde(with = "PurgeBasisDef")]
+    purge_basis: PurgeBasis,
+    policy_id: String,
+    #[serde(with = "DataHandlingProfileDef")]
+    handling_profile: DataHandlingProfile,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    authorized_role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    authorization_signature_hex: Option<String>,
+    terminal_rest_confirmed: bool,
+    active_retention_hold_overlap: bool,
+    purged_artifact_digests: Vec<String>,
+    purged_bytes: u64,
+    storage_verified_unlinked: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unmanaged_external_media_remaining: Vec<String>,
+    executed_at_utc_ms: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "MediaStreamAnchorRecord", deny_unknown_fields)]
+struct MediaStreamAnchorRecordDef {
+    stream_session_id: String,
+    #[serde(with = "PlatformDomainDef")]
+    platform_domain: PlatformDomain,
+    sensor_id: String,
+    #[serde(with = "SensorModalityDef")]
+    modality: SensorModality,
+    #[serde(with = "MediaPlaneTransportKindDef")]
+    transport_kind: MediaPlaneTransportKind,
+    #[serde(with = "DataHandlingProfileDef")]
+    handling_profile: DataHandlingProfile,
+    clock_synced: bool,
+    #[serde(with = "MediaPoseBindingStatusDef")]
+    pose_binding_status: MediaPoseBindingStatus,
+    window_start_utc_ms: u64,
+    window_end_utc_ms: u64,
+    frame_count: u64,
+    allocated_media_kbps: u32,
+    #[serde(with = "MediaPreemptionStateDef")]
+    preemption_state: MediaPreemptionState,
+    preempted_duration_ms: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    linked_keyframe_digests: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clip_artifact_sha256_hex: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+struct DataHandlingProfileWire(#[serde(with = "DataHandlingProfileDef")] DataHandlingProfile);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+struct RedactionLineageWire(#[serde(with = "RedactionLineageRecordDef")] RedactionLineageRecord);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+struct RetentionHoldWire(#[serde(with = "RetentionHoldRecordDef")] RetentionHoldRecord);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+struct PurgeAuditWire(#[serde(with = "PurgeAuditRecordDef")] PurgeAuditRecord);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+struct MediaStreamAnchorWire(#[serde(with = "MediaStreamAnchorRecordDef")] MediaStreamAnchorRecord);
+
 fn append_evidence(
     notes: &mut Vec<QualityNote>,
     kind: &str,
@@ -1168,6 +1377,46 @@ impl Observation {
         if let Some(r) = &self.outbound_suppression {
             r.append_notes(notes)?;
         }
+        if let Some(r) = &self.data_handling_profile {
+            append_evidence(
+                notes,
+                "data_handling_profile",
+                embodied::data_handling_profile_mark(&r.0),
+                embodied::data_handling_profile_content_digest(&r.0),
+            )?;
+        }
+        if let Some(r) = &self.redaction_lineage {
+            append_evidence(
+                notes,
+                "redaction_lineage",
+                embodied::redaction_lineage_mark(&r.0),
+                embodied::redaction_lineage_content_digest(&r.0),
+            )?;
+        }
+        if let Some(r) = &self.retention_hold {
+            append_evidence(
+                notes,
+                "retention_hold",
+                embodied::retention_hold_mark(&r.0),
+                embodied::retention_hold_content_digest(&r.0),
+            )?;
+        }
+        if let Some(r) = &self.purge_audit {
+            append_evidence(
+                notes,
+                "purge_audit",
+                embodied::purge_audit_mark(&r.0),
+                embodied::purge_audit_content_digest(&r.0),
+            )?;
+        }
+        if let Some(r) = &self.media_stream_anchor {
+            append_evidence(
+                notes,
+                "media_stream_anchor",
+                embodied::media_stream_anchor_mark(&r.0),
+                embodied::media_stream_anchor_content_digest(&r.0),
+            )?;
+        }
         Ok(())
     }
 }
@@ -1176,6 +1425,16 @@ impl Observation {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Observation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    data_handling_profile: Option<DataHandlingProfileWire>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    redaction_lineage: Option<Box<RedactionLineageWire>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retention_hold: Option<Box<RetentionHoldWire>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    purge_audit: Option<Box<PurgeAuditWire>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    media_stream_anchor: Option<Box<MediaStreamAnchorWire>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     boot_epoch: Option<u64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1268,6 +1527,38 @@ impl Observation {
     }
 
     fn claim_id(&self, source: &str) -> io::Result<String> {
+        let base = self.capture_claim_id(source)?;
+        if self.data_handling_profile.is_none()
+            && self.redaction_lineage.is_none()
+            && self.retention_hold.is_none()
+            && self.purge_audit.is_none()
+            && self.media_stream_anchor.is_none()
+        {
+            return Ok(base);
+        }
+        // Distinguish concurrent records and a clearance from its original hold.
+        // Receipt time stays outside the replay identity.
+        Ok(serde_json::to_string(&(
+            base,
+            "handling-media-v1",
+            &self.data_handling_profile,
+            self.redaction_lineage.as_ref().map(|r| &r.0.redaction_id),
+            self.retention_hold
+                .as_ref()
+                .map(|r| (&r.0.hold_id, r.0.created_at_utc_ms, r.0.hold_cleared)),
+            self.purge_audit.as_ref().map(|r| &r.0.purge_id),
+            self.media_stream_anchor.as_ref().map(|r| {
+                (
+                    &r.0.stream_session_id,
+                    &r.0.sensor_id,
+                    r.0.window_start_utc_ms,
+                    r.0.window_end_utc_ms,
+                )
+            }),
+        ))?)
+    }
+
+    fn capture_claim_id(&self, source: &str) -> io::Result<String> {
         let o = self;
         let base = match (&o.observability, &o.spatial_diff) {
             (obs, Some(diff)) => {
@@ -1526,6 +1817,16 @@ impl StoredEnvelope {
             "spatial_field_summary"
         } else if o.outbound_suppression.is_some() {
             "outbound_suppression"
+        } else if o.redaction_lineage.is_some() {
+            "redaction_lineage"
+        } else if o.retention_hold.is_some() {
+            "retention_hold"
+        } else if o.purge_audit.is_some() {
+            "purge_audit"
+        } else if o.media_stream_anchor.is_some() {
+            "media_stream_anchor"
+        } else if o.data_handling_profile.is_some() {
+            "data_handling_profile"
         } else {
             "platform_state"
         };
@@ -1965,15 +2266,21 @@ impl NodeState {
         let include_envelope = matches!(&envelope, StoredEnvelope::Profile(_));
         let wire = serde_json::to_value(&envelope)?;
         let key = musubi_core::store_and_forward::replay_key(core);
-        // Apply the same P1 floor to ingest and relay, preserving explicit P0.
+        // Ingest and relay share priority floors. Preserve any more urgent lane.
         let mut route = route;
         let mut would_evict = false;
         if let (Some(route), StoredEnvelope::Platform(e)) = (&mut route, &envelope) {
-            let resolution = e.observation.field_resolution.is_some();
-            if (resolution || e.observation.multi_scale_observability.is_some())
-                && route.priority.0 > 1
+            let o = &e.observation;
+            let resolution = o.field_resolution.is_some();
+            if resolution
+                || o.multi_scale_observability.is_some()
+                || o.redaction_lineage.is_some()
+                || o.retention_hold.is_some()
+                || o.purge_audit.is_some()
             {
-                route.priority = Lane(1);
+                route.priority.0 = route.priority.0.min(1);
+            } else if o.media_stream_anchor.is_some() {
+                route.priority.0 = route.priority.0.min(2);
             }
             // A resolution may never displace pending sensor evidence at capacity.
             if resolution {
