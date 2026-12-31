@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 use crate::durable_store::{DrainReceipt, DurableStoreAndForward, Event, Item};
 use crate::profile::{ProfileObservation, ProfileWire};
+use musubi_core::embodied;
 use musubi_core::embodied::{
     field_resolution_content_digest, field_resolution_mark, keyframe_eviction_content_digest,
     keyframe_eviction_mark, multi_scale_observability_content_digest,
@@ -23,6 +24,13 @@ use musubi_types::{
     RadiometricBasis, ScaleBandVerdict, SensorModality, SpatialDiffAssessment,
     SpatialDiffDisposition, SpatialKeyframeRecord, SpatialRegionKind, TargetScaleBand, Timestamps,
     VerticalPositionContext, VerticalProfile, VerticalReferenceDatum,
+};
+use musubi_types::{
+    CandidateRegionCoverage, ContactConfirmationBasis, DisturbanceKind, EnvelopeVerdict,
+    FaultEvidenceBasis, InterventionPhase, OperatingEnvelopeAuditRecord,
+    OutboundSuppressionSummary, PlatformContactKind, PlatformContactStateRecord,
+    SpatialFieldObservationSummary, SubsystemFaultInterval, SubsystemFaultKind,
+    SubsystemFaultState, SuppressionReason,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -166,6 +174,21 @@ pub struct MultiScaleObservabilityWire(Box<MultiScaleObservabilityFields>);
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MultiScaleObservabilityFields {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    thermal_polarity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    scene_delta_k: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    contrast_delta_k: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    illumination_regime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    illumination_basis: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    candidate_regions: Vec<CandidateRegionCoverageWire>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    task_refs: Vec<String>,
+
     observation_id: String,
     subject_id: String,
     sensor_id: String,
@@ -186,6 +209,9 @@ struct MultiScaleObservabilityFields {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TargetScaleBandWire {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expected_target_extent_px: Option<f64>,
+
     band_id: String,
     characteristic_extent_mm: u32,
     min_required_pixels_permille: Option<u32>,
@@ -198,6 +224,8 @@ struct TargetScaleBandWire {
 impl TargetScaleBandWire {
     fn band(&self) -> io::Result<TargetScaleBand> {
         Ok(TargetScaleBand {
+            expected_target_extent_px: self.expected_target_extent_px,
+
             band_id: self.band_id.clone(),
             characteristic_extent_mm: self.characteristic_extent_mm,
             min_required_pixels_permille: self.min_required_pixels_permille,
@@ -225,6 +253,23 @@ impl MultiScaleObservabilityFields {
     fn record(&self) -> io::Result<MultiScaleObservabilityRecord> {
         let context = || invalid("invalid-multiscale-observability-context");
         Ok(MultiScaleObservabilityRecord {
+            thermal_polarity: self.thermal_polarity.clone(),
+            scene_delta_k: self.scene_delta_k,
+            contrast_delta_k: self.contrast_delta_k,
+            illumination_regime: self.illumination_regime.clone(),
+            illumination_basis: self.illumination_basis.clone(),
+            candidate_regions: self
+                .candidate_regions
+                .iter()
+                .map(|r| CandidateRegionCoverage {
+                    region_id: r.region_id.clone(),
+                    observed_fraction_permille: r.observed_fraction_permille,
+                    verdict: r.verdict.clone(),
+                    reason_code: r.reason_code.clone(),
+                })
+                .collect(),
+            task_refs: self.task_refs.clone(),
+
             observation_id: self.observation_id.clone(),
             subject_id: self.subject_id.clone(),
             sensor_id: self.sensor_id.clone(),
@@ -389,6 +434,25 @@ pub struct SpatialDiffWire(Box<SpatialDiffFields>);
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpatialDiffFields {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    changed_area_m2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    residual_clear_span_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    extent_sigma_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pose_offset_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pose_offset_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    overlap_permille: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    previous_keyframe_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    initial_keyframe_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    task_refs: Vec<String>,
+
     region_id: String,
     region_kind: String,
     baseline: BaselineWire,
@@ -432,6 +496,16 @@ impl SpatialDiffFields {
         let base = &self.baseline;
         let context = || invalid("invalid-spatial-diff-context");
         let assessment = SpatialDiffAssessment {
+            changed_area_m2: self.changed_area_m2,
+            residual_clear_span_m: self.residual_clear_span_m,
+            extent_sigma_m: self.extent_sigma_m,
+            pose_offset_m: self.pose_offset_m,
+            pose_offset_deg: self.pose_offset_deg,
+            overlap_permille: self.overlap_permille,
+            previous_keyframe_id: self.previous_keyframe_id.clone(),
+            initial_keyframe_id: self.initial_keyframe_id.clone(),
+            task_refs: self.task_refs.clone(),
+
             region_id: self.region_id.clone(),
             region_kind: match self.region_kind.as_str() {
                 "area_cell" => SpatialRegionKind::AreaCell,
@@ -510,6 +584,13 @@ pub struct SpatialKeyframeWire(Box<SpatialKeyframeFields>);
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpatialKeyframeFields {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mount_angles_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boot_epoch: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    task_refs: Vec<String>,
+
     keyframe_id: String,
     subject_id: String,
     sensor_id: String,
@@ -525,9 +606,15 @@ struct SpatialKeyframeFields {
     roll_deg: f64,
     pitch_deg: f64,
     yaw_deg: f64,
-    mount_roll_deg: f64,
-    mount_pitch_deg: f64,
-    mount_yaw_deg: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mount_roll_deg: Option<f64>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mount_pitch_deg: Option<f64>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mount_yaw_deg: Option<f64>,
+
     hfov_deg: f64,
     vfov_deg: f64,
     pos_sigma_m: Option<f64>,
@@ -542,6 +629,10 @@ impl SpatialKeyframeFields {
     fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
         let context = || invalid("invalid-spatial-keyframe-context");
         let record = SpatialKeyframeRecord {
+            mount_angles_status: self.mount_angles_status.clone(),
+            boot_epoch: self.boot_epoch,
+            task_refs: self.task_refs.clone(),
+
             keyframe_id: self.keyframe_id.clone(),
             subject_id: self.subject_id.clone(),
             sensor_id: self.sensor_id.clone(),
@@ -742,10 +833,364 @@ impl VerticalPositionFields {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CandidateRegionCoverageWire {
+    region_id: String,
+    observed_fraction_permille: u16,
+    verdict: String,
+    reason_code: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubsystemFaultIntervalWire {
+    fault_id: String,
+    subsystem_kind: String,
+    fault_code: String,
+    state: String,
+    opened_at_us: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    closed_at_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boot_epoch: Option<u64>,
+    evidence_basis: String,
+}
+impl SubsystemFaultIntervalWire {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let r = SubsystemFaultInterval {
+            fault_id: self.fault_id.clone(),
+            subsystem_kind: match self.subsystem_kind.as_str() {
+                "magnetometer_heading" => SubsystemFaultKind::MagnetometerHeading,
+                "gnss_navigation" => SubsystemFaultKind::GnssNavigation,
+                "imu_attitude" => SubsystemFaultKind::ImuAttitude,
+                "power_battery" => SubsystemFaultKind::PowerBattery,
+                "propulsion_actuator" => SubsystemFaultKind::PropulsionActuator,
+                "camera_payload" => SubsystemFaultKind::CameraPayload,
+                "thermal_shutter" => SubsystemFaultKind::ThermalShutter,
+                "comms_link" => SubsystemFaultKind::CommsLink,
+                _ => return Err(invalid("invalid-subsystem-kind")),
+            },
+            fault_code: self.fault_code.clone(),
+            state: match self.state.as_str() {
+                "active_unhealthy" => SubsystemFaultState::ActiveUnhealthy,
+                "resolved_recovered" => SubsystemFaultState::ResolvedRecovered,
+                "unmonitored_unknown" => SubsystemFaultState::UnmonitoredUnknown,
+                _ => return Err(invalid("invalid-state")),
+            },
+            opened_at_us: self.opened_at_us,
+            closed_at_us: self.closed_at_us,
+            boot_epoch: self.boot_epoch,
+            evidence_basis: match self.evidence_basis.as_str() {
+                "fc_sys_status" => FaultEvidenceBasis::FcSysStatus,
+                "v4l2_frozen_frame" => FaultEvidenceBasis::V4l2FrozenFrame,
+                "v4l2_frame_timeout" => FaultEvidenceBasis::V4l2FrameTimeout,
+                "sensor_self_test" => FaultEvidenceBasis::SensorSelfTest,
+                "unmonitored" => FaultEvidenceBasis::Unmonitored,
+                _ => return Err(invalid("invalid-evidence-basis")),
+            },
+        };
+        append_evidence(
+            notes,
+            "subsystem_fault",
+            embodied::subsystem_fault_mark(&r),
+            embodied::subsystem_fault_content_digest(&r),
+        )
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OperatingEnvelopeAuditWire {
+    envelope_id: String,
+    verdict: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    horizontal_margin_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vertical_margin_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    time_margin_ms: Option<i64>,
+    vertical_datum: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    breach_opened_at_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    breach_closed_at_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_excursion_m: Option<f64>,
+    reason_code: String,
+}
+impl OperatingEnvelopeAuditWire {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let r = OperatingEnvelopeAuditRecord {
+            envelope_id: self.envelope_id.clone(),
+            verdict: match self.verdict.as_str() {
+                "inside" => EnvelopeVerdict::Inside,
+                "approaching_boundary" => EnvelopeVerdict::ApproachingBoundary,
+                "breached" => EnvelopeVerdict::Breached,
+                "abstain" => EnvelopeVerdict::Abstain,
+                _ => return Err(invalid("invalid-verdict")),
+            },
+            horizontal_margin_m: self.horizontal_margin_m,
+            vertical_margin_m: self.vertical_margin_m,
+            time_margin_ms: self.time_margin_ms,
+            vertical_datum: vertical_datum(&self.vertical_datum)
+                .ok_or_else(|| invalid("invalid-vertical-datum"))?,
+            breach_opened_at_us: self.breach_opened_at_us,
+            breach_closed_at_us: self.breach_closed_at_us,
+            max_excursion_m: self.max_excursion_m,
+            reason_code: self.reason_code.clone(),
+        };
+        append_evidence(
+            notes,
+            "operating_envelope_audit",
+            embodied::operating_envelope_audit_mark(&r),
+            embodied::operating_envelope_audit_content_digest(&r),
+        )
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlatformContactStateWire {
+    contact_state: String,
+    confirmation_basis: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    intervention_phase: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    intervention_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    transition_at_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    battery_remaining_pct: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    battery_voltage_mv: Option<u32>,
+}
+impl PlatformContactStateWire {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let r = PlatformContactStateRecord {
+            contact_state: match self.contact_state.as_str() {
+                "in_flight" => PlatformContactKind::InFlight,
+                "on_ground" => PlatformContactKind::OnGround,
+                "moving" => PlatformContactKind::Moving,
+                "halted_braked" => PlatformContactKind::HaltedBraked,
+                "underway" => PlatformContactKind::Underway,
+                "moored_or_stationkeeping" => PlatformContactKind::MooredOrStationkeeping,
+                "submerged_underway" => PlatformContactKind::SubmergedUnderway,
+                "surfaced_or_bottomed" => PlatformContactKind::SurfacedOrBottomed,
+                "maneuvering" => PlatformContactKind::Maneuvering,
+                "safe_hold_attitude" => PlatformContactKind::SafeHoldAttitude,
+                "unknown" => PlatformContactKind::Unknown,
+                _ => return Err(invalid("invalid-contact-state")),
+            },
+            confirmation_basis: match self.confirmation_basis.as_str() {
+                "fc_extended_sys_state" => ContactConfirmationBasis::FcExtendedSysState,
+                "disarmed_zero_velocity" => ContactConfirmationBasis::DisarmedZeroVelocity,
+                "mode_ack_only_unconfirmed" => ContactConfirmationBasis::ModeAckOnlyUnconfirmed,
+                "sensor_contact" => ContactConfirmationBasis::SensorContact,
+                "unmeasured" => ContactConfirmationBasis::Unmeasured,
+                _ => return Err(invalid("invalid-confirmation-basis")),
+            },
+            intervention_phase: match self.intervention_phase.as_deref() {
+                None => None,
+                Some("command_accepted") => Some(InterventionPhase::CommandAccepted),
+                Some("motion_response_observed") => Some(InterventionPhase::MotionResponseObserved),
+                Some("exited_volume") => Some(InterventionPhase::ExitedVolume),
+                Some("terminal_rest_confirmed") => Some(InterventionPhase::TerminalRestConfirmed),
+                _ => return Err(invalid("invalid-intervention-phase")),
+            },
+            intervention_id: self.intervention_id.clone(),
+            transition_at_us: self.transition_at_us,
+            battery_remaining_pct: self.battery_remaining_pct,
+            battery_voltage_mv: self.battery_voltage_mv,
+        };
+        append_evidence(
+            notes,
+            "platform_contact_state",
+            embodied::platform_contact_state_mark(&r),
+            embodied::platform_contact_state_content_digest(&r),
+        )
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpatialFieldSummaryWire {
+    cell_or_segment_id: String,
+    window_start_us: u64,
+    window_end_us: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link_rssi_dbm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link_delivery_permille: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    comm_lost_at_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    comm_restored_at_us: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    battery_remaining_pct: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    power_draw_w: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    disturbance_speed_mps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    disturbance_heading_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    disturbance_kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    estimated_remaining_endurance_s: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    estimated_return_duration_s: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    endurance_uncertainty_s: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    estimation_basis: Option<String>,
+}
+impl SpatialFieldSummaryWire {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let r = SpatialFieldObservationSummary {
+            cell_or_segment_id: self.cell_or_segment_id.clone(),
+            window_start_us: self.window_start_us,
+            window_end_us: self.window_end_us,
+            link_rssi_dbm: self.link_rssi_dbm,
+            link_delivery_permille: self.link_delivery_permille,
+            comm_lost_at_us: self.comm_lost_at_us,
+            comm_restored_at_us: self.comm_restored_at_us,
+            battery_remaining_pct: self.battery_remaining_pct,
+            power_draw_w: self.power_draw_w,
+            disturbance_speed_mps: self.disturbance_speed_mps,
+            disturbance_heading_deg: self.disturbance_heading_deg,
+            disturbance_kind: match self.disturbance_kind.as_deref() {
+                None => None,
+                Some("wind") => Some(DisturbanceKind::Wind),
+                Some("current") => Some(DisturbanceKind::Current),
+                Some("none_measured") => Some(DisturbanceKind::NoneMeasured),
+                _ => return Err(invalid("invalid-disturbance-kind")),
+            },
+            estimated_remaining_endurance_s: self.estimated_remaining_endurance_s,
+            estimated_return_duration_s: self.estimated_return_duration_s,
+            endurance_uncertainty_s: self.endurance_uncertainty_s,
+            estimation_basis: self.estimation_basis.clone(),
+        };
+        append_evidence(
+            notes,
+            "spatial_field_summary",
+            embodied::spatial_field_summary_mark(&r),
+            embodied::spatial_field_summary_content_digest(&r),
+        )
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OutboundSuppressionSummaryWire {
+    record_kind: String,
+    subject_or_region_id: String,
+    suppressed_count: u64,
+    window_start_us: u64,
+    window_end_us: u64,
+    reason: String,
+}
+impl OutboundSuppressionSummaryWire {
+    fn append_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        let r = OutboundSuppressionSummary {
+            record_kind: self.record_kind.clone(),
+            subject_or_region_id: self.subject_or_region_id.clone(),
+            suppressed_count: self.suppressed_count,
+            window_start_us: self.window_start_us,
+            window_end_us: self.window_end_us,
+            reason: match self.reason.as_str() {
+                "unchanged_coalesced" => SuppressionReason::UnchangedCoalesced,
+                "operator_acknowledged" => SuppressionReason::OperatorAcknowledged,
+                "store_quota_evicted" => SuppressionReason::StoreQuotaEvicted,
+                _ => return Err(invalid("invalid-reason")),
+            },
+        };
+        append_evidence(
+            notes,
+            "outbound_suppression",
+            embodied::outbound_suppression_mark(&r),
+            embodied::outbound_suppression_content_digest(&r),
+        )
+    }
+}
+
+fn append_evidence(
+    notes: &mut Vec<QualityNote>,
+    kind: &str,
+    mark: Mark,
+    digest: [u8; 32],
+) -> io::Result<()> {
+    if mark.status == MarkStatus::Invalid {
+        return Err(invalid(mark.reason_code));
+    }
+    notes.push(QualityNote::neutral(format!(
+        "{kind}_digest:{}",
+        hex(&digest)
+    )));
+    if mark.status == MarkStatus::Degraded {
+        notes.push(QualityNote::degraded(kind, mark.reason_code));
+    }
+    Ok(())
+}
+impl Observation {
+    fn evidence_notes(&self, notes: &mut Vec<QualityNote>) -> io::Result<()> {
+        if !embodied::valid_task_refs(&self.task_refs) {
+            return Err(invalid("invalid-task-refs"));
+        }
+        if let Some(epoch) = self.boot_epoch {
+            notes.push(QualityNote::neutral(format!("boot_epoch:{epoch}")));
+        }
+        for id in &self.task_refs {
+            notes.push(QualityNote::neutral(format!("task_ref:{id}")));
+        }
+        let observed = self
+            .multi_scale_observability
+            .as_ref()
+            .is_some_and(|m| m.0.bands.iter().any(|b| b.verdict == "observed"));
+        for fault in &self.subsystem_faults {
+            fault.append_notes(notes)?;
+            if observed
+                && fault.state == "active_unhealthy"
+                && matches!(
+                    fault.subsystem_kind.as_str(),
+                    "camera_payload" | "magnetometer_heading"
+                )
+            {
+                return Err(invalid(
+                    "observed-verdict-during-active-sensor-or-heading-fault",
+                ));
+            }
+        }
+        if let Some(r) = &self.operating_envelope_audit {
+            r.append_notes(notes)?;
+        }
+        if let Some(r) = &self.platform_contact_state {
+            r.append_notes(notes)?;
+        }
+        if let Some(r) = &self.spatial_field_summary {
+            r.append_notes(notes)?;
+        }
+        if let Some(r) = &self.outbound_suppression {
+            r.append_notes(notes)?;
+        }
+        Ok(())
+    }
+}
+
 /// Platform observation representation used inside a wire envelope.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Observation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boot_epoch: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    task_refs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    subsystem_faults: Vec<SubsystemFaultIntervalWire>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    operating_envelope_audit: Option<Box<OperatingEnvelopeAuditWire>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    platform_contact_state: Option<Box<PlatformContactStateWire>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    spatial_field_summary: Option<Box<SpatialFieldSummaryWire>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    outbound_suppression: Option<Box<OutboundSuppressionSummaryWire>>,
+
     pub platform_id: String,
     lat_deg: f64,
     lon_deg: f64,
@@ -909,6 +1354,7 @@ impl Observation {
             _ => return Err(invalid("invalid platform_domain")),
         };
         let mut notes = Vec::new();
+        o.evidence_notes(&mut notes)?;
         if let Some(sigma) = o.sigma_m {
             notes.push(QualityNote::neutral(format!("sigma_m:{sigma}")));
         } else {
@@ -1045,6 +1491,51 @@ pub(crate) enum StoredEnvelope {
     Profile(Envelope<ProfileObservation>),
 }
 impl StoredEnvelope {
+    pub(crate) fn eviction_metadata(&self) -> (&'static str, i64) {
+        let o = match self {
+            Self::Platform(e) => &e.observation,
+            Self::Profile(e) => {
+                let t = &e.observation.vertical_profile.timestamps;
+                return (
+                    "vertical_profile",
+                    t.observed_at
+                        .map_or(t.received_at, |us| us.div_euclid(1000)),
+                );
+            }
+        };
+        // Attribute a composite envelope once, to its primary evidence.
+        let kind = if o.spatial_keyframe.is_some() {
+            "spatial_keyframe"
+        } else if o.multi_scale_observability.is_some() {
+            "multi_scale_observability"
+        } else if o.spatial_diff.is_some() {
+            "spatial_diff"
+        } else if o.keyframe_eviction.is_some() {
+            "keyframe_eviction"
+        } else if o.field_resolution.is_some() {
+            "field_resolution"
+        } else if o.observability.is_some() {
+            "observability"
+        } else if o.operating_envelope_audit.is_some() {
+            "operating_envelope_audit"
+        } else if !o.subsystem_faults.is_empty() {
+            "subsystem_faults"
+        } else if o.platform_contact_state.is_some() {
+            "platform_contact_state"
+        } else if o.spatial_field_summary.is_some() {
+            "spatial_field_summary"
+        } else if o.outbound_suppression.is_some() {
+            "outbound_suppression"
+        } else {
+            "platform_state"
+        };
+        (
+            kind,
+            o.observed_at_us
+                .map_or(o.received_at_ms, |us| us.div_euclid(1000)),
+        )
+    }
+
     pub const fn content_digest(&self) -> Option<&String> {
         match self {
             Self::Platform(e) => e.content_digest.as_ref(),

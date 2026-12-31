@@ -84,6 +84,38 @@ impl ReplayEntry {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct EvictionWindow {
+    record_kind: String,
+    evicted_count: u64,
+    window_start_ms: i64,
+    window_end_ms: i64,
+    reason: String,
+}
+// The vocabulary of record kinds is closed. Bound retained history even if it grows.
+fn record_loss(windows: &mut VecDeque<EvictionWindow>, item: &Item, reason: &str) {
+    let (kind, t) = item.envelope.eviction_metadata();
+    if let Some(entry) = windows
+        .iter_mut()
+        .find(|w| w.record_kind == kind && w.reason == reason)
+    {
+        entry.evicted_count = entry.evicted_count.saturating_add(1);
+        entry.window_start_ms = entry.window_start_ms.min(t);
+        entry.window_end_ms = entry.window_end_ms.max(t);
+    } else {
+        if windows.len() >= 64 {
+            windows.pop_front();
+        }
+        windows.push_back(EvictionWindow {
+            record_kind: kind.into(),
+            evicted_count: 1,
+            window_start_ms: t,
+            window_end_ms: t,
+            reason: reason.into(),
+        });
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 pub(crate) struct State {
     pub pending: VecDeque<Item>,
@@ -97,6 +129,8 @@ pub(crate) struct State {
     pub link: Link,
     pub local_vc: Clock,
     duplicates_rejected: u64,
+    #[serde(default)]
+    evicted_breakdown: VecDeque<EvictionWindow>,
     evicted_total: u64,
     expired_total: u64,
     drained_total: u64,
@@ -307,13 +341,13 @@ impl DurableStoreAndForward {
     pub fn stats(&self) -> Value {
         let s = &self.state;
         json!({"ok":true,"link":s.link,"pending_len":s.pending.len(),"drained_total":s.drained_total,"duplicates_rejected":s.duplicates_rejected,
-            "evicted_total":s.evicted_total,"expired_total":s.expired_total,"capacity":self.config.capacity,"replay_window_cap":self.config.replay_window_cap,
+            "evicted_total":s.evicted_total,"evicted_breakdown":s.evicted_breakdown,"expired_total":s.expired_total,"capacity":self.config.capacity,"replay_window_cap":self.config.replay_window_cap,
             "in_flight_len":s.in_flight_ids.len(),"retention_ms":self.config.retention_ms,"local_vc":s.local_vc,"recovered_pending_digests":self.recovered})
     }
     pub(crate) fn observation_stats(&self) -> Value {
         let s = &self.state;
         json!({"link":s.link,"pending_len":s.pending.len(),"held_count":s.held_prefix,
-            "replayed_total":s.replayed_total,"evicted_total":s.evicted_total,
+            "replayed_total":s.replayed_total,"evicted_total":s.evicted_total,"evicted_breakdown":s.evicted_breakdown,
             "expired_total":s.expired_total,"capacity":self.config.capacity})
     }
     fn ready(&self) -> io::Result<()> {
@@ -361,6 +395,7 @@ impl DurableStoreAndForward {
                     if i < s.held_prefix {
                         s.held_prefix -= 1;
                     }
+                    record_loss(&mut s.evicted_breakdown, &evicted, "capacity");
                     s.evicted_total += 1;
                 }
                 s.pending.push_back(*item);
@@ -408,6 +443,7 @@ impl DurableStoreAndForward {
             }
             Event::Prune(n) => {
                 for item in s.pending.drain(..n) {
+                    record_loss(&mut s.evicted_breakdown, &item, "retention_ttl");
                     s.in_flight_ids.remove(&item.wal_item_id);
                 }
                 s.held_prefix = s.held_prefix.saturating_sub(n);
@@ -724,4 +760,37 @@ fn open_file(path: &Path) -> io::Result<File> {
         .read(true)
         .append(true)
         .open(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Config, DurableStoreAndForward};
+    use crate::protocol::NodeState;
+    use serde_json::json;
+
+    #[test]
+    fn both_stats_preserve_evicted_kind_time_and_reason() -> std::io::Result<()> {
+        let store = DurableStoreAndForward::open(
+            None,
+            Config {
+                capacity: 1,
+                replay_window_cap: 8,
+                retention_ms: Some(60000),
+            },
+        )?;
+        let mut node = NodeState::new(store);
+        for time in [3000, 1000, 4000] {
+            let request = json!({"op":"ingest","lat_deg":0,"lon_deg":0,"platform_id":"sample","observed_at_us":time,
+                "platform_contact_state":{"contact_state":"unknown","confirmation_basis":"unmeasured"}});
+            let result = node.handle(request.to_string().as_bytes());
+            assert_eq!(result["ok"], true, "{result}");
+        }
+        node.store.prune(i64::MAX)?;
+        let expected = json!([
+            {"record_kind":"platform_contact_state","evicted_count":2,"window_start_ms":1,"window_end_ms":3,"reason":"capacity"},
+            {"record_kind":"platform_contact_state","evicted_count":1,"window_start_ms":4,"window_end_ms":4,"reason":"retention_ttl"}]);
+        assert_eq!(node.store.stats()["evicted_breakdown"], expected);
+        assert_eq!(node.observations(0)["stats"]["evicted_breakdown"], expected);
+        Ok(())
+    }
 }

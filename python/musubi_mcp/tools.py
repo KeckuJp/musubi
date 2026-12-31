@@ -58,7 +58,8 @@ def tool(description, properties, required=()):
 DOCUMENT = {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}
 TOOLS = {
     "musubi_audit_embodied_evidence": tool(
-        "Audit saved JSON or NDJSON evidence or read a local observation window.",
+        "Audit saved JSON, NDJSON or local observations for coverage, task references, sensor faults, "
+        "4D margins, contact evidence, field conditions and suppression windows.",
         {**ENDPOINT, "after": {"type": "integer", "minimum": 0, "maximum": 2**64-1},
          "observations_json": {"type": ["string", "array"]},
          "invalidations_json": {"type": ["string", "array"]}}),

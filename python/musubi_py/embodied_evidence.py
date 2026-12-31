@@ -6,7 +6,7 @@ import math
 import re
 
 from .multiscale_observability import (
-    _DOMAINS, _MODALITIES, _finite, _integer, _text, multi_scale_observability_mark,
+    _DOMAINS, _MODALITIES, _finite, _integer, _text, _valid_refs, multi_scale_observability_mark,
 )
 
 _DATUM = ("unspecified", "wgs84_ellipsoid_hae", "msl_geoid", "agl_ground", "relative_home",
@@ -28,6 +28,8 @@ def _mark(kind, reasons=(), *, invalid=None, **details):
 def _valid(value, rule):
     if isinstance(rule, tuple):
         return value in rule
+    if rule == "i64":
+        return _integer(value, -2**63, _I64)
     if rule == "text":
         return _text(value)
     if rule == "flag":
@@ -37,7 +39,9 @@ def _valid(value, rule):
             r"[0-9a-f]{64}" if rule == "sha" else r"[0-9a-f]{128}", value))
     if rule in ("number", "positive", "sigma"):
         return _finite(value) and (rule == "number" or (value > 0 if rule == "positive" else value >= 0))
-    return _integer(value, 0, {"utc": _I64, "u64": _U64, "u32": 2**32-1, "coverage": 1000}[rule])
+    if rule == "mv":
+        return _integer(value, 0, 1_000_000) and value != 65535
+    return _integer(value, 0, {"utc": _I64, "u64": _U64, "u32": 2**32-1, "coverage": 1000, "pct": 100}[rule])
 
 
 def _fields(data, required, optional=None):
@@ -149,9 +153,20 @@ def _observability_reasons(o):
     return reasons or (["observability-abstained"] if abstain else [])
 
 
+def _diff_claim(value):
+    if isinstance(value, dict):
+        return any(_diff_claim(v) for v in value.values())
+    if isinstance(value, list):
+        return any(map(_diff_claim, value))
+    return isinstance(value, str) and any(t in value.lower() for t in (
+        "通れる", "安全", "危険", "動いていない", "passable", "safe", "unsafe"))
+
+
 def _diff(record, *, allow_partial_wire_candidate=False):
     """Project local candidate identifiers to the count supported by the node."""
     if not isinstance(record, dict):
+        return {}
+    if _diff_claim(record):
         return {}
     data = dict(record)
     if "global_disposition" in data:
@@ -185,13 +200,20 @@ def spatial_diff_mark(record, *, allow_partial_wire_candidate=False):
     reasons = _observability_reasons(obs)
     sources = ("pre_event_dem", "pre_event_ortho", "vector_road_map", "navigational_chart", "prior_survey")
     disposition = data.pop("disposition", None)
-    if (reasons is None or not _fields(baseline, dict(baseline_id="text", source_kind=sources,
+    optional = dict(changed_area_m2="sigma", residual_clear_span_m="sigma", extent_sigma_m="sigma",
+                    pose_offset_m="sigma", pose_offset_deg="sigma", overlap_permille="coverage",
+                    previous_keyframe_id="text", initial_keyframe_id="text")
+    if (not _valid_refs(data.pop("task_refs", [])) or reasons is None or not _fields(baseline, dict(baseline_id="text", source_kind=sources,
                                                      edition="text", sha256_hex="sha"), dict(captured_at_ms="utc"))
             or not _fields(data, dict(region_id="text", region_kind=("area_cell", "linear_corridor"),
                                       observed_coverage_permille="coverage", change_candidate_count="u32",
-                                      shadow_or_seasonal_ambiguity="flag", baseline_staleness_suspected="flag"))):
+                                      shadow_or_seasonal_ambiguity="flag", baseline_staleness_suspected="flag"), optional)):
         return _mark(kind, invalid="invalid-spatial-diff-context")
-    partial = data["observed_coverage_permille"] < 1000
+    partial = (data["observed_coverage_permille"] < 1000 or
+               (data.get("overlap_permille") is not None and data["overlap_permille"] < 1000))
+    if (disposition == "no_change_candidate_in_fully_observed_region"
+            and data.get("overlap_permille") is not None and data["overlap_permille"] < 1000):
+        return _mark(kind, invalid="partial-overlap-cannot-claim-no-change")
     valid_dispositions = ("abstain", "change_or_obstruction_candidate",
                           "no_change_candidate_in_fully_observed_region")
     if (disposition not in valid_dispositions
@@ -199,7 +221,7 @@ def spatial_diff_mark(record, *, allow_partial_wire_candidate=False):
                 and (not data["change_candidate_count"] or (partial and not allow_partial_wire_candidate)))
             or (disposition == "no_change_candidate_in_fully_observed_region"
                 and (partial or data["change_candidate_count"] or data["shadow_or_seasonal_ambiguity"]
-                     or reasons or obs.get("disposition") == "abstain"))):
+                     or data["baseline_staleness_suspected"] or reasons or obs.get("disposition") == "abstain"))):
         return _mark(kind, invalid="invalid-spatial-diff-disposition")
     if partial:
         reasons.append("partial-coverage-unobserved")
@@ -226,20 +248,30 @@ def _frame(record):
 def spatial_keyframe_mark(record):
     k = _frame(record)
     limits = dict(lat_deg=90, lon_deg=180)
-    for prefix in ("", "mount_"):
-        limits.update({prefix + axis + "_deg": limit for axis, limit in zip(("roll", "pitch", "yaw"), (180, 90, 360))})
+    limits.update(roll_deg=180, pitch_deg=90, yaw_deg=360)
+    axes = ("mount_roll_deg", "mount_pitch_deg", "mount_yaw_deg")
+    angles = [k.pop(axis, None) for axis in axes]
+    missing = all(v is None for v in angles)
+    status = k.pop("mount_angles_status", None)
+    if (status not in (None, "unspecified" if missing else "measured")
+            or (not missing and None in angles)):
+        return _mark("spatial-keyframe", invalid="invalid-spatial-keyframe-mount")
+    if not missing and any(not _finite(v) or abs(v) > limit for v, limit in zip(angles, (180, 90, 360))):
+        return _mark("spatial-keyframe", invalid="invalid-spatial-keyframe-context")
+    if not _valid_refs(k.pop("task_refs", [])):
+        return _mark("spatial-keyframe", invalid="invalid-task-refs")
     required = dict(keyframe_id="text", subject_id="text", sensor_id="text", modality=_MODALITIES,
                     sof_monotonic_ns="u64", clock_synced="flag", vertical_datum=_DATUM,
                     hfov_deg="positive", vfov_deg="positive", artifact_sha256_hex="sha",
                     artifact_length_bytes="u64", **dict.fromkeys(limits, "number"))
     sigmas = ("pos_sigma_m", "alt_sigma_m", "att_sigma_deg")
-    optional = dict(handling_profile_id="text", clock_max_error_ms="u64", captured_utc_ms="utc",
+    optional = dict(boot_epoch="u64", handling_profile_id="text", clock_max_error_ms="u64", captured_utc_ms="utc",
                     alt_m="number", **dict.fromkeys(sigmas, "sigma"))
     if (not _fields(k, required, optional) or any(abs(k[name]) > limit for name, limit in limits.items())
             or max(k["hfov_deg"], k["vfov_deg"]) >= 180 or not k["artifact_length_bytes"]
             or (k["clock_synced"] and (k.get("captured_utc_ms") is None or k.get("clock_max_error_ms") is None))):
         return _mark("spatial-keyframe", invalid="invalid-spatial-keyframe-context")
-    reasons = []
+    reasons = ["mount-angles-unspecified"] if missing else []
     if not k["clock_synced"]:
         reasons.append("clock-unanchored")
     if k.get("alt_m") is not None and k["vertical_datum"] == "unspecified":
@@ -290,6 +322,111 @@ def field_resolution_mark(record):
 
 def field_resolution_wire(domain, record):
     return _wire(domain, "field_resolution", record, field_resolution_mark(record))
+
+
+def subsystem_fault_mark(r):
+    kind = "subsystem-fault"
+    required = dict(fault_id="text", fault_code="text", opened_at_us="u64",
+                    subsystem_kind=("magnetometer_heading", "gnss_navigation", "imu_attitude",
+                                    "power_battery", "propulsion_actuator", "camera_payload",
+                                    "thermal_shutter", "comms_link"),
+                    state=("active_unhealthy", "resolved_recovered", "unmonitored_unknown"),
+                    evidence_basis=("fc_sys_status", "v4l2_frozen_frame", "v4l2_frame_timeout",
+                                    "sensor_self_test", "unmonitored"))
+    if (not _fields(r, required, dict(closed_at_us="u64", boot_epoch="u64"))
+            or (r["state"] == "resolved_recovered") != (r.get("closed_at_us") is not None)
+            or (r.get("closed_at_us") is not None and r["closed_at_us"] < r["opened_at_us"])
+            or (r["evidence_basis"] == "unmonitored" and r["state"] != "unmonitored_unknown")):
+        return _mark(kind, invalid="invalid-" + kind)
+    return _mark(kind, [] if r["state"] == "resolved_recovered" else [kind])
+
+
+def subsystem_fault_wire(domain, record):
+    faults = record if isinstance(record, list) else [record]
+    for fault in faults:
+        mark = subsystem_fault_mark(fault)
+        if mark["status"] == "INVALID":
+            raise ValueError(mark["reason_code"])
+    return _wire(domain, "subsystem_faults", faults, _mark("subsystem-fault"))
+
+
+def operating_envelope_audit_mark(r):
+    kind = "operating-envelope-audit"
+    required = dict(envelope_id="text", reason_code="text", vertical_datum=_DATUM,
+                    verdict=("inside", "approaching_boundary", "breached", "abstain"))
+    optional = dict(horizontal_margin_m="number", vertical_margin_m="number", time_margin_ms="i64",
+                    breach_opened_at_us="u64", breach_closed_at_us="u64", max_excursion_m="sigma")
+    if (not _fields(r, required, optional)
+            or (r["vertical_datum"] == "unspecified" and r["verdict"] != "abstain")
+            or (r.get("breach_closed_at_us") is not None and (r.get("breach_opened_at_us") is None
+                or r["breach_closed_at_us"] < r["breach_opened_at_us"]))):
+        return _mark(kind, invalid="invalid-" + kind)
+    return _mark(kind, [kind] if r["verdict"] == "abstain" else [])
+
+
+def operating_envelope_audit_wire(domain, record):
+    return _wire(domain, "operating_envelope_audit", record, operating_envelope_audit_mark(record))
+
+
+_REST = ("on_ground", "halted_braked", "moored_or_stationkeeping", "surfaced_or_bottomed", "safe_hold_attitude")
+_UNCONFIRMED = ("mode_ack_only_unconfirmed", "unmeasured")
+
+
+def platform_contact_state_mark(r):
+    kind = "platform-contact-state"
+    required = dict(contact_state=(*_REST, "in_flight", "moving", "underway", "submerged_underway",
+                                   "maneuvering", "unknown"),
+                    confirmation_basis=(*_UNCONFIRMED, "fc_extended_sys_state", "disarmed_zero_velocity", "sensor_contact"))
+    optional = dict(intervention_phase=("command_accepted", "motion_response_observed", "exited_volume",
+                                        "terminal_rest_confirmed"), intervention_id="text", transition_at_us="u64",
+                    battery_remaining_pct="pct", battery_voltage_mv="mv")
+    if not _fields(r, required, optional):
+        return _mark(kind, invalid="invalid-" + kind)
+    unconfirmed = r["confirmation_basis"] in _UNCONFIRMED
+    terminal = r["contact_state"] in _REST
+    confirmed = r.get("intervention_phase") == "terminal_rest_confirmed"
+    if (unconfirmed and terminal) or (confirmed and not terminal):
+        return _mark(kind, invalid="unconfirmed-terminal-rest-claim")
+    return _mark(kind, [kind] if unconfirmed or r["contact_state"] == "unknown" else [])
+
+
+def platform_contact_state_wire(domain, record):
+    return _wire(domain, "platform_contact_state", record, platform_contact_state_mark(record))
+
+
+def spatial_field_summary_mark(r):
+    kind = "spatial-field-summary"
+    required = dict(cell_or_segment_id="text", window_start_us="u64", window_end_us="u64")
+    optional = dict(link_rssi_dbm="number", link_delivery_permille="coverage", comm_lost_at_us="u64",
+                    comm_restored_at_us="u64", battery_remaining_pct="pct", power_draw_w="number",
+                    disturbance_speed_mps="sigma", disturbance_heading_deg="sigma",
+                    disturbance_kind=("wind", "current", "none_measured"), estimated_remaining_endurance_s="u64",
+                    estimated_return_duration_s="u64", endurance_uncertainty_s="u64", estimation_basis="text")
+    if (not _fields(r, required, optional) or r["window_start_us"] > r["window_end_us"]
+            or (r.get("disturbance_heading_deg") is not None and r["disturbance_heading_deg"] > 360)
+            or any(token in text.lower() for text in (r["cell_or_segment_id"], r.get("estimation_basis") or "")
+                   for token in ("reachable", "can_reach", "行ける", "届く", "guaranteed"))):
+        return _mark(kind, invalid="invalid-" + kind)
+    return _mark(kind)
+
+
+def spatial_field_summary_wire(domain, record):
+    return _wire(domain, "spatial_field_summary", record, spatial_field_summary_mark(record))
+
+
+def outbound_suppression_mark(r):
+    kind = "outbound-suppression"
+    required = dict(record_kind="text", subject_or_region_id="text", suppressed_count="u64",
+                    window_start_us="u64", window_end_us="u64",
+                    reason=("unchanged_coalesced", "operator_acknowledged", "store_quota_evicted"))
+    if (not _fields(r, required) or not r["suppressed_count"] or r["window_start_us"] > r["window_end_us"]
+            or r["record_kind"].strip().lower() == "p0_safety_alert"):
+        return _mark(kind, invalid="invalid-" + kind)
+    return _mark(kind)
+
+
+def outbound_suppression_wire(domain, record):
+    return _wire(domain, "outbound_suppression", record, outbound_suppression_mark(record))
 
 
 def _position(o):
@@ -356,9 +493,10 @@ def _coverage(rows, invalidations):
             continue
         key = cell, row["band_id"]
         observed = row["verdict"] == "observed"
-        # An abstention never erases a sighting. Prefer higher confidence,
+        # An abstention never erases a sighting. Prefer larger projected extent, confidence,
         # tighter uncertainty, then newer evidence with a stable tie break.
-        rank = (observed, row["confidence"], -math.inf if row["sigma_m"] is None else -row["sigma_m"],
+        extent = row.get("expected_target_extent_px")
+        rank = (observed, -1 if extent is None else extent, row["confidence"], -math.inf if row["sigma_m"] is None else -row["sigma_m"],
                 -1 if t is None else t, row["observation_ref"])
         prior, best, first = active.get(key, ((), None, None))
         if observed and t is not None:
@@ -395,6 +533,7 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
     if isinstance(items, dict):
         items = items.get("items", [items])
     history, frames, diffs, resolutions, vertical, evictions = [], [], [], [], [], []
+    tasks, faults, audits, contacts, fields, suppressions = set(), {}, [], [], [], []
     windows = list(responder_windows)
     intervals, unknown, captures = [], set(), []
     for i, item in enumerate(items):
@@ -415,6 +554,29 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
         pos = _position(o)
         if pos["sigma_m"] is not None and not _valid(pos["sigma_m"], "sigma"):
             raise ValueError("invalid sigma")
+        if not _valid_refs(o.get("task_refs", [])) or not isinstance(o.get("subsystem_faults", []), list):
+            raise ValueError("invalid task references or faults")
+        if o.get("boot_epoch") is not None and not _valid(o["boot_epoch"], "u64"):
+            raise ValueError("invalid boot epoch")
+        tasks.update(o.get("task_refs", []))
+        identity = dict(platform_id=o.get("platform_id"), boot_epoch=o.get("boot_epoch"))
+        if identity["platform_id"] is not None and not _text(identity["platform_id"]):
+            raise ValueError("invalid platform identity")
+        impaired = False
+        for fault in subsystem_fault_wire(wire_domain, o.get("subsystem_faults", []))["subsystem_faults"]:
+            impaired |= (fault["state"] == "active_unhealthy"
+                         and fault["subsystem_kind"] in ("camera_payload", "magnetometer_heading"))
+            row = dict(identity, **fault)
+            key = (row["platform_id"], row["boot_epoch"], row["subsystem_kind"], row["fault_id"], row["opened_at_us"])
+            if key not in faults or row["state"] == "resolved_recovered":
+                faults[key] = row
+        for name, build, dest in (
+                ("operating_envelope_audit", operating_envelope_audit_wire, audits),
+                ("platform_contact_state", platform_contact_state_wire, contacts),
+                ("spatial_field_summary", spatial_field_summary_wire, fields),
+                ("outbound_suppression", outbound_suppression_wire, suppressions)):
+            if o.get(name) is not None:
+                dest.append(dict(identity, **build(wire_domain, o[name])[name]))
         if "vertical_context" in o:
             if not isinstance(o["vertical_context"], dict) or "alt_m" in o["vertical_context"]:
                 raise ValueError("invalid-vertical-position-context")
@@ -435,7 +597,9 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
             diff_mark = spatial_diff_mark(d, allow_partial_wire_candidate=True)
             if diff_mark["status"] == "INVALID":
                 raise ValueError(diff_mark["reason_code"])
-            partial_diff = d["observed_coverage_permille"] < 1000
+            tasks.update(d.get("task_refs", []))
+            partial_diff = (d["observed_coverage_permille"] < 1000 or
+                            (d.get("overlap_permille") is not None and d["overlap_permille"] < 1000))
             global_disp = ("abstain" if (partial_diff or d["disposition"] != "change_or_obstruction_candidate")
                            else "change_detected")
             diffs.append(dict(d, **pos, mark=diff_mark, local_candidates=d["change_candidate_count"],
@@ -443,6 +607,8 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
         frame = {}
         if "spatial_keyframe" in o:
             frame = spatial_keyframe_wire(wire_domain, o["spatial_keyframe"])["spatial_keyframe"]
+            tasks.update(frame.get("task_refs", []))
+            frame["platform_id"] = identity["platform_id"]
             frame.update(mark=spatial_keyframe_mark(frame), sigma_m=pos["sigma_m"] if pos["sigma_m"] is not None
                          else frame.get("pos_sigma_m"))
             frames.append(frame)
@@ -470,12 +636,17 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
             mark = multi_scale_observability_mark(m)
             if mark["status"] == "INVALID":
                 raise ValueError(mark["reason_code"])
+            tasks.update(m.get("task_refs", []))
+            if impaired and any(b["verdict"] == "observed" for b in m["bands"]):
+                raise ValueError("observed-verdict-during-active-sensor-or-heading-fault")
+            details = {k: m[k] for k in ("thermal_polarity", "scene_delta_k", "contrast_delta_k",
+                       "illumination_regime", "illumination_basis", "candidate_regions", "task_refs") if k in m}
             confidence = o.get("confidence", 1)
             if not _finite(confidence) or not 0 <= confidence <= 1:
                 raise ValueError("invalid confidence")
             ref = m["observation_id"]
             for band in m["bands"]:
-                history.append(dict(band, **pos, mark=mark, cell_id=m["subject_id"], confidence=confidence,
+                history.append(dict(band, **details, **pos, mark=mark, cell_id=m["subject_id"], confidence=confidence,
                                     captured_utc_ms=t, observation_ref=ref, modality=m["modality"]))
         if "field_resolution" not in o and "keyframe_eviction" not in o:
             captures.append((frame or dict(pos, captured_utc_ms=t), ref, history[first_band:]))
@@ -504,7 +675,13 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
         pair = k["artifact_sha256_hex"], k["artifact_length_bytes"]
         k["status"] = "evicted" if key in evicted else "verified_attached" if pair in attached else "pending_p3"
     coverage = _coverage(history, invalidations)
-    report = dict(coverage=coverage, coverage_history=history, vertical_positions=vertical, spatial_diffs=diffs,
+    report = dict(task_refs=sorted(tasks), subsystem_faults=list(faults.values()),
+                  active_subsystem_faults=[f for f in faults.values() if f["state"] == "active_unhealthy"],
+                  resolved_subsystem_faults=[f for f in faults.values() if f["state"] == "resolved_recovered"],
+                  operating_envelope_audits=audits,
+                  operating_envelope_breaches=[a for a in audits if a["verdict"] == "breached"],
+                  platform_contact_states=contacts, spatial_field_summaries=fields, outbound_suppressions=suppressions,
+                  coverage=coverage, coverage_history=history, vertical_positions=vertical, spatial_diffs=diffs,
                   keyframes=frames, keyframe_evictions=evictions, field_resolutions=resolutions,
                   responder_presence_overlap=overlap, order_unknown_count=len(unknown))
     for name in ("reposition_same_modality", "cross_modality_or_surface_required"):

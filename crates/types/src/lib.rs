@@ -107,8 +107,10 @@ pub enum ScaleBandVerdict {
     Abstain = 1,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TargetScaleBand {
+    pub expected_target_extent_px: Option<f64>,
+
     pub band_id: String,
     pub characteristic_extent_mm: u32,
     pub min_required_pixels_permille: Option<u32>,
@@ -120,6 +122,14 @@ pub struct TargetScaleBand {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MultiScaleObservabilityRecord {
+    pub thermal_polarity: Option<String>,
+    pub scene_delta_k: Option<f64>,
+    pub contrast_delta_k: Option<f64>,
+    pub illumination_regime: Option<String>,
+    pub illumination_basis: Option<String>,
+    pub candidate_regions: Vec<CandidateRegionCoverage>,
+    pub task_refs: Vec<String>,
+
     pub observation_id: String,
     pub subject_id: String,
     pub sensor_id: String,
@@ -303,6 +313,16 @@ pub enum SpatialDiffDisposition {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpatialDiffAssessment {
+    pub changed_area_m2: Option<f64>,
+    pub residual_clear_span_m: Option<f64>,
+    pub extent_sigma_m: Option<f64>,
+    pub pose_offset_m: Option<f64>,
+    pub pose_offset_deg: Option<f64>,
+    pub overlap_permille: Option<u16>,
+    pub previous_keyframe_id: Option<String>,
+    pub initial_keyframe_id: Option<String>,
+    pub task_refs: Vec<String>,
+
     pub region_id: String,
     pub region_kind: SpatialRegionKind,
     pub baseline: BaselineRef,
@@ -382,6 +402,10 @@ pub enum KeyframeEvictionReason {
 /// Capture geometry and reference to a separately stored artifact.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpatialKeyframeRecord {
+    pub mount_angles_status: Option<String>,
+    pub boot_epoch: Option<u64>,
+    pub task_refs: Vec<String>,
+
     pub keyframe_id: String,
     pub subject_id: String,
     pub sensor_id: String,
@@ -397,9 +421,9 @@ pub struct SpatialKeyframeRecord {
     pub roll_deg: f64,
     pub pitch_deg: f64,
     pub yaw_deg: f64,
-    pub mount_roll_deg: f64,
-    pub mount_pitch_deg: f64,
-    pub mount_yaw_deg: f64,
+    pub mount_roll_deg: Option<f64>,
+    pub mount_pitch_deg: Option<f64>,
+    pub mount_yaw_deg: Option<f64>,
     pub hfov_deg: f64,
     pub vfov_deg: f64,
     pub pos_sigma_m: Option<f64>,
@@ -424,4 +448,207 @@ pub struct KeyframeEvictionRecord {
     pub window_end_utc_ms: Option<i64>,
     pub freed_bytes: u64,
     pub reason: KeyframeEvictionReason,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CandidateRegionCoverage {
+    pub region_id: String,
+    pub observed_fraction_permille: u16,
+    pub verdict: String,
+    pub reason_code: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SubsystemFaultKind {
+    MagnetometerHeading = 0,
+    GnssNavigation = 1,
+    ImuAttitude = 2,
+    PowerBattery = 3,
+    PropulsionActuator = 4,
+    CameraPayload = 5,
+    ThermalShutter = 6,
+    CommsLink = 7,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SubsystemFaultState {
+    ActiveUnhealthy = 0,
+    ResolvedRecovered = 1,
+    UnmonitoredUnknown = 2,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum FaultEvidenceBasis {
+    FcSysStatus = 0,
+    V4l2FrozenFrame = 1,
+    V4l2FrameTimeout = 2,
+    SensorSelfTest = 3,
+    Unmonitored = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum EnvelopeVerdict {
+    Inside = 0,
+    ApproachingBoundary = 1,
+    Breached = 2,
+    Abstain = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PlatformContactKind {
+    InFlight = 0,
+    OnGround = 1,
+    Moving = 2,
+    HaltedBraked = 3,
+    Underway = 4,
+    MooredOrStationkeeping = 5,
+    SubmergedUnderway = 6,
+    SurfacedOrBottomed = 7,
+    Maneuvering = 8,
+    SafeHoldAttitude = 9,
+    Unknown = 10,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ContactConfirmationBasis {
+    FcExtendedSysState = 0,
+    DisarmedZeroVelocity = 1,
+    ModeAckOnlyUnconfirmed = 2,
+    SensorContact = 3,
+    Unmeasured = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum InterventionPhase {
+    CommandAccepted = 0,
+    MotionResponseObserved = 1,
+    ExitedVolume = 2,
+    TerminalRestConfirmed = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DisturbanceKind {
+    Wind = 0,
+    Current = 1,
+    NoneMeasured = 2,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SuppressionReason {
+    UnchangedCoalesced = 0,
+    OperatorAcknowledged = 1,
+    StoreQuotaEvicted = 2,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubsystemFaultInterval {
+    pub fault_id: String,
+    pub subsystem_kind: SubsystemFaultKind,
+    pub fault_code: String,
+    pub state: SubsystemFaultState,
+    pub opened_at_us: u64,
+    pub closed_at_us: Option<u64>,
+    pub boot_epoch: Option<u64>,
+    pub evidence_basis: FaultEvidenceBasis,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperatingEnvelopeAuditRecord {
+    pub envelope_id: String,
+    pub verdict: EnvelopeVerdict,
+    pub horizontal_margin_m: Option<f64>,
+    pub vertical_margin_m: Option<f64>,
+    pub time_margin_ms: Option<i64>,
+    pub vertical_datum: VerticalReferenceDatum,
+    pub breach_opened_at_us: Option<u64>,
+    pub breach_closed_at_us: Option<u64>,
+    pub max_excursion_m: Option<f64>,
+    pub reason_code: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlatformContactStateRecord {
+    pub contact_state: PlatformContactKind,
+    pub confirmation_basis: ContactConfirmationBasis,
+    pub intervention_phase: Option<InterventionPhase>,
+    pub intervention_id: Option<String>,
+    pub transition_at_us: Option<u64>,
+    pub battery_remaining_pct: Option<u8>,
+    pub battery_voltage_mv: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpatialFieldObservationSummary {
+    pub cell_or_segment_id: String,
+    pub window_start_us: u64,
+    pub window_end_us: u64,
+    pub link_rssi_dbm: Option<f64>,
+    pub link_delivery_permille: Option<u16>,
+    pub comm_lost_at_us: Option<u64>,
+    pub comm_restored_at_us: Option<u64>,
+    pub battery_remaining_pct: Option<u8>,
+    pub power_draw_w: Option<f64>,
+    pub disturbance_speed_mps: Option<f64>,
+    pub disturbance_heading_deg: Option<f64>,
+    pub disturbance_kind: Option<DisturbanceKind>,
+    pub estimated_remaining_endurance_s: Option<u64>,
+    pub estimated_return_duration_s: Option<u64>,
+    pub endurance_uncertainty_s: Option<u64>,
+    pub estimation_basis: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutboundSuppressionSummary {
+    pub record_kind: String,
+    pub subject_or_region_id: String,
+    pub suppressed_count: u64,
+    pub window_start_us: u64,
+    pub window_end_us: u64,
+    pub reason: SuppressionReason,
+}
+
+/// Horizontal coordinates share a caller-declared local Cartesian frame in metres.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EnvelopeShape {
+    Point {
+        center_m: [f64; 2],
+        radius_m: f64,
+    },
+    Corridor {
+        path_m: Vec<[f64; 2]>,
+        half_width_m: f64,
+    },
+    Polygon {
+        vertices_m: Vec<[f64; 2]>,
+    },
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperatingEnvelope4D {
+    pub envelope_id: String,
+    pub shape: EnvelopeShape,
+    pub vertical_datum: VerticalReferenceDatum,
+    pub floor_m: f64,
+    pub ceiling_m: f64,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub approach_m: f64,
+    pub approach_ms: i64,
+}
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnvelopeSample {
+    pub xy_m: [f64; 2],
+    pub vertical_m: Option<f64>,
+    pub vertical_datum: VerticalReferenceDatum,
+    /// Signed HAE minus MSL at this sample.
+    pub geoid_separation_m: Option<f64>,
+    pub time_ms: i64,
 }

@@ -15,8 +15,18 @@ def build_embodied_spatial_ui(summary_or_items, *, anchor="body"):
     lines = ['links=RibbonTrack(bands=["link_state","divergence"])']
     codes = {"ORDER_UNKNOWN": report["order_unknown_count"],
              "RESPONDER_PRESENCE_OVERLAP": len(report["responder_presence_overlap"])}
-    groups = [[], [], [], []]
-    coverage, diffs, frames, findings = groups
+    groups = [[], [], [], [], []]
+    coverage, diffs, frames, findings, alerts = groups
+    for i, audit in enumerate(report.get("operating_envelope_audits", [])):
+        verdict = audit["verdict"]
+        codes[verdict] = codes.get(verdict, 0) + 1
+        if verdict in ("breached", "approaching_boundary"):
+            shape = "torus" if verdict == "breached" else "ellipsoid"
+            alerts.append(f'boundary{i}=EnvelopeShape(anchor={at},kind="{shape}",wake=0)')
+    for i, fault in enumerate(report.get("active_subsystem_faults", [])):
+        code = fault["subsystem_kind"]
+        codes[code] = codes.get(code, 0) + 1
+        alerts.append(f'fault{i}=CometMarker(anchor={at},wake=0)')
     for i, row in enumerate(report["coverage"]):
         remediation = row["remediation_class"]
         code = row["verdict"] if remediation == "unspecified" else remediation
@@ -37,9 +47,15 @@ def build_embodied_spatial_ui(summary_or_items, *, anchor="body"):
         codes[k["status"]] = codes.get(k["status"], 0) + 1
         error = min(10**9, k.get("clock_max_error_ms") or 0)
         occluded = int(k["subject_id"] in blocked)
-        mount = json.dumps([k.get("mount_"+axis+"_deg", 0) for axis in ("roll", "pitch", "yaw")], allow_nan=False)
-        frames.append(f'view{i}=FrustumField(anchor={at},occluded={occluded},clock_skew_ms={error},'
-                      f'hfov_deg={k["hfov_deg"]},vfov_deg={k["vfov_deg"]},mount_rpy_deg={mount},wake=0)')
+        angles = [k.get("mount_"+axis+"_deg") for axis in ("roll", "pitch", "yaw")]
+        if None in angles:
+            codes["mount-angles-unspecified"] = codes.get("mount-angles-unspecified", 0) + 1
+            frames.append(f'mount{i}=CometMarker(anchor={at},wake=0)')
+        # A legacy FOV-only view has no orientation. Withhold unmeasured capture frusta.
+        if None not in angles or ("mark" not in k and "mount_angles_status" not in k):
+            mount = "" if None in angles else f',mount_rpy_deg={json.dumps(angles, allow_nan=False)}'
+            frames.append(f'view{i}=FrustumField(anchor={at},occluded={occluded},clock_skew_ms={error},'
+                          f'hfov_deg={k["hfov_deg"]},vfov_deg={k["vfov_deg"]}{mount},wake=0)')
         if k.get("pos_sigma_m") is not None:
             radius = min(10**9, k["pos_sigma_m"])
             frames.append(f'uncertainty{i}=EnvelopeShape(anchor={at},kind="sphere",radius={radius},ratio=.5,wake=0)')

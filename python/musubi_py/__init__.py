@@ -3,6 +3,16 @@ from .client import MusubiNodeClient, MusubiNodeProcess, sync_drain_to_peer
 from .multiscale_observability import multi_scale_observability_mark, multi_scale_observability_wire
 
 from .embodied_evidence import (
+    subsystem_fault_mark,
+    subsystem_fault_wire,
+    operating_envelope_audit_mark,
+    operating_envelope_audit_wire,
+    platform_contact_state_mark,
+    platform_contact_state_wire,
+    spatial_field_summary_mark,
+    spatial_field_summary_wire,
+    outbound_suppression_mark,
+    outbound_suppression_wire,
     vertical_position_mark,
     vertical_position_wire,
     spatial_diff_mark,
@@ -16,6 +26,16 @@ from .embodied_evidence import (
 )
 
 __all__ = [
+    "subsystem_fault_mark",
+    "subsystem_fault_wire",
+    "operating_envelope_audit_mark",
+    "operating_envelope_audit_wire",
+    "platform_contact_state_mark",
+    "platform_contact_state_wire",
+    "spatial_field_summary_mark",
+    "spatial_field_summary_wire",
+    "outbound_suppression_mark",
+    "outbound_suppression_wire",
     "vertical_position_mark",
     "vertical_position_wire",
     "spatial_diff_mark",

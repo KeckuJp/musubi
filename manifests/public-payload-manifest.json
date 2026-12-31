@@ -1,11 +1,11 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "c5a9cc5ec326eb544025d2e8925c9c0cbe28dcec",
-  "payloadGitTreeOid": "5d24b278eea85aa146e5ccd3c459c3e335a99d97",
-  "payloadTreeDigest": "sha256:50eb7166648192cbf35d5ed8df0f13b8d2317ec7880ea51b08dbe05cc73c1605",
+  "payloadCommit": "d371bc3a2c1b7784dec6e72f4eeb7a6992185def",
+  "payloadGitTreeOid": "c381c9daee2cac183df62b2109949f24be5820b3",
+  "payloadTreeDigest": "sha256:ab26bbbba2ceac968d0937cd78086759efb23f31ca4fdd0fcb46342b6c8af114",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
-  "fileCount": 1776,
+  "fileCount": 1778,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -354,7 +354,7 @@
     },
     {
       "path": "crates/core/src/embodied.rs",
-      "contentDigest": "sha256:d2de3a5711a839a803bfd341518afc69f1421d8403fcb427c76ce869dd60a7bf",
+      "contentDigest": "sha256:b8f560617d61c989c1d2cf9c45cbc847ecaa661d87cb2e25c5cd2361aa768160",
       "mode": "100644"
     },
     {
@@ -619,7 +619,7 @@
     },
     {
       "path": "crates/musubi-node/src/durable_store.rs",
-      "contentDigest": "sha256:e12ca3141e9e0ac67a9a9f2182f431e6f4b97da30cdea7ea62450e521c43d17e",
+      "contentDigest": "sha256:f50015d790e69cf9febf2b2d12a88ff71607ba78a56b524aed5af4691d51c968",
       "mode": "100644"
     },
     {
@@ -639,7 +639,7 @@
     },
     {
       "path": "crates/musubi-node/src/protocol.rs",
-      "contentDigest": "sha256:c3299ade00e49f4639ee57b286f1a74516ff2f8069051df90b041aa7dfd2150c",
+      "contentDigest": "sha256:d6f12792b8cbf0814de007cc0559b0a25232b222dc0318cd7c6b8f5ac72b5c0f",
       "mode": "100644"
     },
     {
@@ -1644,7 +1644,7 @@
     },
     {
       "path": "crates/types/src/lib.rs",
-      "contentDigest": "sha256:89108f7a1085dafd8eeed4611727e641c4eb6ab4f0d81dcb374f74365b5001a2",
+      "contentDigest": "sha256:0019eba8063510e8f3379a1b14e5aee578aeb6e91038bf124e3a0d60f0e05955",
       "mode": "100644"
     },
     {
@@ -5764,7 +5764,7 @@
     },
     {
       "path": "python/musubi_bench/embodied_view.py",
-      "contentDigest": "sha256:0374fb71e27d9fd2328718c44c5ef121ef592b54f484381a2de3f52b96725853",
+      "contentDigest": "sha256:ee6d54d1934977e58a5604408b19341d5d208cdef52ee3510657c10c6a8063f4",
       "mode": "100644"
     },
     {
@@ -6178,13 +6178,18 @@
       "mode": "100644"
     },
     {
+      "path": "python/musubi_mcp/tests/__init__.py",
+      "contentDigest": "sha256:29dc160cf32c40d477bd7612a4943223371c04b27fd7c16d7c908f26e0366618",
+      "mode": "100644"
+    },
+    {
       "path": "python/musubi_mcp/tests/test_mcp_server.py",
       "contentDigest": "sha256:2e7e20b9c083533b9a6696d325d0e0a6b8eed0713f8fc509590f9b31b798a220",
       "mode": "100644"
     },
     {
       "path": "python/musubi_mcp/tools.py",
-      "contentDigest": "sha256:fa0645836822e41614122cd6c4bafe03f2206dca974bf498e7575c0afa9ac539",
+      "contentDigest": "sha256:dc4a66eb5eed10b4773f52827e2c4747710b5d75ac200b367287b45a58116b3f",
       "mode": "100644"
     },
     {
@@ -6219,7 +6224,7 @@
     },
     {
       "path": "python/musubi_py/__init__.py",
-      "contentDigest": "sha256:a41c47e06968c7c288889240cdc9ce379354a606ad6e042f417e3aad12f6dc4b",
+      "contentDigest": "sha256:f094ef34ae9f5bdc78d6ddc0d8c02c8034b2c2cc10482b205190437c47144dac",
       "mode": "100644"
     },
     {
@@ -6229,12 +6234,17 @@
     },
     {
       "path": "python/musubi_py/embodied_evidence.py",
-      "contentDigest": "sha256:cfd99aed9af8537c902881c5483ad571bfde9f561ba4698e0a166937a821077e",
+      "contentDigest": "sha256:cf04cfa8200005d73a5e5be6b7f0fd5ffbabec7a839033070288c37c9645d8ec",
       "mode": "100644"
     },
     {
       "path": "python/musubi_py/multiscale_observability.py",
-      "contentDigest": "sha256:70b04f008e895ae4d92f6510dd86b7d2662f45afdb489ddc87f63d60ac01fc39",
+      "contentDigest": "sha256:cac000994773d06af830683c98a6bf5eedfdfac9bcc486c909e32ab03fbcb034",
+      "mode": "100644"
+    },
+    {
+      "path": "python/musubi_py/tests/__init__.py",
+      "contentDigest": "sha256:29dc160cf32c40d477bd7612a4943223371c04b27fd7c16d7c908f26e0366618",
       "mode": "100644"
     },
     {
@@ -6274,7 +6284,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:f80a932189c5d6cf40715e98f914b8bb26c7ba43f6f3252d9a3ec79b78f7b7b3",
+      "contentDigest": "sha256:62747e399d9fd2470e21faeac83c82044c6d8db40976311b286c955deb47dfab",
       "mode": "100644"
     },
     {
