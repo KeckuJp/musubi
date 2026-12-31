@@ -59,7 +59,8 @@ DOCUMENT = {"type": "string", MIN_SIZE: 1, MAX_SIZE: LIMIT}
 TOOLS = {
     "musubi_audit_embodied_evidence": tool(
         "Audit saved JSON, NDJSON or local observations for coverage, task references, sensor faults, "
-        "4D margins, contact evidence, field conditions and suppression windows.",
+        "4D margins, contact evidence, field conditions, suppression windows, handling profiles, "
+        "redaction lineage, retention holds, purge audits and media stream preemption.",
         {**ENDPOINT, "after": {"type": "integer", "minimum": 0, "maximum": 2**64-1},
          "observations_json": {"type": ["string", "array"]},
          "invalidations_json": {"type": ["string", "array"]}}),

@@ -1,8 +1,8 @@
 {
   "schemaVersion": "musubi.publication.public-payload-manifest.v1",
-  "payloadCommit": "d371bc3a2c1b7784dec6e72f4eeb7a6992185def",
-  "payloadGitTreeOid": "c381c9daee2cac183df62b2109949f24be5820b3",
-  "payloadTreeDigest": "sha256:ab26bbbba2ceac968d0937cd78086759efb23f31ca4fdd0fcb46342b6c8af114",
+  "payloadCommit": "3bdc15ca342f192dcb3936c8d39809935b8c8ebb",
+  "payloadGitTreeOid": "de359dbfb148c1a958374eac749dea26f813204f",
+  "payloadTreeDigest": "sha256:4d7cd784c2d61e52a5e87c70a2daa746e6640a892ed36b9d652ebb2dd7206b04",
   "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
   "coveragePolicy": "ALL_PAYLOAD_COMMIT_FILES_EXCLUDING_THIS_AND_RELEASE_MANIFEST",
   "fileCount": 1778,
@@ -354,7 +354,7 @@
     },
     {
       "path": "crates/core/src/embodied.rs",
-      "contentDigest": "sha256:b8f560617d61c989c1d2cf9c45cbc847ecaa661d87cb2e25c5cd2361aa768160",
+      "contentDigest": "sha256:96e0423edc32ba100efa2bbda1a082d735485e5725406d9fd4b8fb4c9025e496",
       "mode": "100644"
     },
     {
@@ -639,7 +639,7 @@
     },
     {
       "path": "crates/musubi-node/src/protocol.rs",
-      "contentDigest": "sha256:d6f12792b8cbf0814de007cc0559b0a25232b222dc0318cd7c6b8f5ac72b5c0f",
+      "contentDigest": "sha256:38abf214295bb788c0501a99990ffa80a470e0ec9850fdcfef455b782fa8af34",
       "mode": "100644"
     },
     {
@@ -654,7 +654,7 @@
     },
     {
       "path": "crates/musubi-node/tests/recovery.rs",
-      "contentDigest": "sha256:90490482bd95a8f41176db361d5dcd0c95ab1f6542c508a4e788fb1268dfe899",
+      "contentDigest": "sha256:2026e0c7e76d88f368c4677b0bb5374ac0db4cecdcbe41a5c33e5bbda6a6eff7",
       "mode": "100644"
     },
     {
@@ -1644,7 +1644,7 @@
     },
     {
       "path": "crates/types/src/lib.rs",
-      "contentDigest": "sha256:0019eba8063510e8f3379a1b14e5aee578aeb6e91038bf124e3a0d60f0e05955",
+      "contentDigest": "sha256:fa563436650bc3371bb07ea093a52e51a3cac6b6c4d8233ff4bd93a3a12634c2",
       "mode": "100644"
     },
     {
@@ -5764,7 +5764,7 @@
     },
     {
       "path": "python/musubi_bench/embodied_view.py",
-      "contentDigest": "sha256:ee6d54d1934977e58a5604408b19341d5d208cdef52ee3510657c10c6a8063f4",
+      "contentDigest": "sha256:4ae5862f87a3b35db65648e7f016cd6dc09be88b8b61a053c7ce2336c2d481bc",
       "mode": "100644"
     },
     {
@@ -6184,12 +6184,12 @@
     },
     {
       "path": "python/musubi_mcp/tests/test_mcp_server.py",
-      "contentDigest": "sha256:2e7e20b9c083533b9a6696d325d0e0a6b8eed0713f8fc509590f9b31b798a220",
+      "contentDigest": "sha256:9acde905eae1bd980831c573c668c410da862fa28c7f4f12dee5b491339780ec",
       "mode": "100644"
     },
     {
       "path": "python/musubi_mcp/tools.py",
-      "contentDigest": "sha256:dc4a66eb5eed10b4773f52827e2c4747710b5d75ac200b367287b45a58116b3f",
+      "contentDigest": "sha256:762798f6ff9a8785fc952b2e717e853a62aa90393f15085156bddba4bf0c77e2",
       "mode": "100644"
     },
     {
@@ -6224,7 +6224,7 @@
     },
     {
       "path": "python/musubi_py/__init__.py",
-      "contentDigest": "sha256:f094ef34ae9f5bdc78d6ddc0d8c02c8034b2c2cc10482b205190437c47144dac",
+      "contentDigest": "sha256:a43b4a432997b4fd2b2ec3be265fae5a6a833067676f33d7fe09fa4e6136ddda",
       "mode": "100644"
     },
     {
@@ -6234,7 +6234,7 @@
     },
     {
       "path": "python/musubi_py/embodied_evidence.py",
-      "contentDigest": "sha256:cf04cfa8200005d73a5e5be6b7f0fd5ffbabec7a839033070288c37c9645d8ec",
+      "contentDigest": "sha256:7c0db3a08a93fb059bb0b295f11b197fa7c4238101b79333ec3ccbf79d253087",
       "mode": "100644"
     },
     {
@@ -6249,7 +6249,7 @@
     },
     {
       "path": "python/musubi_py/tests/test_embodied_evidence.py",
-      "contentDigest": "sha256:baf13642702ef54c5ad80be01d426d14874166eb06a38e85b7bf444c78870458",
+      "contentDigest": "sha256:f23ac712f114e04ac0f22a429b3c674cbbf65c1a97b003d488f0e8cc663ae94b",
       "mode": "100644"
     },
     {
@@ -6284,7 +6284,7 @@
     },
     {
       "path": "sbom/source-sbom.json",
-      "contentDigest": "sha256:62747e399d9fd2470e21faeac83c82044c6d8db40976311b286c955deb47dfab",
+      "contentDigest": "sha256:5e62b2000064daf3dde12c82b7ad9ecb68b82f81e50ca479347776d224442034",
       "mode": "100644"
     },
     {

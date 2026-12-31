@@ -32,6 +32,10 @@ def _valid(value, rule):
         return _integer(value, -2**63, _I64)
     if rule == "text":
         return _text(value)
+    if rule == "string":
+        return isinstance(value, str) and not any(0xD800 <= ord(c) <= 0xDFFF for c in value)
+    if rule == "digests":
+        return isinstance(value, list) and all(_valid(d, "sha") for d in value)
     if rule == "flag":
         return type(value) is bool
     if rule in ("sha", "signature"):
@@ -523,6 +527,152 @@ def _attachments(artifacts):
     return pairs
 
 
+_PROFILES = ("unspecified", "public_synthetic", "civil_open", "civil_restricted_pii",
+             "critical_infrastructure", "controlled_defense")
+# Match Serde's snake_case conversion, including adjacent numbered priorities.
+MEDIA_PREEMPTION_STATES = tuple(
+    re.sub(r"(?<!^)(?=[A-Z])", "_", variant).lower()
+    for variant in ("ActiveNominal", "BitrateThrottled", "PausedForPriorityPreemption")
+)
+_PAUSED = MEDIA_PREEMPTION_STATES[2]
+_POST_MISSION = "authorized_post_mission_purge"
+_WINDOW = dict(window_start_utc_ms="u64", window_end_utc_ms="u64")
+
+
+def validate_data_handling_profile(profile):
+    """Return a declared wire profile, preserving explicit uncertainty."""
+    if profile not in _PROFILES:
+        raise ValueError("invalid data_handling_profile")
+    return profile
+
+
+def _handling_record(domain, record, fields, error):
+    # Accept a complete record or the SDK's (domain, record) form.
+    if isinstance(domain, dict) and record is None:
+        record, domain = domain, None
+    if record is None:
+        record = fields
+    elif fields or not isinstance(record, dict):
+        raise ValueError(error)
+    data = deepcopy(record)
+    if domain is not None:
+        if data.setdefault("platform_domain", domain) != domain:
+            raise ValueError(error)
+    if data.get("platform_domain") not in (*_DOMAINS, "unknown"):
+        raise ValueError(error)
+    return data
+
+
+def _signature_valid(value):
+    return isinstance(value, str) and bool(re.fullmatch("[0-9a-f]{64,}", value))
+
+
+def build_redaction_lineage_wire(domain=None, record=None, **fields):
+    error = "redaction-lineage-invalid"
+    r = _handling_record(domain, record, fields, error)
+    required = dict(redaction_id="text", platform_domain=(*_DOMAINS, "unknown"),
+                    parent_observation_digest="sha", parent_artifact_sha256_hex="sha",
+                    derived_artifact_sha256_hex="sha", config_digest="sha", tool_or_model_id="text",
+                    tool_version="text", applied_scope="text", generated_at_utc_ms="u64",
+                    transform_kind=("spatial_mask", "coordinate_coarsening", "temporal_trim",
+                                    "radiometric_clamp", "metadata_scrub"),
+                    handling_profile_before=_PROFILES, handling_profile_after=_PROFILES)
+    if (not _fields(r, required) or r["parent_artifact_sha256_hex"] == r["derived_artifact_sha256_hex"]
+            or r["handling_profile_after"] == "unspecified"):
+        raise ValueError(error)
+    if (r["handling_profile_before"] == "controlled_defense"
+            and r["handling_profile_after"] in ("civil_open", "public_synthetic")):
+        raise ValueError("controlled-defense-downgrade-forbidden")
+    return dict(platform_domain=r["platform_domain"], redaction_lineage=r)
+
+
+def build_retention_hold_wire(domain=None, record=None, **fields):
+    error = "retention-hold-invalid"
+    r = _handling_record(domain, record, fields, error)
+    r.setdefault("hold_cleared", False)
+    required = dict(hold_id="text", platform_domain=(*_DOMAINS, "unknown"), policy_id="text",
+                    reason=("incident_investigation", "safety_mishap", "legal_preservation", "operator_review"),
+                    authorized_role="text", authorization_signature_hex="text", target_artifact_digests="digests",
+                    created_at_utc_ms="u64", expires_at_utc_ms="u64", hold_cleared="flag", **_WINDOW)
+    if (not _fields(r, required) or not _signature_valid(r["authorization_signature_hex"])
+            or r["window_end_utc_ms"] < r["window_start_utc_ms"]
+            or r["expires_at_utc_ms"] <= r["created_at_utc_ms"]):
+        raise ValueError(error)
+    return dict(platform_domain=r["platform_domain"], retention_hold=r)
+
+
+def build_purge_audit_wire(domain=None, record=None, **fields):
+    error = "purge-audit-invalid"
+    r = _handling_record(domain, record, fields, error)
+    if r.get("active_retention_hold_overlap") is True:
+        raise ValueError("purge-blocked-by-retention-hold")
+    post = r.get("purge_basis") == _POST_MISSION
+    if post and r.get("terminal_rest_confirmed") is False:
+        raise ValueError("purge-in-flight-forbidden")
+    required = dict(purge_id="text", platform_domain=(*_DOMAINS, "unknown"), policy_id="text",
+                    handling_profile=_PROFILES, terminal_rest_confirmed="flag",
+                    purge_basis=("retention_ttl_expired", "delivered_and_retired", _POST_MISSION,
+                                 "privacy_minimization_purge"),
+                    active_retention_hold_overlap="flag", purged_artifact_digests="digests", purged_bytes="u64",
+                    storage_verified_unlinked="flag", executed_at_utc_ms="u64")
+    optional = dict(authorized_role="string", authorization_signature_hex="string")
+    remaining = r.pop("unmanaged_external_media_remaining", [])
+    if (not _fields(r, required, optional) or not r["purged_artifact_digests"]
+            or not r["storage_verified_unlinked"] or not isinstance(remaining, list)
+            or not all(_valid(s, "string") for s in remaining)
+            or (post and (not _text(r.get("authorized_role"))
+                          or not _signature_valid(r.get("authorization_signature_hex"))))):
+        raise ValueError(error)
+    if remaining:
+        r["unmanaged_external_media_remaining"] = remaining
+    return dict(platform_domain=r["platform_domain"], purge_audit={k: v for k, v in r.items() if v is not None})
+
+
+def build_media_stream_anchor_wire(domain=None, record=None, **fields):
+    error = "media-stream-anchor-invalid"
+    r = _handling_record(domain, record, fields, error)
+    rate = r.get("allocated_media_kbps")
+    if r.get("preemption_state") == _PAUSED and _valid(rate, "u32") and rate:
+        raise ValueError("media-preemption-nonzero-kbps")
+    if r.get("clock_synced") is False and r.get("pose_binding_status") != "clock_unsynced_abstain":
+        raise ValueError("media-unsynced-pose-claim")
+    if r.get("transport_kind") == "recorded_clip_pull" and not _valid(r.get("clip_artifact_sha256_hex"), "sha"):
+        raise ValueError("media-clip-digest-missing")
+    required = dict(stream_session_id="text", platform_domain=(*_DOMAINS, "unknown"), sensor_id="text",
+                    modality=_MODALITIES, transport_kind=("web_rtc", "rtsp", "srt", "recorded_clip_pull",
+                                                          "acoustic_burst", "space_payload_downlink"),
+                    handling_profile=_PROFILES, clock_synced="flag", frame_count="u64", allocated_media_kbps="u32",
+                    pose_binding_status=("clock_synced_bound", "clock_unsynced_abstain", "mount_unspecified_degraded"),
+                    preemption_state=MEDIA_PREEMPTION_STATES,
+                    preempted_duration_ms="u64", **_WINDOW)
+    linked = r.pop("linked_keyframe_digests", [])
+    if (not _fields(r, required, dict(clip_artifact_sha256_hex="sha")) or not _valid(linked, "digests")
+            or r["window_end_utc_ms"] < r["window_start_utc_ms"]):
+        raise ValueError(error)
+    if linked:
+        r["linked_keyframe_digests"] = linked
+    return dict(platform_domain=r["platform_domain"], media_stream_anchor={k: v for k, v in r.items() if v is not None})
+
+
+def _handling_summary(profiles, lineages, holds, purges, streams, observed_ms):
+    # Replay against evidence time, independent of wall clock and input order.
+    states = {}
+    for h in holds:
+        key = (h["platform_id"], h["platform_domain"], h["policy_id"], h["hold_id"], h["created_at_utc_ms"])
+        if key not in states or h["hold_cleared"]:
+            states[key] = h
+    active = [h for h in states.values() if not h["hold_cleared"] and h["expires_at_utc_ms"] > observed_ms]
+    paused = {(m["platform_id"], m["platform_domain"], m["stream_session_id"])
+              for m in streams if m["preemption_state"] == _PAUSED}
+    return dict(handling_profile_counts=profiles, redaction_lineages=lineages, retention_holds=holds,
+                active_retention_holds=active,
+                purge_audits=dict(records=purges, purged_bytes=sum(p["purged_bytes"] for p in purges),
+                                  unmanaged_external_media_warnings=sum(
+                                      bool(p.get("unmanaged_external_media_remaining")) for p in purges)),
+                media_stream_anchors=dict(records=streams, preempted_stream_count=len(paused),
+                                          total_preempted_duration_ms=sum(m["preempted_duration_ms"] for m in streams)))
+
+
 def summarize_embodied_observations(items, *, invalidations=(), attached_artifacts=(), responder_windows=()):
     """Reduce saved or live envelopes without changing source rows or inferring absence."""
     if isinstance(items, (str, bytes)):
@@ -534,6 +684,8 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
         items = items.get("items", [items])
     history, frames, diffs, resolutions, vertical, evictions = [], [], [], [], [], []
     tasks, faults, audits, contacts, fields, suppressions = set(), {}, [], [], [], []
+    profiles, lineages, holds, purges, streams = {}, [], [], [], []
+    observed_ms = 0
     windows = list(responder_windows)
     intervals, unknown, captures = [], set(), []
     for i, item in enumerate(items):
@@ -562,6 +714,16 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
         identity = dict(platform_id=o.get("platform_id"), boot_epoch=o.get("boot_epoch"))
         if identity["platform_id"] is not None and not _text(identity["platform_id"]):
             raise ValueError("invalid platform identity")
+        if o.get("data_handling_profile") is not None:
+            profile = validate_data_handling_profile(o["data_handling_profile"])
+            profiles[profile] = profiles.get(profile, 0) + 1
+        for name, build, dest in (
+                ("redaction_lineage", build_redaction_lineage_wire, lineages),
+                ("retention_hold", build_retention_hold_wire, holds),
+                ("purge_audit", build_purge_audit_wire, purges),
+                ("media_stream_anchor", build_media_stream_anchor_wire, streams)):
+            if o.get(name) is not None:
+                dest.append(dict(identity, **build(record=o[name])[name]))
         impaired = False
         for fault in subsystem_fault_wire(wire_domain, o.get("subsystem_faults", []))["subsystem_faults"]:
             impaired |= (fault["state"] == "active_unhealthy"
@@ -629,6 +791,8 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
             t = o["observed_at_us"] // 1000
         if t is not None and not _valid(t, "utc"):
             raise ValueError("invalid capture time")
+        if t is not None:
+            observed_ms = max(observed_ms, t)
         ref = envelope.get("content_digest", o.get("observation_id", str(i)))
         first_band = len(history)
         if "multi_scale_observability" in o:
@@ -684,6 +848,7 @@ def summarize_embodied_observations(items, *, invalidations=(), attached_artifac
                   coverage=coverage, coverage_history=history, vertical_positions=vertical, spatial_diffs=diffs,
                   keyframes=frames, keyframe_evictions=evictions, field_resolutions=resolutions,
                   responder_presence_overlap=overlap, order_unknown_count=len(unknown))
+    report.update(_handling_summary(profiles, lineages, holds, purges, streams, observed_ms))
     for name in ("reposition_same_modality", "cross_modality_or_surface_required"):
         report[name] = sorted({r["cell_id"] for r in coverage if r["remediation_class"] == name})
     return report

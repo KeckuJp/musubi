@@ -3,6 +3,11 @@ from .client import MusubiNodeClient, MusubiNodeProcess, sync_drain_to_peer
 from .multiscale_observability import multi_scale_observability_mark, multi_scale_observability_wire
 
 from .embodied_evidence import (
+    validate_data_handling_profile,
+    build_redaction_lineage_wire,
+    build_retention_hold_wire,
+    build_purge_audit_wire,
+    build_media_stream_anchor_wire,
     subsystem_fault_mark,
     subsystem_fault_wire,
     operating_envelope_audit_mark,
@@ -26,6 +31,11 @@ from .embodied_evidence import (
 )
 
 __all__ = [
+    "validate_data_handling_profile",
+    "build_redaction_lineage_wire",
+    "build_retention_hold_wire",
+    "build_purge_audit_wire",
+    "build_media_stream_anchor_wire",
     "subsystem_fault_mark",
     "subsystem_fault_wire",
     "operating_envelope_audit_mark",

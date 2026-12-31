@@ -193,3 +193,123 @@ class Reduction(unittest.TestCase):
                       base_uncertainty_ns=5, drift_ppb=1)
         rows = [dict(clock_anchor=dict(anchor, clock_id=str(n)), observed_monotonic_ns=n) for n in (1, 13, 26)]
         self.assertEqual(api.summarize_embodied_observations(rows)["order_unknown_count"], 2)
+
+
+class HandlingEvidence(unittest.TestCase):
+    def setUp(self):
+        self.lineage = dict(redaction_id="r", parent_observation_digest="0"*64, parent_artifact_sha256_hex="1"*64,
+                            derived_artifact_sha256_hex="2"*64, transform_kind="spatial_mask", tool_or_model_id="mask",
+                            tool_version="1", config_digest="3"*64, applied_scope="frame", generated_at_utc_ms=4,
+                            handling_profile_before="civil_restricted_pii", handling_profile_after="civil_open")
+        self.hold = dict(hold_id="h", policy_id="policy", reason="legal_preservation", authorized_role="safety_auditor",
+                         authorization_signature_hex="a"*64, window_start_utc_ms=1, window_end_utc_ms=1,
+                         target_artifact_digests=["4"*64], created_at_utc_ms=2, expires_at_utc_ms=100)
+        self.purge = dict(purge_id="p", purge_basis="authorized_post_mission_purge", policy_id="policy",
+                          handling_profile="controlled_defense", authorized_role="privacy_officer",
+                          authorization_signature_hex="a"*128, terminal_rest_confirmed=True,
+                          active_retention_hold_overlap=False, purged_artifact_digests=["5"*64], purged_bytes=12,
+                          storage_verified_unlinked=True, unmanaged_external_media_remaining=["card"],
+                          executed_at_utc_ms=5)
+        self.media = dict(stream_session_id="s", sensor_id="cam", modality="optical_rgb", transport_kind="web_rtc",
+                          handling_profile="public_synthetic", clock_synced=True,
+                          pose_binding_status="mount_unspecified_degraded", window_start_utc_ms=1, window_end_utc_ms=9,
+                          frame_count=1, allocated_media_kbps=0, preemption_state=api.embodied_evidence.MEDIA_PREEMPTION_STATES[2],
+                          preempted_duration_ms=4, linked_keyframe_digests=["6"*64])
+
+    @staticmethod
+    def run_node(rows):
+        binary = Path(__file__).resolve().parents[3]/"target/debug/musubi-node"
+        requests = [dict(op="ingest", platform_id="station", lat_deg=0, lon_deg=0, received_at_ms=10,
+                         observed_at_us=10000+i, sigma_m=1, **r) for i, r in enumerate(rows)]
+        data = "".join(json.dumps(r)+"\n" for r in requests+[dict(op="observations")])
+        result = subprocess.run([str(binary), "--stdio"], input=data, text=True, capture_output=True, check=True)
+        responses = [json.loads(line) for line in result.stdout.splitlines()]
+        return responses[:-1], responses[-1]["items"]
+
+    def test_wire_and_summary_across_domains(self):
+        rows = []
+        for domain, profile, transport in zip(
+                DOMAINS, ("unspecified", "public_synthetic", "civil_open", "civil_restricted_pii", "critical_infrastructure"),
+                ("web_rtc", "rtsp", "srt", "acoustic_burst", "space_payload_downlink")):
+            row = dict(data_handling_profile=api.validate_data_handling_profile(profile))
+            row.update(api.build_redaction_lineage_wire(domain, self.lineage))
+            row.update(api.build_retention_hold_wire(dict(self.hold, platform_domain=domain)))
+            row.update(api.build_purge_audit_wire(platform_domain=domain, **self.purge))
+            row.update(api.build_media_stream_anchor_wire(domain, dict(self.media, transport_kind=transport)))
+            rows.append(row)
+        responses, items = self.run_node(rows)
+        self.assertEqual(len(items), 5, responses)
+        self.assertNotIn("hold_cleared", self.hold)
+        for item, row in zip(items, rows):
+            env = item["envelope"]
+            self.assertEqual({k: env["observation"][k] for k in row}, row)
+            self.assertIn("mount-angles-unspecified", env["mark"]["reason_code"])
+            self.assertIn("unmanaged-external-media-present", env["mark"]["reason_code"])
+        report = api.summarize_embodied_observations(items)
+        self.assertEqual(report["handling_profile_counts"], {r["data_handling_profile"]: 1 for r in rows})
+        self.assertEqual(len(report["redaction_lineages"]), 5)
+        self.assertEqual(len(report["active_retention_holds"]), 5)
+        self.assertEqual(report["purge_audits"]["purged_bytes"], 60)
+        self.assertEqual(report["purge_audits"]["unmanaged_external_media_warnings"], 5)
+        self.assertEqual(report["media_stream_anchors"]["preempted_stream_count"], 5)
+        self.assertEqual(report["media_stream_anchors"]["total_preempted_duration_ms"], 20)
+        self.assertEqual(report["media_stream_anchors"]["records"][-1]["transport_kind"], "space_payload_downlink")
+
+    def test_clearance_expiry_and_omission(self):
+        hold = api.build_retention_hold_wire("surface", self.hold)
+        cleared = api.build_retention_hold_wire("surface", dict(self.hold, hold_cleared=True))
+        for rows in ([hold, cleared], [cleared, hold], [hold, dict(observed_at_us=100000)]):
+            self.assertFalse(api.summarize_embodied_observations(rows)["active_retention_holds"])
+        purge = dict(self.purge, purge_basis="privacy_minimization_purge", authorized_role=None,
+                     authorization_signature_hex=None, unmanaged_external_media_remaining=[], terminal_rest_confirmed=False)
+        wire = api.build_purge_audit_wire("air", purge)
+        for key in ("authorized_role", "authorization_signature_hex", "unmanaged_external_media_remaining"):
+            self.assertNotIn(key, wire["purge_audit"])
+        anchor = api.build_media_stream_anchor_wire("air", dict(self.media, linked_keyframe_digests=[],
+                                                               clip_artifact_sha256_hex=None))
+        self.assertNotIn("linked_keyframe_digests", anchor["media_stream_anchor"])
+        self.assertNotIn("clip_artifact_sha256_hex", anchor["media_stream_anchor"])
+        self.assertEqual(len(self.run_node([wire, anchor])[1]), 2)
+
+    def test_sdk_and_node_reject_the_same_invalid_records(self):
+        with self.assertRaises(ValueError):
+            api.validate_data_handling_profile("unknown")
+        cases = [
+            ("redaction_lineage", self.lineage, "redaction-lineage-invalid",
+             [dict(redaction_id=" "), dict(tool_or_model_id=""), dict(tool_version=""), dict(applied_scope=""),
+              dict(parent_observation_digest="A"*64), dict(parent_artifact_sha256_hex="0"*65),
+              dict(derived_artifact_sha256_hex="1"*64), dict(config_digest="a"*63),
+              dict(handling_profile_after="unspecified")]),
+            ("redaction_lineage", self.lineage, "controlled-defense-downgrade-forbidden",
+             [dict(handling_profile_before="controlled_defense", handling_profile_after=p)
+              for p in ("public_synthetic", "civil_open")]),
+            ("retention_hold", self.hold, "retention-hold-invalid",
+             [dict(hold_id=""), dict(policy_id=" "), dict(authorized_role=""), dict(authorization_signature_hex="a"*63),
+              dict(authorization_signature_hex="A"*64), dict(window_end_utc_ms=0), dict(expires_at_utc_ms=2),
+              dict(target_artifact_digests=["g"*64])]),
+            ("purge_audit", self.purge, "purge-blocked-by-retention-hold", [dict(active_retention_hold_overlap=True)]),
+            ("purge_audit", self.purge, "purge-in-flight-forbidden", [dict(terminal_rest_confirmed=False)]),
+            ("purge_audit", self.purge, "purge-audit-invalid",
+             [dict(purge_id=""), dict(policy_id=""), dict(purged_artifact_digests=[]),
+              dict(purged_artifact_digests=["c"*65]), dict(storage_verified_unlinked=False),
+              dict(authorized_role=None), dict(authorized_role=" "), dict(authorization_signature_hex=None),
+              dict(authorization_signature_hex="a"*63), dict(authorization_signature_hex="A"*64)]),
+            ("media_stream_anchor", self.media, "media-preemption-nonzero-kbps", [dict(allocated_media_kbps=1)]),
+            ("media_stream_anchor", self.media, "media-unsynced-pose-claim", [dict(clock_synced=False)]),
+            ("media_stream_anchor", self.media, "media-clip-digest-missing",
+             [dict(transport_kind="recorded_clip_pull", clip_artifact_sha256_hex=d) for d in (None, "B"*64)]),
+            ("media_stream_anchor", self.media, "media-stream-anchor-invalid",
+             [dict(stream_session_id=""), dict(sensor_id=""), dict(window_end_utc_ms=0),
+              dict(linked_keyframe_digests=["x"*64]), dict(clip_artifact_sha256_hex="0"*63)]),
+        ]
+        rows, reasons = [], []
+        for key, record, reason, changes in cases:
+            for change in changes:
+                row = {key: dict(record, platform_domain="ground", **change)}
+                with self.assertRaisesRegex(ValueError, reason):
+                    api.summarize_embodied_observations([row])
+                rows.append(row)
+                reasons.append(reason)
+        responses, items = self.run_node(rows)
+        self.assertEqual(items, [])
+        self.assertEqual([r["error"] for r in responses], reasons)

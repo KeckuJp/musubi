@@ -10,6 +10,11 @@ use musubi_types::{
     SpaceAndEmbodiedClockBasis, SpatialDiffAssessment, SpatialDiffDisposition,
     SpatialKeyframeRecord, TargetScaleBand, VerticalPositionContext, VerticalReferenceDatum,
 };
+use musubi_types::{
+    DataHandlingProfile, MediaPlaneTransportKind, MediaPoseBindingStatus, MediaPreemptionState,
+    MediaStreamAnchorRecord, PurgeAuditRecord, PurgeBasis, RedactionLineageRecord,
+    RetentionHoldRecord,
+};
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 
@@ -706,6 +711,287 @@ fn evidence_mark(kind: &str, invalid: bool, degraded: bool) -> Mark {
         provenance: vec![format!("{kind}-v1")],
     }
 }
+fn handling_mark(kind: &str, status: MarkStatus, reason: &str) -> Mark {
+    Mark {
+        status,
+        reason_code: reason.into(),
+        provenance: vec![format!("{kind}-v1")],
+    }
+}
+
+fn valid_hex(value: &str) -> bool {
+    value.len() >= 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn valid_digest(value: &str) -> bool {
+    value.len() == 64 && valid_hex(value)
+}
+
+#[must_use]
+pub fn data_handling_profile_mark(profile: &DataHandlingProfile) -> Mark {
+    if *profile == DataHandlingProfile::Unspecified {
+        handling_mark(
+            "handling-profile",
+            MarkStatus::Degraded,
+            "handling-profile-unspecified",
+        )
+    } else {
+        evidence_mark("handling-profile", false, false)
+    }
+}
+
+#[must_use]
+pub fn redaction_lineage_mark(r: &RedactionLineageRecord) -> Mark {
+    let kind = "redaction-lineage";
+    if [
+        &r.redaction_id,
+        &r.tool_or_model_id,
+        &r.tool_version,
+        &r.applied_scope,
+    ]
+    .iter()
+    .any(|s| s.trim().is_empty())
+        || [
+            &r.parent_observation_digest,
+            &r.parent_artifact_sha256_hex,
+            &r.derived_artifact_sha256_hex,
+            &r.config_digest,
+        ]
+        .iter()
+        .any(|s| !valid_digest(s))
+        || r.derived_artifact_sha256_hex == r.parent_artifact_sha256_hex
+        || r.handling_profile_after == DataHandlingProfile::Unspecified
+    {
+        return handling_mark(kind, MarkStatus::Invalid, "redaction-lineage-invalid");
+    }
+    if r.handling_profile_before == DataHandlingProfile::ControlledDefense
+        && matches!(
+            r.handling_profile_after,
+            DataHandlingProfile::CivilOpen | DataHandlingProfile::PublicSynthetic
+        )
+    {
+        return handling_mark(
+            kind,
+            MarkStatus::Invalid,
+            "controlled-defense-downgrade-forbidden",
+        );
+    }
+    evidence_mark(kind, false, false)
+}
+
+#[must_use]
+pub fn retention_hold_mark(r: &RetentionHoldRecord) -> Mark {
+    let kind = "retention-hold";
+    if r.hold_id.trim().is_empty()
+        || r.policy_id.trim().is_empty()
+        || r.authorized_role.trim().is_empty()
+        || !valid_hex(&r.authorization_signature_hex)
+        || r.window_end_utc_ms < r.window_start_utc_ms
+        || r.expires_at_utc_ms <= r.created_at_utc_ms
+        || r.target_artifact_digests.iter().any(|d| !valid_digest(d))
+    {
+        return handling_mark(kind, MarkStatus::Invalid, "retention-hold-invalid");
+    }
+    evidence_mark(kind, false, false)
+}
+
+#[must_use]
+pub fn purge_audit_mark(r: &PurgeAuditRecord) -> Mark {
+    let kind = "purge-audit";
+    if r.active_retention_hold_overlap {
+        return handling_mark(kind, MarkStatus::Invalid, "purge-blocked-by-retention-hold");
+    }
+    let post_mission = r.purge_basis == PurgeBasis::AuthorizedPostMissionPurge;
+    if post_mission && !r.terminal_rest_confirmed {
+        return handling_mark(kind, MarkStatus::Invalid, "purge-in-flight-forbidden");
+    }
+    if r.purge_id.trim().is_empty()
+        || r.policy_id.trim().is_empty()
+        || r.purged_artifact_digests.is_empty()
+        || r.purged_artifact_digests.iter().any(|d| !valid_digest(d))
+        || !r.storage_verified_unlinked
+        || (post_mission
+            && (r
+                .authorized_role
+                .as_ref()
+                .is_none_or(|s| s.trim().is_empty())
+                || !r
+                    .authorization_signature_hex
+                    .as_deref()
+                    .is_some_and(valid_hex)))
+    {
+        return handling_mark(kind, MarkStatus::Invalid, "purge-audit-invalid");
+    }
+    if !r.unmanaged_external_media_remaining.is_empty() {
+        return handling_mark(
+            kind,
+            MarkStatus::Degraded,
+            "unmanaged-external-media-present",
+        );
+    }
+    evidence_mark(kind, false, false)
+}
+
+#[must_use]
+pub fn media_stream_anchor_mark(r: &MediaStreamAnchorRecord) -> Mark {
+    let kind = "media-stream-anchor";
+    if r.preemption_state == MediaPreemptionState::PausedForPriorityPreemption
+        && r.allocated_media_kbps > 0
+    {
+        return handling_mark(kind, MarkStatus::Invalid, "media-preemption-nonzero-kbps");
+    }
+    if !r.clock_synced && r.pose_binding_status != MediaPoseBindingStatus::ClockUnsyncedAbstain {
+        return handling_mark(kind, MarkStatus::Invalid, "media-unsynced-pose-claim");
+    }
+    if r.transport_kind == MediaPlaneTransportKind::RecordedClipPull
+        && !r
+            .clip_artifact_sha256_hex
+            .as_deref()
+            .is_some_and(valid_digest)
+    {
+        return handling_mark(kind, MarkStatus::Invalid, "media-clip-digest-missing");
+    }
+    if r.stream_session_id.trim().is_empty()
+        || r.sensor_id.trim().is_empty()
+        || r.window_end_utc_ms < r.window_start_utc_ms
+        || r.linked_keyframe_digests.iter().any(|d| !valid_digest(d))
+        || r.clip_artifact_sha256_hex
+            .as_ref()
+            .is_some_and(|d| !valid_digest(d))
+    {
+        return handling_mark(kind, MarkStatus::Invalid, "media-stream-anchor-invalid");
+    }
+    match r.pose_binding_status {
+        MediaPoseBindingStatus::ClockUnsyncedAbstain => {
+            handling_mark(kind, MarkStatus::Degraded, "media-clock-unsynced-abstain")
+        }
+        MediaPoseBindingStatus::MountUnspecifiedDegraded => {
+            handling_mark(kind, MarkStatus::Degraded, "mount-angles-unspecified")
+        }
+        MediaPoseBindingStatus::ClockSyncedBound => evidence_mark(kind, false, false),
+    }
+}
+
+#[must_use]
+pub fn data_handling_profile_canonical_bytes(profile: &DataHandlingProfile) -> Vec<u8> {
+    let mut b = b"musubi.data-handling-profile/1\0".to_vec();
+    b.push(*profile as u8);
+    b
+}
+
+#[must_use]
+pub fn data_handling_profile_content_digest(profile: &DataHandlingProfile) -> [u8; 32] {
+    Sha256::digest(data_handling_profile_canonical_bytes(profile)).into()
+}
+
+#[must_use]
+pub fn redaction_lineage_canonical_bytes(r: &RedactionLineageRecord) -> Vec<u8> {
+    let mut b = b"musubi.redaction-lineage/1\0".to_vec();
+    put_string(&mut b, &r.redaction_id);
+    crate::push_platform_domain(&mut b, r.platform_domain);
+    put_string(&mut b, &r.parent_observation_digest);
+    put_string(&mut b, &r.parent_artifact_sha256_hex);
+    put_string(&mut b, &r.derived_artifact_sha256_hex);
+    b.push(r.transform_kind as u8);
+    put_string(&mut b, &r.tool_or_model_id);
+    put_string(&mut b, &r.tool_version);
+    put_string(&mut b, &r.config_digest);
+    put_string(&mut b, &r.applied_scope);
+    b.extend(r.generated_at_utc_ms.to_be_bytes());
+    b.extend([
+        r.handling_profile_before as u8,
+        r.handling_profile_after as u8,
+    ]);
+    b
+}
+
+#[must_use]
+pub fn redaction_lineage_content_digest(r: &RedactionLineageRecord) -> [u8; 32] {
+    Sha256::digest(redaction_lineage_canonical_bytes(r)).into()
+}
+
+#[must_use]
+pub fn retention_hold_canonical_bytes(r: &RetentionHoldRecord) -> Vec<u8> {
+    let mut b = b"musubi.retention-hold/1\0".to_vec();
+    put_string(&mut b, &r.hold_id);
+    crate::push_platform_domain(&mut b, r.platform_domain);
+    put_string(&mut b, &r.policy_id);
+    b.push(r.reason as u8);
+    put_string(&mut b, &r.authorized_role);
+    put_string(&mut b, &r.authorization_signature_hex);
+    b.extend(r.window_start_utc_ms.to_be_bytes());
+    b.extend(r.window_end_utc_ms.to_be_bytes());
+    put_refs(&mut b, &r.target_artifact_digests);
+    b.extend(r.created_at_utc_ms.to_be_bytes());
+    b.extend(r.expires_at_utc_ms.to_be_bytes());
+    b.push(u8::from(r.hold_cleared));
+    b
+}
+
+#[must_use]
+pub fn retention_hold_content_digest(r: &RetentionHoldRecord) -> [u8; 32] {
+    Sha256::digest(retention_hold_canonical_bytes(r)).into()
+}
+
+#[must_use]
+pub fn purge_audit_canonical_bytes(r: &PurgeAuditRecord) -> Vec<u8> {
+    let mut b = b"musubi.purge-audit/1\0".to_vec();
+    put_string(&mut b, &r.purge_id);
+    crate::push_platform_domain(&mut b, r.platform_domain);
+    b.push(r.purge_basis as u8);
+    put_string(&mut b, &r.policy_id);
+    b.push(r.handling_profile as u8);
+    optional_text(&mut b, r.authorized_role.as_deref());
+    optional_text(&mut b, r.authorization_signature_hex.as_deref());
+    b.extend([
+        u8::from(r.terminal_rest_confirmed),
+        u8::from(r.active_retention_hold_overlap),
+    ]);
+    put_refs(&mut b, &r.purged_artifact_digests);
+    b.extend(r.purged_bytes.to_be_bytes());
+    b.push(u8::from(r.storage_verified_unlinked));
+    put_refs(&mut b, &r.unmanaged_external_media_remaining);
+    b.extend(r.executed_at_utc_ms.to_be_bytes());
+    b
+}
+
+#[must_use]
+pub fn purge_audit_content_digest(r: &PurgeAuditRecord) -> [u8; 32] {
+    Sha256::digest(purge_audit_canonical_bytes(r)).into()
+}
+
+#[must_use]
+pub fn media_stream_anchor_canonical_bytes(r: &MediaStreamAnchorRecord) -> Vec<u8> {
+    let mut b = b"musubi.media-stream-anchor/1\0".to_vec();
+    put_string(&mut b, &r.stream_session_id);
+    crate::push_platform_domain(&mut b, r.platform_domain);
+    put_string(&mut b, &r.sensor_id);
+    b.extend([
+        r.modality as u8,
+        r.transport_kind as u8,
+        r.handling_profile as u8,
+        u8::from(r.clock_synced),
+        r.pose_binding_status as u8,
+    ]);
+    b.extend(r.window_start_utc_ms.to_be_bytes());
+    b.extend(r.window_end_utc_ms.to_be_bytes());
+    b.extend(r.frame_count.to_be_bytes());
+    b.extend(r.allocated_media_kbps.to_be_bytes());
+    b.push(r.preemption_state as u8);
+    b.extend(r.preempted_duration_ms.to_be_bytes());
+    put_refs(&mut b, &r.linked_keyframe_digests);
+    optional_text(&mut b, r.clip_artifact_sha256_hex.as_deref());
+    b
+}
+
+#[must_use]
+pub fn media_stream_anchor_content_digest(r: &MediaStreamAnchorRecord) -> [u8; 32] {
+    Sha256::digest(media_stream_anchor_canonical_bytes(r)).into()
+}
+
 #[must_use]
 pub fn subsystem_fault_mark(r: &musubi_types::SubsystemFaultInterval) -> Mark {
     use musubi_types::SubsystemFaultState::{ResolvedRecovered, UnmonitoredUnknown};
@@ -2797,6 +3083,169 @@ mod envelope_tests {
                     ..sample
                 }),
                 Breached
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod handling_tests {
+    use super::*;
+    use musubi_types::{RedactionTransformKind, RetentionHoldReason};
+
+    #[test]
+    fn handling_profile_tags_and_quality_are_stable() {
+        use DataHandlingProfile::{
+            CivilOpen, CivilRestrictedPii, ControlledDefense, CriticalInfrastructure,
+            PublicSynthetic, Unspecified,
+        };
+        for (tag, profile) in (0_u8..).zip([
+            Unspecified,
+            PublicSynthetic,
+            CivilOpen,
+            CivilRestrictedPii,
+            CriticalInfrastructure,
+            ControlledDefense,
+        ]) {
+            let mut bytes = b"musubi.data-handling-profile/1\0".to_vec();
+            bytes.push(tag);
+            assert_eq!(data_handling_profile_canonical_bytes(&profile), bytes);
+            assert_eq!(
+                data_handling_profile_content_digest(&profile),
+                <[u8; 32]>::from(Sha256::digest(bytes))
+            );
+            assert_eq!(
+                data_handling_profile_mark(&profile).status,
+                if tag == 0 {
+                    MarkStatus::Degraded
+                } else {
+                    MarkStatus::Ok
+                }
+            );
+        }
+    }
+
+    fn sample_records(
+        platform_domain: PlatformDomain,
+    ) -> (
+        RedactionLineageRecord,
+        RetentionHoldRecord,
+        PurgeAuditRecord,
+        MediaStreamAnchorRecord,
+    ) {
+        let lineage = RedactionLineageRecord {
+            redaction_id: "r".into(),
+            platform_domain,
+            parent_observation_digest: "0".repeat(64),
+            parent_artifact_sha256_hex: "1".repeat(64),
+            derived_artifact_sha256_hex: "2".repeat(64),
+            transform_kind: RedactionTransformKind::SpatialMask,
+            tool_or_model_id: "mask".into(),
+            tool_version: "1".into(),
+            config_digest: "3".repeat(64),
+            applied_scope: "frame".into(),
+            generated_at_utc_ms: 1,
+            handling_profile_before: DataHandlingProfile::CivilRestrictedPii,
+            handling_profile_after: DataHandlingProfile::CivilOpen,
+        };
+        let hold = RetentionHoldRecord {
+            hold_id: "h".into(),
+            platform_domain,
+            policy_id: "policy".into(),
+            reason: RetentionHoldReason::SafetyMishap,
+            authorized_role: "safety_auditor".into(),
+            authorization_signature_hex: "b".repeat(64),
+            window_start_utc_ms: 1,
+            window_end_utc_ms: 1,
+            target_artifact_digests: vec![],
+            created_at_utc_ms: 1,
+            expires_at_utc_ms: 2,
+            hold_cleared: false,
+        };
+        let purge = PurgeAuditRecord {
+            purge_id: "p".into(),
+            platform_domain,
+            purge_basis: PurgeBasis::RetentionTtlExpired,
+            policy_id: "policy".into(),
+            handling_profile: DataHandlingProfile::CriticalInfrastructure,
+            authorized_role: None,
+            authorization_signature_hex: None,
+            terminal_rest_confirmed: false,
+            active_retention_hold_overlap: false,
+            purged_artifact_digests: vec!["b".repeat(64)],
+            purged_bytes: u64::MAX,
+            storage_verified_unlinked: true,
+            unmanaged_external_media_remaining: vec![],
+            executed_at_utc_ms: 3,
+        };
+        let media = MediaStreamAnchorRecord {
+            stream_session_id: "s".into(),
+            platform_domain,
+            sensor_id: "sensor".into(),
+            modality: SensorModality::AcousticSonar,
+            transport_kind: MediaPlaneTransportKind::AcousticBurst,
+            handling_profile: DataHandlingProfile::CivilOpen,
+            clock_synced: true,
+            pose_binding_status: MediaPoseBindingStatus::ClockSyncedBound,
+            window_start_utc_ms: 1,
+            window_end_utc_ms: 2,
+            frame_count: 1,
+            allocated_media_kbps: 1,
+            preemption_state: MediaPreemptionState::ActiveNominal,
+            preempted_duration_ms: 0,
+            linked_keyframe_digests: vec![],
+            clip_artifact_sha256_hex: None,
+        };
+        (lineage, hold, purge, media)
+    }
+
+    #[test]
+    fn handling_records_bind_all_five_domains_and_optional_evidence() {
+        let mut digests = std::collections::HashSet::new();
+        for platform_domain in [
+            PlatformDomain::Air,
+            PlatformDomain::Ground,
+            PlatformDomain::Surface,
+            PlatformDomain::Subsurface,
+            PlatformDomain::Space,
+        ] {
+            let (mut lineage, mut hold, mut purge, mut media) = sample_records(platform_domain);
+            for mark in [
+                redaction_lineage_mark(&lineage),
+                retention_hold_mark(&hold),
+                purge_audit_mark(&purge),
+                media_stream_anchor_mark(&media),
+            ] {
+                assert_eq!(mark.status, MarkStatus::Ok);
+            }
+            for digest in [
+                redaction_lineage_content_digest(&lineage),
+                retention_hold_content_digest(&hold),
+                purge_audit_content_digest(&purge),
+                media_stream_anchor_content_digest(&media),
+            ] {
+                assert!(digests.insert(digest));
+            }
+            lineage.handling_profile_before = DataHandlingProfile::ControlledDefense;
+            assert_eq!(
+                redaction_lineage_mark(&lineage).reason_code,
+                "controlled-defense-downgrade-forbidden"
+            );
+            hold.hold_cleared = true;
+            purge.authorized_role = Some("privacy_officer".into());
+            media.clip_artifact_sha256_hex = Some("0".repeat(64));
+            for digest in [
+                redaction_lineage_content_digest(&lineage),
+                retention_hold_content_digest(&hold),
+                purge_audit_content_digest(&purge),
+                media_stream_anchor_content_digest(&media),
+            ] {
+                assert!(digests.insert(digest));
+            }
+            media.pose_binding_status = MediaPoseBindingStatus::MountUnspecifiedDegraded;
+            assert_eq!(
+                media_stream_anchor_mark(&media).reason_code,
+                "mount-angles-unspecified"
             );
         }
     }

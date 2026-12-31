@@ -10,6 +10,8 @@
 //! - [`mark`] the MARK envelope: the integrity and quality metadata this node attaches.
 //! - [`evidence`] the claim, the object enumeration and the Evidence envelope.
 
+#![forbid(unsafe_code)]
+
 pub mod com;
 pub mod evidence;
 pub mod mark;
@@ -651,4 +653,141 @@ pub struct EnvelopeSample {
     /// Signed HAE minus MSL at this sample.
     pub geoid_separation_m: Option<f64>,
     pub time_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DataHandlingProfile {
+    Unspecified = 0,
+    PublicSynthetic = 1,
+    CivilOpen = 2,
+    CivilRestrictedPii = 3,
+    CriticalInfrastructure = 4,
+    ControlledDefense = 5,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum RedactionTransformKind {
+    SpatialMask = 0,
+    CoordinateCoarsening = 1,
+    TemporalTrim = 2,
+    RadiometricClamp = 3,
+    MetadataScrub = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum RetentionHoldReason {
+    IncidentInvestigation = 0,
+    SafetyMishap = 1,
+    LegalPreservation = 2,
+    OperatorReview = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PurgeBasis {
+    RetentionTtlExpired = 0,
+    DeliveredAndRetired = 1,
+    AuthorizedPostMissionPurge = 2,
+    PrivacyMinimizationPurge = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum MediaPlaneTransportKind {
+    WebRtc = 0,
+    Rtsp = 1,
+    Srt = 2,
+    RecordedClipPull = 3,
+    AcousticBurst = 4,
+    SpacePayloadDownlink = 5,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum MediaPreemptionState {
+    ActiveNominal = 0,
+    BitrateThrottled = 1,
+    PausedForPriorityPreemption = 2,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum MediaPoseBindingStatus {
+    ClockSyncedBound = 0,
+    ClockUnsyncedAbstain = 1,
+    MountUnspecifiedDegraded = 2,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RedactionLineageRecord {
+    pub redaction_id: String,
+    pub platform_domain: PlatformDomain,
+    pub parent_observation_digest: String,
+    pub parent_artifact_sha256_hex: String,
+    pub derived_artifact_sha256_hex: String,
+    pub transform_kind: RedactionTransformKind,
+    pub tool_or_model_id: String,
+    pub tool_version: String,
+    pub config_digest: String,
+    pub applied_scope: String,
+    pub generated_at_utc_ms: u64,
+    pub handling_profile_before: DataHandlingProfile,
+    pub handling_profile_after: DataHandlingProfile,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RetentionHoldRecord {
+    pub hold_id: String,
+    pub platform_domain: PlatformDomain,
+    pub policy_id: String,
+    pub reason: RetentionHoldReason,
+    pub authorized_role: String,
+    pub authorization_signature_hex: String,
+    pub window_start_utc_ms: u64,
+    pub window_end_utc_ms: u64,
+    pub target_artifact_digests: Vec<String>,
+    pub created_at_utc_ms: u64,
+    pub expires_at_utc_ms: u64,
+    pub hold_cleared: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PurgeAuditRecord {
+    pub purge_id: String,
+    pub platform_domain: PlatformDomain,
+    pub purge_basis: PurgeBasis,
+    pub policy_id: String,
+    pub handling_profile: DataHandlingProfile,
+    pub authorized_role: Option<String>,
+    pub authorization_signature_hex: Option<String>,
+    pub terminal_rest_confirmed: bool,
+    pub active_retention_hold_overlap: bool,
+    pub purged_artifact_digests: Vec<String>,
+    pub purged_bytes: u64,
+    pub storage_verified_unlinked: bool,
+    pub unmanaged_external_media_remaining: Vec<String>,
+    pub executed_at_utc_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaStreamAnchorRecord {
+    pub stream_session_id: String,
+    pub platform_domain: PlatformDomain,
+    pub sensor_id: String,
+    pub modality: SensorModality,
+    pub transport_kind: MediaPlaneTransportKind,
+    pub handling_profile: DataHandlingProfile,
+    pub clock_synced: bool,
+    pub pose_binding_status: MediaPoseBindingStatus,
+    pub window_start_utc_ms: u64,
+    pub window_end_utc_ms: u64,
+    pub frame_count: u64,
+    pub allocated_media_kbps: u32,
+    pub preemption_state: MediaPreemptionState,
+    pub preempted_duration_ms: u64,
+    pub linked_keyframe_digests: Vec<String>,
+    pub clip_artifact_sha256_hex: Option<String>,
 }
