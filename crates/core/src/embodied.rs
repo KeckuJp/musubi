@@ -438,6 +438,412 @@ pub fn observability_content_digest(a: &ObservabilityAssessment) -> [u8; 32] {
     Sha256::digest(observability_canonical_bytes(a)).into()
 }
 
+#[must_use]
+pub fn subsystem_fault_content_digest(r: &musubi_types::SubsystemFaultInterval) -> [u8; 32] {
+    let mut b = b"musubi.subsystem-fault/1\0".to_vec();
+    put_string(&mut b, &r.fault_id);
+    b.push(r.subsystem_kind as u8);
+    put_string(&mut b, &r.fault_code);
+    b.push(r.state as u8);
+    b.extend(r.opened_at_us.to_be_bytes());
+    put_optional_word(&mut b, r.closed_at_us.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.boot_epoch.map(u64::to_be_bytes));
+    b.push(r.evidence_basis as u8);
+    Sha256::digest(b).into()
+}
+
+#[must_use]
+pub fn operating_envelope_audit_content_digest(
+    r: &musubi_types::OperatingEnvelopeAuditRecord,
+) -> [u8; 32] {
+    let mut b = b"musubi.operating-envelope-audit/1\0".to_vec();
+    put_string(&mut b, &r.envelope_id);
+    b.push(r.verdict as u8);
+    put_optional_word(&mut b, r.horizontal_margin_m.map(f64::to_be_bytes));
+    put_optional_word(&mut b, r.vertical_margin_m.map(f64::to_be_bytes));
+    put_optional_word(&mut b, r.time_margin_ms.map(i64::to_be_bytes));
+    b.push(r.vertical_datum as u8);
+    put_optional_word(&mut b, r.breach_opened_at_us.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.breach_closed_at_us.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.max_excursion_m.map(f64::to_be_bytes));
+    put_string(&mut b, &r.reason_code);
+    Sha256::digest(b).into()
+}
+
+#[must_use]
+pub fn platform_contact_state_content_digest(
+    r: &musubi_types::PlatformContactStateRecord,
+) -> [u8; 32] {
+    let mut b = b"musubi.platform-contact-state/1\0".to_vec();
+    b.push(r.contact_state as u8);
+    b.push(r.confirmation_basis as u8);
+    put_optional_word(&mut b, r.intervention_phase.map(|v| [v as u8]));
+    optional_text(&mut b, r.intervention_id.as_deref());
+    put_optional_word(&mut b, r.transition_at_us.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.battery_remaining_pct.map(u8::to_be_bytes));
+    put_optional_word(&mut b, r.battery_voltage_mv.map(u32::to_be_bytes));
+    Sha256::digest(b).into()
+}
+
+#[must_use]
+pub fn spatial_field_summary_content_digest(
+    r: &musubi_types::SpatialFieldObservationSummary,
+) -> [u8; 32] {
+    let mut b = b"musubi.spatial-field-summary/1\0".to_vec();
+    put_string(&mut b, &r.cell_or_segment_id);
+    b.extend(r.window_start_us.to_be_bytes());
+    b.extend(r.window_end_us.to_be_bytes());
+    put_optional_word(&mut b, r.link_rssi_dbm.map(f64::to_be_bytes));
+    put_optional_word(&mut b, r.link_delivery_permille.map(u16::to_be_bytes));
+    put_optional_word(&mut b, r.comm_lost_at_us.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.comm_restored_at_us.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.battery_remaining_pct.map(u8::to_be_bytes));
+    put_optional_word(&mut b, r.power_draw_w.map(f64::to_be_bytes));
+    put_optional_word(&mut b, r.disturbance_speed_mps.map(f64::to_be_bytes));
+    put_optional_word(&mut b, r.disturbance_heading_deg.map(f64::to_be_bytes));
+    put_optional_word(&mut b, r.disturbance_kind.map(|v| [v as u8]));
+    put_optional_word(
+        &mut b,
+        r.estimated_remaining_endurance_s.map(u64::to_be_bytes),
+    );
+    put_optional_word(&mut b, r.estimated_return_duration_s.map(u64::to_be_bytes));
+    put_optional_word(&mut b, r.endurance_uncertainty_s.map(u64::to_be_bytes));
+    optional_text(&mut b, r.estimation_basis.as_deref());
+    Sha256::digest(b).into()
+}
+
+#[must_use]
+pub fn outbound_suppression_content_digest(
+    r: &musubi_types::OutboundSuppressionSummary,
+) -> [u8; 32] {
+    let mut b = b"musubi.outbound-suppression/1\0".to_vec();
+    put_string(&mut b, &r.record_kind);
+    put_string(&mut b, &r.subject_or_region_id);
+    b.extend(r.suppressed_count.to_be_bytes());
+    b.extend(r.window_start_us.to_be_bytes());
+    b.extend(r.window_end_us.to_be_bytes());
+    b.push(r.reason as u8);
+    Sha256::digest(b).into()
+}
+
+fn segment_distance([x, y]: [f64; 2], [ax, ay]: [f64; 2], [bx, by]: [f64; 2]) -> Option<f64> {
+    let (dx, dy) = (bx - ax, by - ay);
+    let length = dx.hypot(dy);
+    if !length.is_finite() || length == 0.0 {
+        return None;
+    }
+    let (ux, uy) = (dx / length, dy / length);
+    let projection = (y - ay).mul_add(uy, (x - ax) * ux).clamp(0.0, length);
+    let distance = (x - ax - projection * ux).hypot(y - ay - projection * uy);
+    distance.is_finite().then_some(distance)
+}
+
+fn horizontal_margin(shape: &musubi_types::EnvelopeShape, point: [f64; 2]) -> Option<f64> {
+    use musubi_types::EnvelopeShape::{Corridor, Point, Polygon};
+    let [x, y] = point;
+    if !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    let margin = match shape {
+        Point {
+            center_m: [cx, cy],
+            radius_m,
+        } if *radius_m >= 0.0 => radius_m - (x - cx).hypot(y - cy),
+        Corridor {
+            path_m,
+            half_width_m,
+        } if path_m.len() >= 2 && *half_width_m >= 0.0 => {
+            let mut min = f64::INFINITY;
+            for pair in path_m.windows(2) {
+                min = min.min(segment_distance(point, pair[0], pair[1])?);
+            }
+            half_width_m - min
+        }
+        Polygon { vertices_m } if vertices_m.len() >= 3 => {
+            // Accept both open and explicitly closed rings.
+            let vertices_m = if vertices_m.first() == vertices_m.last() {
+                &vertices_m[..vertices_m.len() - 1]
+            } else {
+                vertices_m.as_slice()
+            };
+            if vertices_m.len() < 3 {
+                return None;
+            }
+            let mut inside = false;
+            let mut min = f64::INFINITY;
+            let mut area = 0.0;
+            let mut a = *vertices_m.last()?;
+            for &b in vertices_m {
+                min = min.min(segment_distance(point, a, b)?);
+                area += a[1].mul_add(-b[0], a[0] * b[1]);
+                if (a[1] > y) != (b[1] > y)
+                    && x < (b[0] - a[0]).mul_add((y - a[1]) / (b[1] - a[1]), a[0])
+                {
+                    inside = !inside;
+                }
+                a = b;
+            }
+            if !area.is_finite() || area == 0.0 {
+                return None;
+            }
+            if inside { min } else { -min }
+        }
+        _ => return None,
+    };
+    margin.is_finite().then_some(margin)
+}
+
+/// Signed margins are positive inside. A single sample cannot establish a breach interval.
+#[must_use]
+pub fn evaluate_operating_envelope_4d(
+    envelope: &musubi_types::OperatingEnvelope4D,
+    sample: &musubi_types::EnvelopeSample,
+) -> musubi_types::OperatingEnvelopeAuditRecord {
+    use musubi_types::{
+        EnvelopeVerdict as Verdict,
+        VerticalReferenceDatum::{MslGeoid, Unspecified, Wgs84EllipsoidHae},
+    };
+    let mut record = musubi_types::OperatingEnvelopeAuditRecord {
+        envelope_id: envelope.envelope_id.clone(),
+        vertical_datum: envelope.vertical_datum,
+        verdict: Verdict::Abstain,
+        horizontal_margin_m: horizontal_margin(&envelope.shape, sample.xy_m),
+        vertical_margin_m: None,
+        time_margin_ms: None,
+        breach_opened_at_us: None,
+        breach_closed_at_us: None,
+        max_excursion_m: None,
+        reason_code: "invalid-envelope-geometry-or-window".into(),
+    };
+    let Some(horizontal) = record.horizontal_margin_m else {
+        return record;
+    };
+    if envelope.envelope_id.trim().is_empty()
+        || envelope.start_ms > envelope.end_ms
+        || envelope.floor_m > envelope.ceiling_m
+        || envelope.approach_ms < 0
+        || envelope.approach_m < 0.0
+        || ![envelope.floor_m, envelope.ceiling_m, envelope.approach_m]
+            .into_iter()
+            .all(f64::is_finite)
+    {
+        return record;
+    }
+    let time = sample
+        .time_ms
+        .saturating_sub(envelope.start_ms)
+        .min(envelope.end_ms.saturating_sub(sample.time_ms));
+    record.time_margin_ms = Some(time);
+    record.reason_code = "vertical-reference-unresolved".into();
+    let Some(coordinate) = sample.vertical_m else {
+        return record;
+    };
+    let height = match (
+        sample.vertical_datum,
+        envelope.vertical_datum,
+        sample.geoid_separation_m,
+    ) {
+        (Unspecified, _, _) | (_, Unspecified, _) => return record,
+        (a, b, _) if a == b => coordinate,
+        (Wgs84EllipsoidHae, MslGeoid, Some(sep)) => coordinate - sep,
+        (MslGeoid, Wgs84EllipsoidHae, Some(sep)) => coordinate + sep,
+        _ => return record,
+    };
+    let vertical = (height - envelope.floor_m).min(envelope.ceiling_m - height);
+    if !vertical.is_finite() {
+        return record;
+    }
+    record.vertical_margin_m = Some(vertical);
+    let (verdict, reason) = if horizontal.min(vertical) < 0.0 || time < 0 {
+        (Verdict::Breached, "outside-4d-envelope")
+    } else if horizontal.min(vertical) <= envelope.approach_m || time <= envelope.approach_ms {
+        (Verdict::ApproachingBoundary, "near-4d-boundary")
+    } else {
+        (Verdict::Inside, "within-4d-envelope")
+    };
+    record.verdict = verdict;
+    record.reason_code = reason.into();
+    record
+}
+
+fn optional_text(b: &mut Vec<u8>, text: Option<&str>) {
+    b.push(u8::from(text.is_some()));
+    if let Some(value) = text {
+        put_string(b, value);
+    }
+}
+fn put_refs(b: &mut Vec<u8>, refs: &[String]) {
+    b.extend((refs.len() as u64).to_be_bytes());
+    for id in refs {
+        put_string(b, id);
+    }
+}
+
+/// Reject phone-like identifiers as well as free text.
+#[must_use]
+pub fn valid_task_refs(refs: &[String]) -> bool {
+    refs.iter().all(|id| {
+        (1..=64).contains(&id.len())
+            && id
+                .bytes()
+                .all(|x| x.is_ascii_alphanumeric() || b"._:-".contains(&x))
+            && !(id.bytes().all(|x| x.is_ascii_digit() || b".-".contains(&x))
+                && id.bytes().filter(u8::is_ascii_digit).count() >= 7)
+    })
+}
+
+fn evidence_mark(kind: &str, invalid: bool, degraded: bool) -> Mark {
+    let (status, reason_code) = if invalid {
+        (MarkStatus::Invalid, format!("invalid-{kind}"))
+    } else if degraded {
+        (MarkStatus::Degraded, kind.to_owned())
+    } else {
+        (MarkStatus::Ok, format!("{kind}-verified"))
+    };
+    Mark {
+        status,
+        reason_code,
+        provenance: vec![format!("{kind}-v1")],
+    }
+}
+#[must_use]
+pub fn subsystem_fault_mark(r: &musubi_types::SubsystemFaultInterval) -> Mark {
+    use musubi_types::SubsystemFaultState::{ResolvedRecovered, UnmonitoredUnknown};
+    let invalid = r.fault_id.trim().is_empty()
+        || r.fault_code.trim().is_empty()
+        || r.closed_at_us
+            .is_some_and(|t| t < r.opened_at_us || r.state != ResolvedRecovered)
+        || (r.state == ResolvedRecovered && r.closed_at_us.is_none())
+        || (r.evidence_basis == musubi_types::FaultEvidenceBasis::Unmonitored
+            && r.state != UnmonitoredUnknown);
+    evidence_mark("subsystem-fault", invalid, r.state != ResolvedRecovered)
+}
+#[must_use]
+pub fn operating_envelope_audit_mark(r: &musubi_types::OperatingEnvelopeAuditRecord) -> Mark {
+    use musubi_types::EnvelopeVerdict::Abstain;
+    let invalid = r.envelope_id.trim().is_empty()
+        || r.reason_code.trim().is_empty()
+        || (r.vertical_datum == VerticalReferenceDatum::Unspecified && r.verdict != Abstain)
+        || [
+            r.horizontal_margin_m,
+            r.vertical_margin_m,
+            r.max_excursion_m,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|v| !v.is_finite())
+        || r.max_excursion_m.is_some_and(|v| v < 0.0)
+        || r.breach_closed_at_us
+            .is_some_and(|t| r.breach_opened_at_us.is_none_or(|start| start > t));
+    evidence_mark("operating-envelope-audit", invalid, r.verdict == Abstain)
+}
+#[must_use]
+pub fn platform_contact_state_mark(r: &musubi_types::PlatformContactStateRecord) -> Mark {
+    use musubi_types::{
+        ContactConfirmationBasis as Basis, InterventionPhase, PlatformContactKind as Contact,
+    };
+    let unconfirmed = matches!(
+        r.confirmation_basis,
+        Basis::ModeAckOnlyUnconfirmed | Basis::Unmeasured
+    );
+    let terminal = matches!(
+        r.contact_state,
+        Contact::OnGround
+            | Contact::HaltedBraked
+            | Contact::MooredOrStationkeeping
+            | Contact::SurfacedOrBottomed
+            | Contact::SafeHoldAttitude
+    );
+    let confirmed = r.intervention_phase == Some(InterventionPhase::TerminalRestConfirmed);
+    if (unconfirmed && terminal) || (confirmed && !terminal) {
+        return Mark {
+            reason_code: "unconfirmed-terminal-rest-claim".into(),
+            ..evidence_mark("platform-contact-state", true, false)
+        };
+    }
+    evidence_mark(
+        "platform-contact-state",
+        r.battery_remaining_pct.is_some_and(|v| v > 100)
+            || r.battery_voltage_mv
+                .is_some_and(|v| v == u32::from(u16::MAX) || v > 1_000_000)
+            || r.intervention_id
+                .as_ref()
+                .is_some_and(|id| id.trim().is_empty()),
+        unconfirmed || r.contact_state == Contact::Unknown,
+    )
+}
+#[must_use]
+pub fn spatial_field_summary_mark(r: &musubi_types::SpatialFieldObservationSummary) -> Mark {
+    let invalid = r.window_end_us < r.window_start_us
+        || r.link_delivery_permille.is_some_and(|v| v > 1000)
+        || r.battery_remaining_pct.is_some_and(|v| v > 100)
+        || [
+            r.link_rssi_dbm,
+            r.power_draw_w,
+            r.disturbance_speed_mps,
+            r.disturbance_heading_deg,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|v| !v.is_finite())
+        || r.disturbance_speed_mps.is_some_and(|v| v < 0.0)
+        || r.disturbance_heading_deg
+            .is_some_and(|v| !(0.0..=360.0).contains(&v))
+        || std::iter::once(&r.cell_or_segment_id)
+            .chain(&r.estimation_basis)
+            .any(|s| {
+                let text = s.to_ascii_lowercase();
+                text.trim().is_empty()
+                    || ["reachable", "can_reach", "行ける", "届く", "guaranteed"]
+                        .iter()
+                        .any(|t| text.contains(t))
+            });
+    evidence_mark("spatial-field-summary", invalid, false)
+}
+#[must_use]
+pub fn outbound_suppression_mark(r: &musubi_types::OutboundSuppressionSummary) -> Mark {
+    let invalid = r.suppressed_count == 0
+        || r.window_end_us < r.window_start_us
+        || r.record_kind.trim().is_empty()
+        || r.record_kind.trim().eq_ignore_ascii_case("p0_safety_alert")
+        || r.subject_or_region_id.trim().is_empty();
+    evidence_mark("outbound-suppression", invalid, false)
+}
+fn invalid_region(r: &musubi_types::CandidateRegionCoverage) -> bool {
+    invalid_band_text(&r.region_id)
+        || invalid_band_text(&r.reason_code)
+        || r.observed_fraction_permille > 1000
+        || match r.verdict.as_str() {
+            "fully_observed" => r.observed_fraction_permille != 1000,
+            "unobserved" => r.observed_fraction_permille != 0,
+            "partially_observed" | "abstained" => false,
+            _ => true,
+        }
+}
+fn invalid_diff_text(d: &SpatialDiffAssessment) -> bool {
+    let o = &d.observability;
+    [
+        &d.region_id,
+        &d.baseline.baseline_id,
+        &d.baseline.edition,
+        &o.subject_id,
+        &o.sensor_id,
+    ]
+    .into_iter()
+    .chain(&o.calibration_id)
+    .chain(&o.threshold_calibration_id)
+    .chain(&d.previous_keyframe_id)
+    .chain(&d.initial_keyframe_id)
+    .chain(&d.task_refs)
+    .any(|s| {
+        let text = s.to_ascii_lowercase();
+        text.trim().is_empty()
+            || ["通れる", "安全", "危険", "動いていない", "passable", "safe"]
+                .iter()
+                .any(|t| text.contains(t))
+    })
+}
+
 fn invalid_band_text(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     text.trim().is_empty()
@@ -467,6 +873,8 @@ fn invalid_multiscale_context(r: &MultiScaleObservabilityRecord) -> bool {
             !ids.insert(&b.band_id)
                 || invalid_band_text(&b.band_id)
                 || invalid_band_text(&b.reason_code)
+                || b.expected_target_extent_px
+                    .is_some_and(|v| !v.is_finite() || v < 0.0)
                 || b.characteristic_extent_mm == 0
                 || b.min_required_pixels_permille == Some(0)
         })
@@ -534,7 +942,43 @@ pub fn multi_scale_observability_mark(record: &MultiScaleObservabilityRecord) ->
         reason_code: reason_code.into(),
         provenance: vec!["multiscale-observability-v1".into()],
     };
-    if invalid_multiscale_context(record) {
+    let polarity = record.thermal_polarity.as_deref();
+    if record.modality == SensorModality::ThermalLwirNormalized
+        && polarity == Some("unknown")
+        && record
+            .bands
+            .iter()
+            .any(|b| b.verdict == ScaleBandVerdict::Observed)
+    {
+        return mark(MarkStatus::Invalid, "uncalibrated-thermal-polarity-unknown");
+    }
+    let delta = [record.scene_delta_k, record.contrast_delta_k];
+    if record.modality != SensorModality::ThermalLwirRadiometric
+        && delta.iter().any(Option::is_some)
+    {
+        return mark(MarkStatus::Invalid, "non-radiometric-delta-k-forbidden");
+    }
+    if invalid_multiscale_context(record)
+        || !valid_task_refs(&record.task_refs)
+        || record.candidate_regions.iter().any(invalid_region)
+        || !matches!(
+            polarity,
+            None | Some("white_hot" | "black_hot" | "unknown" | "not_applicable")
+        )
+        || (matches!(
+            record.modality,
+            SensorModality::OpticalRgb | SensorModality::AcousticSonar
+        ) && matches!(polarity, Some("white_hot" | "black_hot")))
+        || !matches!(
+            record.illumination_regime.as_deref(),
+            None | Some("daylight" | "twilight" | "night" | "aphotic" | "unknown")
+        )
+        || !matches!(
+            record.illumination_basis.as_deref(),
+            None | Some("lux_sensor" | "frame_radiance" | "solar_geometry" | "unspecified")
+        )
+        || delta.into_iter().flatten().any(|v| !v.is_finite())
+    {
         return mark(
             MarkStatus::Invalid,
             "invalid-multiscale-observability-context",
@@ -622,6 +1066,40 @@ pub fn multi_scale_observability_canonical_bytes(
         &mut bytes,
         &multi_scale_observability_mark(record).reason_code,
     );
+    let texts = [
+        record.thermal_polarity.as_deref(),
+        record.illumination_regime.as_deref(),
+        record.illumination_basis.as_deref(),
+    ];
+    let delta = [record.scene_delta_k, record.contrast_delta_k];
+    if texts.iter().any(Option::is_some)
+        || delta.iter().any(Option::is_some)
+        || !record.candidate_regions.is_empty()
+        || !record.task_refs.is_empty()
+        || record
+            .bands
+            .iter()
+            .any(|b| b.expected_target_extent_px.is_some())
+    {
+        bytes.extend(b"extended/1");
+        for band in &record.bands {
+            put_optional_word(&mut bytes, band.expected_target_extent_px.map(float_bytes));
+        }
+        for text in texts {
+            optional_text(&mut bytes, text);
+        }
+        for v in delta {
+            put_optional_word(&mut bytes, v.map(float_bytes));
+        }
+        bytes.extend((record.candidate_regions.len() as u64).to_be_bytes());
+        for r in &record.candidate_regions {
+            put_string(&mut bytes, &r.region_id);
+            bytes.extend(r.observed_fraction_permille.to_be_bytes());
+            put_string(&mut bytes, &r.verdict);
+            put_string(&mut bytes, &r.reason_code);
+        }
+        put_refs(&mut bytes, &record.task_refs);
+    }
     bytes
 }
 
@@ -719,7 +1197,27 @@ pub fn spatial_diff_mark(d: &SpatialDiffAssessment) -> Mark {
         provenance: vec!["spatial-diff-v1".into()],
     };
     let obs = observability_mark(&d.observability);
-    if d.region_id.trim().is_empty()
+    if d.overlap_permille.is_some_and(|p| p < 1000)
+        && d.disposition == NoChangeCandidateInFullyObservedRegion
+    {
+        return mark(
+            MarkStatus::Invalid,
+            "partial-overlap-cannot-claim-no-change",
+        );
+    }
+    if invalid_diff_text(d)
+        || !valid_task_refs(&d.task_refs)
+        || d.overlap_permille.is_some_and(|p| p > 1000)
+        || [
+            d.changed_area_m2,
+            d.residual_clear_span_m,
+            d.extent_sigma_m,
+            d.pose_offset_m,
+            d.pose_offset_deg,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|v| !v.is_finite() || v < 0.0)
         || d.baseline.baseline_id.trim().is_empty()
         || d.baseline.edition.trim().is_empty()
         || d.observed_coverage_permille > 1000
@@ -728,11 +1226,13 @@ pub fn spatial_diff_mark(d: &SpatialDiffAssessment) -> Mark {
     {
         return mark(MarkStatus::Invalid, "invalid-spatial-diff-context");
     }
-    let partial = d.observed_coverage_permille < 1000;
+    let partial =
+        d.observed_coverage_permille < 1000 || d.overlap_permille.is_some_and(|p| p < 1000);
     if (d.disposition == ChangeOrObstructionCandidate && d.change_candidate_count == 0)
         || (d.disposition == NoChangeCandidateInFullyObservedRegion
             && (d.change_candidate_count > 0
                 || partial
+                || d.baseline_staleness_suspected
                 || d.shadow_or_seasonal_ambiguity
                 || d.observability.disposition == ObservabilityDisposition::Abstain
                 || obs.status != MarkStatus::Ok))
@@ -788,6 +1288,28 @@ pub fn spatial_diff_canonical_bytes(d: &SpatialDiffAssessment) -> Vec<u8> {
     bytes.extend(d.change_candidate_count.to_be_bytes());
     bytes.push(d.disposition as u8);
     bytes.extend(spatial_diff_mark(d).reason_code.as_bytes());
+    let extents = [
+        d.changed_area_m2,
+        d.residual_clear_span_m,
+        d.extent_sigma_m,
+        d.pose_offset_m,
+        d.pose_offset_deg,
+    ];
+    if extents.iter().any(Option::is_some)
+        || d.overlap_permille.is_some()
+        || d.previous_keyframe_id.is_some()
+        || d.initial_keyframe_id.is_some()
+        || !d.task_refs.is_empty()
+    {
+        bytes.extend(b"\0extended/1");
+        for v in extents {
+            put_optional_word(&mut bytes, v.map(f64::to_be_bytes));
+        }
+        put_optional_word(&mut bytes, d.overlap_permille.map(u16::to_be_bytes));
+        optional_text(&mut bytes, d.previous_keyframe_id.as_deref());
+        optional_text(&mut bytes, d.initial_keyframe_id.as_deref());
+        put_refs(&mut bytes, &d.task_refs);
+    }
     bytes
 }
 
@@ -808,9 +1330,23 @@ pub fn spatial_keyframe_mark(k: &SpatialKeyframeRecord) -> Mark {
     let valid_pose = |roll: f64, pitch: f64, yaw: f64| {
         roll.abs() <= 180.0 && pitch.abs() <= 90.0 && yaw.abs() <= 360.0
     };
-    if [&k.keyframe_id, &k.subject_id, &k.sensor_id]
-        .into_iter()
-        .any(|id| id.trim().is_empty())
+    let measured = match (
+        k.mount_roll_deg,
+        k.mount_pitch_deg,
+        k.mount_yaw_deg,
+        k.mount_angles_status.as_deref(),
+    ) {
+        (Some(r), Some(p), Some(y), None | Some("measured")) if valid_pose(r, p, y) => true,
+        (Some(_), Some(_), Some(_), None | Some("measured")) => {
+            return mark(MarkStatus::Invalid, "invalid-spatial-keyframe-context");
+        }
+        (None, None, None, None | Some("unspecified")) => false,
+        _ => return mark(MarkStatus::Invalid, "invalid-spatial-keyframe-mount"),
+    };
+    if !valid_task_refs(&k.task_refs)
+        || [&k.keyframe_id, &k.subject_id, &k.sensor_id]
+            .into_iter()
+            .any(|id| id.trim().is_empty())
         || k.handling_profile_id
             .as_ref()
             .is_some_and(|id| id.trim().is_empty())
@@ -818,7 +1354,6 @@ pub fn spatial_keyframe_mark(k: &SpatialKeyframeRecord) -> Mark {
         || !(-180.0..=180.0).contains(&k.lon_deg)
         || k.alt_m.is_some_and(|v| !v.is_finite())
         || !valid_pose(k.roll_deg, k.pitch_deg, k.yaw_deg)
-        || !valid_pose(k.mount_roll_deg, k.mount_pitch_deg, k.mount_yaw_deg)
         || ![k.hfov_deg, k.vfov_deg]
             .into_iter()
             .all(|v| v > 0.0 && v < 180.0)
@@ -833,6 +1368,9 @@ pub fn spatial_keyframe_mark(k: &SpatialKeyframeRecord) -> Mark {
         return mark(MarkStatus::Invalid, "invalid-spatial-keyframe-context");
     }
     let mut reasons = Vec::new();
+    if !measured {
+        reasons.push("mount-angles-unspecified");
+    }
     if !k.clock_synced {
         reasons.push("clock-unanchored");
     }
@@ -1015,7 +1553,13 @@ pub fn vertical_position_content_digest(
 /// strings, one-byte flags, option and enum tags, then the derived reason.
 #[must_use]
 pub fn spatial_keyframe_canonical_bytes(k: &SpatialKeyframeRecord) -> Vec<u8> {
-    let mut b = b"musubi.spatial-keyframe/1\0".to_vec();
+    let angles = [k.mount_roll_deg, k.mount_pitch_deg, k.mount_yaw_deg];
+    let mut b = if angles.contains(&None) {
+        b"musubi.spatial-keyframe/2\0"
+    } else {
+        b"musubi.spatial-keyframe/1\0"
+    }
+    .to_vec();
     for id in [&k.keyframe_id, &k.subject_id, &k.sensor_id] {
         put_string(&mut b, id);
     }
@@ -1028,17 +1572,20 @@ pub fn spatial_keyframe_canonical_bytes(k: &SpatialKeyframeRecord) -> Vec<u8> {
     b.extend(k.lon_deg.to_bits().to_be_bytes());
     put_optional_word(&mut b, k.alt_m.map(f64::to_be_bytes));
     b.push(k.vertical_datum as u8);
-    for v in [
-        k.roll_deg,
-        k.pitch_deg,
-        k.yaw_deg,
-        k.mount_roll_deg,
-        k.mount_pitch_deg,
-        k.mount_yaw_deg,
-        k.hfov_deg,
-        k.vfov_deg,
-    ] {
-        b.extend(v.to_bits().to_be_bytes());
+    for v in [k.roll_deg, k.pitch_deg, k.yaw_deg] {
+        b.extend(v.to_be_bytes());
+    }
+    if angles.contains(&None) {
+        for angle in angles {
+            put_optional_word(&mut b, angle.map(f64::to_be_bytes));
+        }
+    } else {
+        for v in angles.into_iter().flatten() {
+            b.extend(v.to_be_bytes());
+        }
+    }
+    for v in [k.hfov_deg, k.vfov_deg] {
+        b.extend(v.to_be_bytes());
     }
     for sigma in [k.pos_sigma_m, k.alt_sigma_m, k.att_sigma_deg] {
         put_optional_word(&mut b, sigma.map(f64::to_be_bytes));
@@ -1050,6 +1597,11 @@ pub fn spatial_keyframe_canonical_bytes(k: &SpatialKeyframeRecord) -> Vec<u8> {
         put_string(&mut b, id);
     }
     put_string(&mut b, &spatial_keyframe_mark(k).reason_code);
+    if k.mount_angles_status.is_some() || k.boot_epoch.is_some() || !k.task_refs.is_empty() {
+        optional_text(&mut b, k.mount_angles_status.as_deref());
+        put_optional_word(&mut b, k.boot_epoch.map(u64::to_be_bytes));
+        put_refs(&mut b, &k.task_refs);
+    }
     b
 }
 
@@ -1352,6 +1904,10 @@ mod tests {
 
     fn keyframe() -> SpatialKeyframeRecord {
         SpatialKeyframeRecord {
+            mount_angles_status: None,
+            boot_epoch: None,
+            task_refs: vec![],
+
             keyframe_id: "k1".into(),
             subject_id: "rig".into(),
             sensor_id: "eye".into(),
@@ -1367,9 +1923,9 @@ mod tests {
             roll_deg: -180.0,
             pitch_deg: 90.0,
             yaw_deg: -360.0,
-            mount_roll_deg: 180.0,
-            mount_pitch_deg: -90.0,
-            mount_yaw_deg: 360.0,
+            mount_roll_deg: Some(180.0),
+            mount_pitch_deg: Some(-90.0),
+            mount_yaw_deg: Some(360.0),
             hfov_deg: 60.0,
             vfov_deg: 40.0,
             pos_sigma_m: Some(0.0),
@@ -1379,6 +1935,31 @@ mod tests {
             artifact_length_bytes: 4096,
             handling_profile_id: Some("local".into()),
         }
+    }
+
+    #[test]
+    fn extension_fields_change_the_content_digest() {
+        let mut frame = keyframe();
+        let legacy = spatial_keyframe_content_digest(&frame);
+        frame.boot_epoch = Some(0);
+        assert_ne!(legacy, spatial_keyframe_content_digest(&frame));
+        frame.boot_epoch = None;
+        frame.mount_roll_deg = None;
+        assert_eq!(spatial_keyframe_mark(&frame).status, MarkStatus::Invalid);
+        frame.mount_pitch_deg = None;
+        frame.mount_yaw_deg = None;
+        assert_eq!(
+            spatial_keyframe_mark(&frame).reason_code,
+            "mount-angles-unspecified"
+        );
+        assert_ne!(legacy, spatial_keyframe_content_digest(&frame));
+        let mut record = multiscale();
+        let digest = multi_scale_observability_content_digest(&record);
+        record.bands[0].expected_target_extent_px = Some(0.0);
+        assert_ne!(digest, multi_scale_observability_content_digest(&record));
+        let extended = multi_scale_observability_content_digest(&record);
+        record.task_refs.push("map:1".into());
+        assert_ne!(extended, multi_scale_observability_content_digest(&record));
     }
 
     #[test]
@@ -1414,7 +1995,7 @@ mod tests {
             spatial_keyframe_mark(&k).reason_code,
             "clock-unanchored|keyframe-uncertainty-incomplete"
         );
-        k.mount_roll_deg = f64::NAN;
+        k.mount_roll_deg = Some(f64::NAN);
         assert_eq!(spatial_keyframe_mark(&k).status, MarkStatus::Invalid);
         assert_eq!(
             spatial_keyframe_mark(&k).reason_code,
@@ -1434,7 +2015,7 @@ mod tests {
                 };
             }
             reject!(lat_deg:v, lon_deg:v, alt_m:Some(v), roll_deg:v, pitch_deg:v, yaw_deg:v,
-                mount_roll_deg:v, mount_pitch_deg:v, mount_yaw_deg:v, hfov_deg:v, vfov_deg:v,
+                mount_roll_deg:Some(v), mount_pitch_deg:Some(v), mount_yaw_deg:Some(v), hfov_deg:v, vfov_deg:v,
                 pos_sigma_m:Some(v), alt_sigma_m:Some(v), att_sigma_deg:Some(v));
         }
     }
@@ -1483,6 +2064,16 @@ mod tests {
         };
         use musubi_types::{BaselineRef, BaselineSourceKind, SpatialRegionKind};
         let mut d = SpatialDiffAssessment {
+            changed_area_m2: None,
+            residual_clear_span_m: None,
+            extent_sigma_m: None,
+            pose_offset_m: None,
+            pose_offset_deg: None,
+            overlap_permille: None,
+            previous_keyframe_id: None,
+            initial_keyframe_id: None,
+            task_refs: vec![],
+
             region_id: "cell".into(),
             region_kind: SpatialRegionKind::AreaCell,
             baseline: BaselineRef {
@@ -1526,6 +2117,14 @@ mod tests {
 
     fn multiscale() -> MultiScaleObservabilityRecord {
         MultiScaleObservabilityRecord {
+            thermal_polarity: None,
+            scene_delta_k: None,
+            contrast_delta_k: None,
+            illumination_regime: None,
+            illumination_basis: None,
+            candidate_regions: vec![],
+            task_refs: vec![],
+
             observation_id: "capture".into(),
             subject_id: "scene".into(),
             sensor_id: "sensor".into(),
@@ -1541,6 +2140,8 @@ mod tests {
             self_occluded: false,
             overhead_or_medium_barrier: false,
             bands: vec![TargetScaleBand {
+                expected_target_extent_px: None,
+
                 band_id: "medium".into(),
                 characteristic_extent_mm: 500,
                 min_required_pixels_permille: Some(5000),
@@ -2108,5 +2709,95 @@ mod tests {
                 .reason_code
                 .starts_with("joint-state-missing")
         );
+    }
+}
+
+#[cfg(test)]
+mod envelope_tests {
+    use super::evaluate_operating_envelope_4d;
+    use musubi_types::{
+        EnvelopeSample, EnvelopeShape, EnvelopeVerdict, OperatingEnvelope4D, VerticalReferenceDatum,
+    };
+
+    #[test]
+    fn signed_margins_and_vertical_references() {
+        use EnvelopeVerdict::{Abstain, ApproachingBoundary, Breached, Inside};
+        use VerticalReferenceDatum::{MslGeoid, Unspecified, Wgs84EllipsoidHae};
+        for shape in [
+            EnvelopeShape::Point {
+                center_m: [0.0, 0.0],
+                radius_m: 5.0,
+            },
+            EnvelopeShape::Corridor {
+                path_m: vec![[0.0, -10.0], [0.0, 10.0]],
+                half_width_m: 5.0,
+            },
+            EnvelopeShape::Polygon {
+                vertices_m: vec![[-5.0, -5.0], [5.0, -5.0], [5.0, 5.0], [-5.0, 5.0]],
+            },
+        ] {
+            let envelope = OperatingEnvelope4D {
+                envelope_id: "sample".into(),
+                shape,
+                vertical_datum: MslGeoid,
+                floor_m: 0.0,
+                ceiling_m: 20.0,
+                start_ms: 0,
+                end_ms: 100,
+                approach_m: 1.0,
+                approach_ms: 5,
+            };
+            let sample = EnvelopeSample {
+                xy_m: [0.0, 0.0],
+                vertical_m: Some(41.0),
+                vertical_datum: Wgs84EllipsoidHae,
+                geoid_separation_m: Some(31.0),
+                time_ms: 50,
+            };
+            let verdict = |s| evaluate_operating_envelope_4d(&envelope, &s).verdict;
+            assert_eq!(verdict(sample), Inside);
+            assert_eq!(
+                verdict(EnvelopeSample {
+                    geoid_separation_m: None,
+                    ..sample
+                }),
+                Abstain
+            );
+            assert_eq!(
+                verdict(EnvelopeSample {
+                    vertical_datum: Unspecified,
+                    ..sample
+                }),
+                Abstain
+            );
+            assert_eq!(
+                verdict(EnvelopeSample {
+                    xy_m: [4.0, 0.0],
+                    ..sample
+                }),
+                ApproachingBoundary
+            );
+            assert_eq!(
+                verdict(EnvelopeSample {
+                    xy_m: [6.0, 0.0],
+                    ..sample
+                }),
+                Breached
+            );
+            assert_eq!(
+                verdict(EnvelopeSample {
+                    time_ms: 101,
+                    ..sample
+                }),
+                Breached
+            );
+            assert_eq!(
+                verdict(EnvelopeSample {
+                    vertical_m: Some(52.0),
+                    ..sample
+                }),
+                Breached
+            );
+        }
     }
 }

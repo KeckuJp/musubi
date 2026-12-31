@@ -2,8 +2,8 @@
   "schemaVersion": "musubi.sbom.source/1",
   "subject": {
     "repository": "KeckuJp/musubi",
-    "inventoryDigest": "sha256:22e10313706e572d93e2e26fdf0d662869bc5742fa7ef5c7d0af103c11a6b4fc",
-    "inventoryFileCount": 1774,
+    "inventoryDigest": "sha256:a57677ef11f10376fe539c89664fe45dced5bfb02766a96d84bbbd3efeffa75a",
+    "inventoryFileCount": 1776,
     "inventoryCoveragePolicy": "NON_GENERATED_ALLOWLISTED_SOURCE_FILES_EXCLUDING_BOTH_SBOMS_AND_BOTH_METADATA_MANIFESTS",
     "treeDigestSpecVersion": "musubi-content-mode-tree-v1",
     "excludedPaths": [
@@ -434,8 +434,8 @@
     },
     {
       "path": "crates/core/src/embodied.rs",
-      "sha256": "sha256:d2de3a5711a839a803bfd341518afc69f1421d8403fcb427c76ce869dd60a7bf",
-      "bytes": 80072,
+      "sha256": "sha256:b8f560617d61c989c1d2cf9c45cbc847ecaa661d87cb2e25c5cd2361aa768160",
+      "bytes": 106122,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -752,8 +752,8 @@
     },
     {
       "path": "crates/musubi-node/src/durable_store.rs",
-      "sha256": "sha256:e12ca3141e9e0ac67a9a9f2182f431e6f4b97da30cdea7ea62450e521c43d17e",
-      "bytes": 25304,
+      "sha256": "sha256:f50015d790e69cf9febf2b2d12a88ff71607ba78a56b524aed5af4691d51c968",
+      "bytes": 28068,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -776,8 +776,8 @@
     },
     {
       "path": "crates/musubi-node/src/protocol.rs",
-      "sha256": "sha256:c3299ade00e49f4639ee57b286f1a74516ff2f8069051df90b041aa7dfd2150c",
-      "bytes": 56408,
+      "sha256": "sha256:d6f12792b8cbf0814de007cc0559b0a25232b222dc0318cd7c6b8f5ac72b5c0f",
+      "bytes": 77950,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -1982,8 +1982,8 @@
     },
     {
       "path": "crates/types/src/lib.rs",
-      "sha256": "sha256:89108f7a1085dafd8eeed4611727e641c4eb6ab4f0d81dcb374f74365b5001a2",
-      "bytes": 12909,
+      "sha256": "sha256:0019eba8063510e8f3379a1b14e5aee578aeb6e91038bf124e3a0d60f0e05955",
+      "bytes": 19031,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -6926,8 +6926,8 @@
     },
     {
       "path": "python/musubi_bench/embodied_view.py",
-      "sha256": "sha256:0374fb71e27d9fd2328718c44c5ef121ef592b54f484381a2de3f52b96725853",
-      "bytes": 3819,
+      "sha256": "sha256:ee6d54d1934977e58a5604408b19341d5d208cdef52ee3510657c10c6a8063f4",
+      "bytes": 4870,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -7423,6 +7423,12 @@
       "spdxLicenseId": "Apache-2.0"
     },
     {
+      "path": "python/musubi_mcp/tests/__init__.py",
+      "sha256": "sha256:29dc160cf32c40d477bd7612a4943223371c04b27fd7c16d7c908f26e0366618",
+      "bytes": 70,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
       "path": "python/musubi_mcp/tests/test_mcp_server.py",
       "sha256": "sha256:2e7e20b9c083533b9a6696d325d0e0a6b8eed0713f8fc509590f9b31b798a220",
       "bytes": 58031,
@@ -7430,8 +7436,8 @@
     },
     {
       "path": "python/musubi_mcp/tools.py",
-      "sha256": "sha256:fa0645836822e41614122cd6c4bafe03f2206dca974bf498e7575c0afa9ac539",
-      "bytes": 52555,
+      "sha256": "sha256:dc4a66eb5eed10b4773f52827e2c4747710b5d75ac200b367287b45a58116b3f",
+      "bytes": 52659,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -7472,8 +7478,8 @@
     },
     {
       "path": "python/musubi_py/__init__.py",
-      "sha256": "sha256:a41c47e06968c7c288889240cdc9ce379354a606ad6e042f417e3aad12f6dc4b",
-      "bytes": 984,
+      "sha256": "sha256:f094ef34ae9f5bdc78d6ddc0d8c02c8034b2c2cc10482b205190437c47144dac",
+      "bytes": 1632,
       "spdxLicenseId": "Apache-2.0"
     },
     {
@@ -7484,14 +7490,20 @@
     },
     {
       "path": "python/musubi_py/embodied_evidence.py",
-      "sha256": "sha256:cfd99aed9af8537c902881c5483ad571bfde9f561ba4698e0a166937a821077e",
-      "bytes": 27538,
+      "sha256": "sha256:cf04cfa8200005d73a5e5be6b7f0fd5ffbabec7a839033070288c37c9645d8ec",
+      "bytes": 38633,
       "spdxLicenseId": "Apache-2.0"
     },
     {
       "path": "python/musubi_py/multiscale_observability.py",
-      "sha256": "sha256:70b04f008e895ae4d92f6510dd86b7d2662f45afdb489ddc87f63d60ac01fc39",
-      "bytes": 6954,
+      "sha256": "sha256:cac000994773d06af830683c98a6bf5eedfdfac9bcc486c909e32ab03fbcb034",
+      "bytes": 9434,
+      "spdxLicenseId": "Apache-2.0"
+    },
+    {
+      "path": "python/musubi_py/tests/__init__.py",
+      "sha256": "sha256:29dc160cf32c40d477bd7612a4943223371c04b27fd7c16d7c908f26e0366618",
+      "bytes": 70,
       "spdxLicenseId": "Apache-2.0"
     },
     {
